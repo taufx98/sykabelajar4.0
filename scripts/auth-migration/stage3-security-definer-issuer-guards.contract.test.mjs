@@ -2175,7 +2175,7 @@ const tranche25Checkin = tranche25ExtractFunction(tranche25UserDraft, "claim_dai
 assert.match(tranche25Checkin, /u uuid := auth\.uid\(\)/i);
 assert.match(tranche25Checkin, /p_date IS DISTINCT FROM v_today/i);
 assert.match(tranche25Checkin, /WHERE user_id = u AND checkin_date = p_date/i);
-assert.match(tranche25Checkin, /VALUES \(u, p_date,/i);
+assert.match(tranche25Checkin, /VALUES \(\s*u,\s*p_date,/i);
 assert.match(tranche25Checkin, /VALUES \(u, 'DAILY_CHECKIN'/i);
 
 const tranche25ClaimTask = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_task");
