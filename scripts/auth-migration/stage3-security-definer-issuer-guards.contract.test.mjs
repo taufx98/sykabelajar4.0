@@ -1909,4 +1909,163 @@ assert.ok(tranche23AuditGate.includes("116/202 exact authenticated-executable SE
 assert.ok(tranche23AuditGate.includes("Production DB2 remains **NO-GO**"));
 
 
+
+const tranche24Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche24AcceptedReport = tranche24Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md");
+const tranche24AuditGate = tranche24Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+const tranche24Triage = JSON.parse(tranche24Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
+const tranche24UserDraft = tranche24Read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche24SecurityDefinerDraft = tranche24Read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
+const tranche24Regression = tranche24Read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const tranche24UserRpcContract = tranche24Read("scripts/auth-migration/stage3-user-rpc-issuer-guards.contract.test.mjs");
+const tranche24BaselineWorkflow = tranche24Read(".github/workflows/auth-schema-baseline.yml");
+
+const tranche24Targets = [
+  { signature: "archive_my_order_history(uuid)", sourceMd5: "5476d964c60cecf700a25ade17158cc0", definitionMd5: "449dfadde9385c04f9816c8a17ce24b9", draft: "user", searchPath: "search_path=public, pg_catalog" },
+  { signature: "cancel_my_pending_order(uuid)", sourceMd5: "5e46d4e3b50543ec7d53f2e63d343378", definitionMd5: "079316e1beb27f2392b37d74daafea8b", draft: "user", searchPath: "search_path=public, private, pg_catalog" },
+  { signature: "claim_organizer_voucher(uuid)", sourceMd5: "ca3f107db31da781f696f8fa1be99c06", definitionMd5: "19d4cfa7c2a4e300b1f76d1ce7129422", draft: "user", searchPath: "search_path=public, private" },
+  { signature: "get_collective_registration(uuid)", sourceMd5: "045a0b905485fa3e1de7846a68e99480", definitionMd5: "e0cb25693dd7f194ca2dc80b067ce80f", draft: "user", searchPath: 'search_path=""' },
+  { signature: "get_collective_registration_options(uuid)", sourceMd5: "a565f37f69d868e1fed8aead4c63658f", definitionMd5: "3317ff9524628fa4d59af1ca3b706311", draft: "user", searchPath: 'search_path=""' },
+  { signature: "is_active_admin(uuid)", sourceMd5: "7958e69b9911b3cc774cc66cffb85910", definitionMd5: "db24f3770a2c800a1463ef4d60e11755", draft: "secdef", searchPath: "search_path=public, private" },
+];
+
+const tranche24PreviousReports = [
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-01-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-02-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-03-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-04-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-05-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHES-06-10-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-11-2026-11-24.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-12-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-13-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-14-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-15-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-16-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-17-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-18-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-23-2026-11-29.md",
+].map((p) => tranche24Read(p));
+
+function tranche24ExtractFunction(source, name) {
+  const expression = new RegExp(
+    "CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\." + name + "\\s*\\([\\s\\S]*?\\$function\\$;",
+    "i",
+  );
+  return source.match(expression)?.[0] ?? "";
+}
+
+assert.equal(tranche24Triage.functions.length, 202);
+assert.equal(tranche24Targets.length, 6);
+for (const target of tranche24Targets) {
+  const entry = tranche24Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 24 signature missing from immutable triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5, "Production fingerprint differs from immutable triage: " + target.signature);
+  assert.equal(entry.owner, "postgres");
+  assert.equal(entry.searchPathConfig[0], target.searchPath);
+  assert.equal(entry.execute.anon, false);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+
+  assert.ok(tranche24AcceptedReport.includes(target.signature));
+  assert.ok(tranche24AcceptedReport.includes(target.sourceMd5));
+  assert.ok(tranche24AcceptedReport.includes(target.definitionMd5));
+
+  const name = target.signature.slice(0, target.signature.indexOf("("));
+  const sourceDraft = target.draft === "user" ? tranche24UserDraft : tranche24SecurityDefinerDraft;
+  const definition = tranche24ExtractFunction(sourceDraft, name);
+  assert.ok(definition, "Stage 3 draft is missing replacement: " + target.signature);
+  const guardPosition = definition.indexOf("private.current_user_is_better_auth()");
+  const protectedReadPositions = [
+    "FROM public.",
+    "JOIN public.",
+    "UPDATE public.",
+    "INSERT INTO public.",
+    "FROM private.",
+  ].map((token) => definition.toUpperCase().indexOf(token)).filter((pos) => pos >= 0);
+  assert.ok(guardPosition >= 0, "Replacement is missing Better Auth issuer guard: " + target.signature);
+  assert.ok(protectedReadPositions.length > 0, "Replacement has no protected operation: " + target.signature);
+  assert.ok(guardPosition < Math.min(...protectedReadPositions),
+    "Better Auth issuer guard must precede protected reads/writes: " + target.signature);
+
+  for (const previousReport of tranche24PreviousReports) {
+    assert.ok(!previousReport.includes(target.signature),
+      "Tranche 24 would duplicate an earlier accepted signature: " + target.signature);
+  }
+}
+
+const archive = tranche24ExtractFunction(tranche24UserDraft, "archive_my_order_history");
+assert.match(archive, /WHERE id = p_order_id AND user_id = v_uid/i);
+assert.match(archive, /INSERT INTO public\\.user_order_history_archives\\(user_id, order_id\\)/i);
+assert.match(archive, /'PAID', 'COMPLETED', 'CANCELLED', 'CANCELED', 'REFUNDED'/);
+
+const cancel = tranche24ExtractFunction(tranche24UserDraft, "cancel_my_pending_order");
+assert.match(cancel, /WHERE id = p_order_id AND user_id = v_uid\\s+FOR UPDATE/i);
+assert.match(cancel, /v_order\\.status <> 'PENDING_PAYMENT'/);
+assert.match(cancel, /PAYMENT_PROOF_SUBMITTED/);
+assert.match(cancel, /PAYMENT_SESSION_ACTIVE/);
+assert.match(cancel, /USER_ORDER_CANCELLED/);
+
+const claim = tranche24ExtractFunction(tranche24UserDraft, "claim_organizer_voucher");
+assert.match(claim, /o\\.owner_user_id=auth\\.uid\\(\\)/i);
+assert.match(claim, /m\\.user_id=auth\\.uid\\(\\) and m\\.is_active=true/i);
+assert.match(claim, /from public\\.organizer_vouchers where id=p_voucher_id for update/i);
+assert.match(claim, /VOUCHER_ALREADY_CLAIMED/);
+assert.match(claim, /claimed_by\\) values\\(v\\.id,v_org,auth\\.uid\\(\\)\\)/i);
+
+const getRegistration = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration");
+assert.match(getRegistration, /cr\\.id=p_registration_id and cr\\.teacher_user_id=\\(select auth\\.uid\\(\\)\\)/i);
+
+const collectiveOptions = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration_options");
+assert.match(collectiveOptions, /visibility IS DISTINCT FROM 'PUBLIC'/);
+assert.match(collectiveOptions, /private\\.current_user_is_admin\\(\\)/);
+assert.match(collectiveOptions, /private\\.current_user_is_organizer_for\\(v_comp\\.organizer_id\\)/);
+assert.match(collectiveOptions, /RAISE EXCEPTION 'COMPETITION_NOT_FOUND'/);
+
+const isActiveAdmin = tranche24ExtractFunction(tranche24SecurityDefinerDraft, "is_active_admin");
+assert.match(isActiveAdmin, /private\\.current_user_is_better_auth\\(\\)/);
+assert.match(isActiveAdmin, /JOIN private\\.app_users au ON au\\.id = ur\\.user_id/i);
+assert.match(isActiveAdmin, /au\\.identity_origin = 'better_auth'/);
+assert.match(isActiveAdmin, /private\\.current_user_is_admin\\(\\)/);
+
+for (const target of tranche24Targets.filter((x) => x.draft === "user")) {
+  assert.ok(tranche24Regression.includes("'public." + target.signature + "'"),
+    "Legacy issuer regression list missing exact RPC: " + target.signature);
+  assert.ok(tranche24Regression.includes("public." + target.signature.split("(")[0]),
+    "Better Auth regression path missing RPC: " + target.signature);
+}
+assert.match(tranche24Regression, /v_count <> 68/);
+assert.match(tranche24Regression, /STAGE3_LEGACY_USER_RPC_NOT_DENIED/);
+assert.match(tranche24Regression, /STAGE3_BETTER_AUTH_USER_RPC_WRONGLY_REJECTED/);
+assert.match(tranche24Regression, /STAGE3_OTHER_BETTER_AUTH_PRIVATE_COLLECTIVE_OPTIONS_ALLOWED/);
+assert.match(tranche24Regression, /STAGE3_OTHER_BETTER_AUTH_PUBLIC_COLLECTIVE_OPTIONS_FAILED/);
+assert.match(tranche24Regression, /STAGE3_BETTER_AUTH_ADMIN_PRIVATE_COLLECTIVE_OPTIONS_FAILED/);
+assert.match(tranche24Regression, /STAGE3_LEGACY_ISSUER_IS_ACTIVE_ADMIN_ALLOWED/);
+assert.match(tranche24Regression, /STAGE3_BETTER_AUTH_IS_ACTIVE_ADMIN_DENIED/);
+assert.match(tranche24Regression, /ROLLBACK;/);
+assert.match(tranche24UserRpcContract, /functions\.length, 68/);
+
+for (const marker of [
+  "Apply Stage 3 SECURITY DEFINER issuer guards to disposable restore only",
+  "Apply remaining Better Auth user-bound SECURITY DEFINER RPC guards to disposable restore only",
+  "Run Stage 3 trusted-issuer RLS acceptance on disposable restore",
+]) assert.ok(tranche24BaselineWorkflow.includes(marker));
+
+for (const marker of [
+  "122/202 exact signatures; 80 remain (60.4%)",
+  "46187505053",
+  "b32138dd8b8fbd6f6f4d43d24ca1fa76a4f32ba3",
+  "78/78 steps",
+  "steps 42–43",
+  "step 48",
+  "Production DB2 remains **NO-GO**",
+]) assert.ok(tranche24AcceptedReport.includes(marker));
+assert.ok(tranche24AuditGate.includes("122/202 exact authenticated-executable SECURITY DEFINER signatures (60.4%); 80 remain"));
+assert.ok(tranche24AuditGate.includes("Production DB2 remains **NO-GO**"));
+
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
