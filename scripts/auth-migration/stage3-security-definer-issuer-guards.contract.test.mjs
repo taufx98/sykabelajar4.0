@@ -1701,13 +1701,14 @@ for (const marker of [
 
 
 
-const tranche22AcceptedReport = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md");
-const tranche22AuditGate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
-const tranche22Inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
-const tranche22Stage3UserRpcDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
-const tranche22PostStage3Draft = read("docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
-const tranche22PostStage3Contract = read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs");
-const tranche22PostStage3Regression = read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql");
+const tranche22Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche22AcceptedReport = tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md");
+const tranche22AuditGate = tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+const tranche22Inventory = JSON.parse(tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
+const tranche22Stage3UserRpcDraft = userRpcDraft;
+const tranche22PostStage3Draft = tranche22Read("docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche22PostStage3Contract = tranche22Read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs");
+const tranche22PostStage3Regression = tranche22Read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql");
 
 const tranche22Targets = [
   { signature: "create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)", productionMd5: "8efe8ac377bf4eb71698eee52c61d03c", postStage3Md5: "846e2104e70e2ac3cc4c39003f4dc5aa" },
@@ -1738,7 +1739,7 @@ const tranche22PreviousReports = [
   "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
   "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
   "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
-].map((path) => read(path));
+].map((path) => tranche22Read(path));
 
 assert.equal(tranche22Targets.length, 8);
 assert.equal(tranche22Inventory.functions.length, 202);
