@@ -2280,4 +2280,128 @@ assert.ok(tranche26BaselineWorkflow.includes("Verify Stage 7 daily reward helper
 assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.sql"));
 assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.regression.sql"));
 
+
+const tranche27Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche27Triage = JSON.parse(tranche27Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
+const tranche27Report21 = tranche27Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md");
+const tranche27MigrationPrimary = tranche27Read("supabase/migrations/20261021121831_linear_server_authoritative_exam_phase1.sql");
+const tranche27MigrationSkip = tranche27Read("supabase/migrations/20261021164256_linear_exam_skip_and_speed_bonus.sql");
+const tranche27ParentSessionMigration = tranche27Read("supabase/migrations/20261123010000_stage7_harden_collective_portal_parent_sessions.sql");
+const tranche27InvalidTokenRegression = tranche27Read("scripts/auth-migration/stage7-collective-portal-token-regression.sql");
+const tranche27ValidTokenRegression = tranche27Read("scripts/auth-migration/stage7-collective-portal-valid-token-regression.sql");
+const tranche27ParentBoundaryContract = tranche27Read("scripts/auth-migration/stage7-collective-portal-parent-session-boundary.contract.test.mjs");
+const tranche27PortalContract = tranche27Read("scripts/auth-migration/stage7-collective-portal-token.contract.test.mjs");
+const tranche27ValidPortalContract = tranche27Read("scripts/auth-migration/stage7-collective-portal-valid-token.contract.test.mjs");
+const tranche27BaselineWorkflow = tranche27Read(".github/workflows/auth-schema-baseline.yml");
+
+const tranche27Targets = [
+  { signature: "answer_collective_linear_exam_question(uuid,text,uuid,jsonb,boolean)", sourceMd5: "127d65f07194685cc631e2a934a762b1", definitionMd5: "43d3b67295d64a1eb02c765a2d891484" },
+  { signature: "choose_collective_linear_exam_timeout(uuid,text,text)", sourceMd5: "f0fbd6c869fdef4264dcacf4647de9c1", definitionMd5: "d4a7bf44ea58ec008c1e684f1d823b78" },
+  { signature: "save_collective_linear_exam_draft(uuid,text,uuid,jsonb)", sourceMd5: "c00ff9db0800c4ebad0197ce8f49f90a", definitionMd5: "754e055e5ca0f37ba32b215a74576903" },
+  { signature: "skip_collective_linear_exam_question(uuid,text)", sourceMd5: "9db307e948270835d17b305d5609d6d4", definitionMd5: "7d13018b775dc37a2b93ccd5d862f6c6" },
+  { signature: "start_collective_linear_exam_attempt(uuid,text)", sourceMd5: "e0cb760153c8d32cfc3a4dd7a094bf3f", definitionMd5: "f01300e4165bf8147046559fc90df8b4" },
+  { signature: "resolve_collective_linear_exam_timeout(uuid,text)", sourceMd5: "5bd3a26adec70278ed45b14f0c0cc00f", definitionMd5: "78a8aa95d3e42f405c4af2b26071bf43" },
+];
+
+assert.equal(tranche27Triage.functions.length, 202);
+for (const target of tranche27Targets) {
+  const entry = tranche27Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 27 signature missing from immutable Production triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5);
+  assert.equal(entry.suggestedClassification, "participant_portal_token");
+  assert.equal(entry.owner, "postgres");
+  assert.deepEqual(entry.searchPathConfig, ['search_path=""']);
+  assert.equal(entry.execute.anon, true);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+  assert.ok(!tranche27Report21.includes(target.signature),
+    "Tranche 27 signature must not duplicate the eight accepted Tranche 21 functions: " + target.signature);
+}
+
+const tranche27Migration = tranche27MigrationPrimary + "\n" + tranche27MigrationSkip;
+function tranche27ExtractFunction(source, name) {
+  const re = new RegExp(
+    "create\\s+or\\s+replace\\s+function\\s+public\\." + name + "\\s*\\([\\s\\S]*?\\$\\$;",
+    "i",
+  );
+  return source.match(re)?.[0] ?? "";
+}
+for (const target of tranche27Targets) {
+  const name = target.signature.slice(0, target.signature.indexOf("("));
+  const definition = tranche27ExtractFunction(tranche27Migration, name);
+  assert.ok(definition, "Missing historical Production definition in source migration: " + target.signature);
+  assert.match(definition, /SECURITY DEFINER/i);
+  assert.match(definition, /SET search_path = ''/i);
+  if (name === "start_collective_linear_exam_attempt") {
+    assert.match(definition, /private\.collective_session_participant\(p_access_token\)/);
+  } else {
+    assert.match(definition, /private\.assert_collective_linear_exam_access\(p_attempt_id,?\s*p_access_token\)/i);
+  }
+}
+
+const tranche27AssertCollectiveAccess = tranche27MigrationSkip.includes("private.assert_collective_linear_exam_access")
+  ? tranche27MigrationSkip
+  : tranche27MigrationPrimary;
+assert.match(tranche27Migration, /create or replace function private\.assert_collective_linear_exam_access\(p_attempt_id uuid, p_access_token text\)/i);
+assert.match(tranche27Migration, /where a\.id = p_attempt_id and a\.collective_participant_id = v_cp/i);
+assert.match(tranche27ParentSessionMigration, /JOIN public\.collective_portal_sessions AS ps/);
+assert.match(tranche27ParentSessionMigration, /JOIN public\.collective_portal_identities AS pi/);
+assert.match(tranche27ParentSessionMigration, /JOIN public\.collective_portal_credentials AS pc/);
+assert.match(tranche27ParentSessionMigration, /ps\.revoked_at IS NULL/);
+assert.match(tranche27ParentSessionMigration, /ps\.expires_at>pg_catalog\.now\(\)/);
+assert.match(tranche27ParentSessionMigration, /pc\.password_version=ps\.credential_version/);
+assert.match(tranche27ParentSessionMigration, /cp\.collective_participant_id|cp\.id=s\.collective_participant_id/);
+
+for (const marker of [
+  "public.answer_collective_linear_exam_question(uuid,text,uuid,jsonb,boolean)",
+  "public.choose_collective_linear_exam_timeout(uuid,text,text)",
+  "public.save_collective_linear_exam_draft(uuid,text,uuid,jsonb)",
+  "public.skip_collective_linear_exam_question(uuid,text)",
+  "public.start_collective_linear_exam_attempt(uuid,text)",
+  "public.resolve_collective_linear_exam_timeout(uuid,text)",
+]) {
+  assert.ok(tranche27InvalidTokenRegression.includes(marker),
+    "Invalid-token regression missing exact participant RPC: " + marker);
+}
+for (const marker of [
+  "STAGE7_PORTAL_INVALID_TOKEN_START_EXAM_NOT_DENIED",
+  "STAGE7_PORTAL_INVALID_TOKEN_ANSWER_NOT_DENIED",
+  "STAGE7_PORTAL_INVALID_TOKEN_CHOOSE_TIMEOUT_NOT_DENIED",
+  "STAGE7_PORTAL_INVALID_TOKEN_RESOLVE_TIMEOUT_NOT_DENIED",
+  "STAGE7_PORTAL_INVALID_TOKEN_SAVE_DRAFT_NOT_DENIED",
+  "STAGE7_PORTAL_INVALID_TOKEN_SKIP_QUESTION_NOT_DENIED",
+]) assert.ok(tranche27InvalidTokenRegression.includes(marker));
+
+for (const marker of [
+  "STAGE7_VALID_ACCESS_TOKEN_COULD_NOT_START_LINEAR_EXAM",
+  "STAGE7_VALID_ACCESS_TOKEN_DRAFT_AUTOSAVE_FAILED",
+  "STAGE7_VALID_ACCESS_TOKEN_LINEAR_ANSWER_ADVANCE_FAILED",
+  "STAGE7_VALID_ACCESS_TOKEN_LINEAR_SKIP_COMPLETION_FAILED",
+  "STAGE7_VALID_ACCESS_TOKEN_COULD_NOT_RESOLVE_ACTIVE_TIMEOUT",
+  "STAGE7_CROSS_PARTICIPANT_DRAFT_WRITE",
+  "STAGE7_CROSS_PARTICIPANT_ANSWER_WRITE",
+  "STAGE7_CROSS_PARTICIPANT_SKIP_WRITE",
+  "STAGE7_CROSS_PARTICIPANT_CHOOSE_TIMEOUT",
+  "STAGE7_CROSS_PARTICIPANT_RESOLVE_TIMEOUT",
+  "STAGE7_OTHER_TOKEN_SKIP_FOREIGN_ATTEMPT",
+  "STAGE7_OTHER_TOKEN_CHOOSE_TIMEOUT_FOREIGN_ATTEMPT",
+  "STAGE7_OTHER_TOKEN_RESOLVE_TIMEOUT_FOREIGN_ATTEMPT",
+  "ROLLBACK;",
+]) assert.ok(tranche27ValidTokenRegression.includes(marker));
+
+assert.match(tranche27ParentBoundaryContract, /collective_portal_sessions/);
+assert.match(tranche27ParentBoundaryContract, /credential_version/);
+assert.match(tranche27ParentBoundaryContract, /parent.*revoke/i);
+assert.match(tranche27PortalContract, /expected.length, 14/);
+assert.match(tranche27PortalContract, /ROLLBACK;/);
+assert.match(tranche27ValidPortalContract, /valid participant portal token contract passed/);
+
+for (const marker of [
+  "Test Stage 7 collective portal token boundary contract",
+  "Test Stage 7 valid collective portal token contract",
+  "Test Stage 7 collective portal parent-session boundary contract",
+  "Verify all 14 collective portal RPCs reject invalid anon tokens on disposable restore",
+  "Verify valid collective portal password, listing, opening and revocation on disposable restore only",
+]) assert.ok(tranche27BaselineWorkflow.includes(marker));
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
