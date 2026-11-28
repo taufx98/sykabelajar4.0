@@ -262,3 +262,12 @@ Do **not** revoke \`EXECUTE\` from all 46/202 functions in bulk. Some intentiona
 \`docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql\` rewrites a limited set of high-impact Admin/organizer/teacher/realtime functions and the common helper layer. It does **not** yet provide a complete classification or rewrite for all 202 functions returned by the live advisor. Do not describe the current draft as complete coverage.
 
 The disposable baseline [#44683755623](https://github.com/taufx98/sykabelajar4.0/actions/runs/44683755623) proves the reviewed 69-FK/identity-root/rollback/Stage 5 regression set, not this full 202-function catalog review. Production DB2 remains NO-GO until this gate is completed and re-rehearsed on the disposable restore.
+
+
+## Tranche 22 status — 28 November 2026
+
+The latest accepted partial manual-review count is **114/202 exact authenticated-executable SECURITY DEFINER signatures (56.4%); 88 remain**. Tranche 22 adds eight unique payment/voucher user RPCs after Tranche 21's 106/202 count. Their live Production source hashes match the immutable 21 November inventory. Exact signatures, fingerprints, source findings and the disposable regression evidence are recorded in docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md.
+
+The eight reviewed call paths use the shared Better Auth issuer-and-identity predicate before protected reads or writes. Owner filters are retained for ad-banner requests and shop vouchers. The protected PostgreSQL 17.6 baseline run #46134092233 passed 78/78; the post-Stage-3 exact-source/ACL preflight and rollback-only issuer/owner-scope regression completed successfully in steps 45 and 46.
+
+This advances the manual source-review counter only. It does **not** complete the all-202 machine-readable function classification, the remaining per-function audit for the four payment/voucher tables, or the activation manifest. The manifest remains blocked, and Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.

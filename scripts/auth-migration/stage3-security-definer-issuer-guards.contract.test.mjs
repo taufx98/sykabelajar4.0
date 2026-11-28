@@ -1700,4 +1700,108 @@ for (const marker of [
 
 
 
+
+const tranche22Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche22AcceptedReport = tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md");
+const tranche22AuditGate = tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+const tranche22Inventory = JSON.parse(tranche22Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
+const tranche22Stage3UserRpcDraft = userRpcDraft;
+const tranche22PostStage3Draft = tranche22Read("docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche22PostStage3Contract = tranche22Read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs");
+const tranche22PostStage3Regression = tranche22Read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql");
+
+const tranche22Targets = [
+  { signature: "create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)", productionMd5: "8efe8ac377bf4eb71698eee52c61d03c", postStage3Md5: "846e2104e70e2ac3cc4c39003f4dc5aa" },
+  { signature: "create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)", productionMd5: "55e3959c23dfc492155807f230ed16e4", postStage3Md5: "b6854e75a8f23404f42179ebfb99a412" },
+  { signature: "create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[])", productionMd5: "ed717139d1d9ec7053e25064b928bdf8", postStage3Md5: "b6f489a29525d0c893aca3f047ca2795" },
+  { signature: "create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[])", productionMd5: "01148b79df5aaa2556c80cbb63a71c68", postStage3Md5: "65fc84c1ca725a2746a66dc67a6299e3" },
+  { signature: "create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])", productionMd5: "b3ff32e6f6ba86b371221a987ec9015a", postStage3Md5: "ea2fdde9078f369313a6a7a6928223f5" },
+  { signature: "list_my_shop_vouchers()", productionMd5: "99e46c89ba9adf33447f2ba4bfc75cd5", postStage3Md5: "44f8d1c2a5765720dd5c68c69b26ed36" },
+  { signature: "list_shop_checkout_vouchers(uuid,integer,numeric,numeric)", productionMd5: "2486c9c78abd60ada2c21fecec57fa81", postStage3Md5: "9b9fa2aafc79cde0ea5e16b81cebce62" },
+  { signature: "mark_my_shop_vouchers_seen()", productionMd5: "0761d56bbfee9ad3932ed5ba06e90dba", postStage3Md5: "c315de321fcd77bf43474254aa9509ee" },
+];
+
+const tranche22PreviousReports = [
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-01-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-02-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-03-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-04-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-05-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHES-06-10-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-11-2026-11-24.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-12-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-13-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-14-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-15-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-16-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-17-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-18-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
+].map((path) => tranche22Read(path));
+
+assert.equal(tranche22Targets.length, 8);
+assert.equal(tranche22Inventory.functions.length, 202);
+for (const target of tranche22Targets) {
+  const name = target.signature.slice(0, target.signature.indexOf("("));
+  const inventoryEntry = tranche22Inventory.functions.find((entry) => entry.signature === target.signature);
+  assert.ok(inventoryEntry, "Tranche 22 signature missing from immutable inventory: " + target.signature);
+  assert.equal(inventoryEntry.source_md5, target.productionMd5, "Production fingerprint differs from immutable inventory: " + target.signature);
+  assert.equal(inventoryEntry.owner, "postgres");
+  // The immutable inventory contains only SECURITY DEFINER functions; pin its recorded role ACL instead of expecting a non-existent boolean field.
+  assert.ok(inventoryEntry.acl.includes("postgres=X/postgres"));
+  assert.ok(inventoryEntry.acl.includes("authenticated=X/postgres"));
+  assert.ok(inventoryEntry.acl.includes("service_role=X/postgres"));
+  assert.equal(inventoryEntry.anon_execute, false);
+  assert.equal(inventoryEntry.authenticated_execute, true);
+  assert.equal(inventoryEntry.service_role_execute, true);
+  assert.ok(inventoryEntry.config.some((value) => value.includes("search_path=")));
+
+  assert.ok(tranche22AcceptedReport.includes(target.signature), "Tranche 22 report missing exact signature: " + target.signature);
+  assert.ok(tranche22AcceptedReport.includes(target.productionMd5), "Tranche 22 report missing Production source hash: " + target.signature);
+  assert.ok(tranche22AcceptedReport.includes(target.postStage3Md5), "Tranche 22 report missing post-Stage-3 hash: " + target.signature);
+  assert.ok(tranche22PostStage3Draft.includes(target.signature), "Disposable preflight missing exact signature: " + target.signature);
+  assert.ok(tranche22PostStage3Draft.includes(target.postStage3Md5), "Disposable preflight missing post-Stage-3 hash: " + target.signature);
+  assert.ok(tranche22PostStage3Contract.includes('signature: "' + target.signature + '"'), "Static contract missing exact signature: " + target.signature);
+  assert.ok(tranche22PostStage3Contract.includes('productionMd5: "' + target.productionMd5 + '"'), "Static contract missing original Production hash: " + target.signature);
+  assert.ok(tranche22PostStage3Contract.includes('postStage3Md5: "' + target.postStage3Md5 + '"'), "Static contract missing post-Stage-3 hash: " + target.signature);
+  assert.ok(tranche22PostStage3Regression.includes("public." + name), "Rollback-only runtime regression missing RPC call: " + target.signature);
+  assert.ok(tranche22Stage3UserRpcDraft.includes("CREATE OR REPLACE FUNCTION public." + name + "("), "Stage 3 issuer draft missing replacement body: " + target.signature);
+  assert.ok(tranche22Stage3UserRpcDraft.includes("private.current_user_is_better_auth()"), "Stage 3 issuer helper is missing from draft");
+  for (const previousReport of tranche22PreviousReports) {
+    assert.ok(!previousReport.includes(target.signature), "Duplicate prior tranche acceptance: " + target.signature);
+  }
+}
+
+for (const marker of [
+  "STAGE7_POST_STAGE3_LEGACY_ISSUER_NOT_DENIED",
+  "STAGE7_POST_STAGE3_BETTER_AUTH_SCOPE_FAILED",
+  "STAGE7_VOUCHER_OWNER_A_CANNOT_READ_OWN_VOUCHER",
+  "STAGE7_VOUCHER_OWNER_A_READ_FOREIGN_VOUCHER",
+  "STAGE7_VOUCHER_OWNER_A_MARK_SEEN_CROSSED_BOUNDARY",
+  "STAGE7_AD_BANNER_OWNER_A_FOREIGN_REQUEST_NOT_DENIED",
+  "STAGE7_AD_BANNER_OWNER_A_OWN_REQUEST_SCOPE_FAILED",
+  "STAGE7_VOUCHER_TRIGGER_PAID_CROSS_OWNER_BOUNDARY",
+  "STAGE7_VOUCHER_TRIGGER_CANCEL_CROSS_OWNER_BOUNDARY",
+  "ROLLBACK;",
+]) {
+  assert.ok(tranche22PostStage3Regression.includes(marker), "Tranche 22 rollback-only regression missing: " + marker);
+}
+
+for (const marker of [
+  "114/202 exact signatures; 88 remain",
+  "56.4%",
+  "46134092233",
+  "05b2ff5d33534b2e9f3bd5061c5523a103edadd7",
+  "78/78 steps",
+  "step 45",
+  "step 46",
+  "Production DB2 remains **NO-GO**",
+]) {
+  assert.ok(tranche22AcceptedReport.includes(marker), "Tranche 22 report missing acceptance evidence: " + marker);
+}
+assert.ok(tranche22AuditGate.includes("114/202 exact authenticated-executable SECURITY DEFINER signatures (56.4%); 88 remain"));
+assert.ok(tranche22AuditGate.includes("Production DB2 remains **NO-GO**"));
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
