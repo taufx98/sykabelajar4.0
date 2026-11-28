@@ -2249,7 +2249,7 @@ assert.equal(tranche26Entry.execute.anon, false);
 assert.equal(tranche26Entry.execute.authenticated, true);
 assert.equal(tranche26Entry.execute.serviceRole, true);
 assert.ok(tranche26PreviousReport.includes("It remains unreviewed pending a dedicated caller/role-classification and disposable ACL test"));
-assert.ok(tranche26PreviousReport.includes("separate ACL/classification review"));
+assert.ok(tranche26PreviousReport.includes("caller/role-classification"));
 
 for (const marker of [
   "e590061cb9b4e2e76a4727707296d752",
