@@ -1804,4 +1804,109 @@ for (const marker of [
 assert.ok(tranche22AuditGate.includes("114/202 exact authenticated-executable SECURITY DEFINER signatures (56.4%); 88 remain"));
 assert.ok(tranche22AuditGate.includes("Production DB2 remains **NO-GO**"));
 
+
+const tranche23Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche23AcceptedReport = tranche23Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-23-2026-11-29.md");
+const tranche23AuditGate = tranche23Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+const tranche23Triage = JSON.parse(tranche23Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
+const tranche23OwnerDraft = tranche23Read("docs/security/AUTH-STAGE-7-OWNER-SCOPED-PAYMENT-ISSUER-GUARDS-DRAFT.sql");
+const tranche23OwnerContract = tranche23Read("scripts/auth-migration/stage7-owner-scoped-payment-issuer-guards.contract.test.mjs");
+const tranche23Regression = tranche23Read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const tranche23BaselineWorkflow = tranche23Read(".github/workflows/auth-schema-baseline.yml");
+
+const tranche23Targets = [
+  {
+    signature: "create_collective_certificate_order_with_proof(uuid,text,text,text,integer,integer,text,text,text)",
+    sourceMd5: "fa5e3bb6726bdf8d8b6768871c71ef97",
+    definitionMd5: "9df9477002d765212ef46fd8b776d32f",
+  },
+  {
+    signature: "create_organizer_plan_order(uuid,text,text,text,text,text,text,jsonb,uuid,text,text,integer,integer,text,text,text)",
+    sourceMd5: "7fae7e641d7bed2a24bacaf3724139e7",
+    definitionMd5: "7f52a924d6cf345558c6b18899f892d2",
+  },
+];
+
+const tranche23PreviousReports = [
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-01-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-02-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-03-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-04-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-05-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHES-06-10-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-11-2026-11-24.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-12-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-13-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-14-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-15-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-16-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-17-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-18-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md",
+].map((p) => tranche23Read(p));
+
+assert.equal(tranche23Triage.functions.length, 202);
+for (const target of tranche23Targets) {
+  const entry = tranche23Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 23 signature missing from immutable triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5);
+  assert.equal(entry.owner, "postgres");
+  assert.equal(entry.searchPathConfig[0], "search_path=public, private");
+  assert.equal(entry.execute.anon, false);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+
+  assert.ok(tranche23AcceptedReport.includes(target.signature));
+  assert.ok(tranche23AcceptedReport.includes(target.sourceMd5));
+  assert.ok(tranche23AcceptedReport.includes(target.definitionMd5));
+  assert.ok(tranche23OwnerDraft.includes(target.signature));
+  assert.ok(tranche23OwnerDraft.includes(target.sourceMd5));
+  assert.ok(tranche23OwnerContract.includes('signature: "' + target.signature + '"'));
+  assert.ok(tranche23OwnerContract.includes('md5: "' + target.sourceMd5 + '"'));
+  for (const oldReport of tranche23PreviousReports) {
+    assert.ok(!oldReport.includes(target.signature),
+      "Duplicate prior manual acceptance: " + target.signature);
+  }
+}
+
+for (const marker of [
+  "STAGE7_CERTIFICATE_OWNER_POSITIVE_FAILED",
+  "STAGE7_CERTIFICATE_FOREIGN_OWNER_NOT_DENIED",
+  "STAGE7_CERTIFICATE_LEGACY_ISSUER_NOT_DENIED",
+  "STAGE7_ORGANIZER_OWNER_SCOPE_FAILED",
+  "STAGE7_ORGANIZER_FOREIGN_MEMBER_NOT_DENIED",
+  "STAGE7_ORGANIZER_LEGACY_ISSUER_NOT_DENIED",
+  "STAGE7_ORGANIZER_ADMIN_OVERRIDE_FAILED",
+  "ROLLBACK;",
+]) assert.ok(tranche23Regression.includes(marker), "Missing Tranche 23 rollback regression: " + marker);
+
+for (const marker of [
+  "v_price numeric := public.get_collective_certificate_price();",
+  "STAGE7_CERTIFICATE_ORDER_OWNER_NULL_SAFE_POSTCONDITION_FAILED",
+  "STAGE7_CERTIFICATE_GATEWAY_OWNER_NULL_SAFE_POSTCONDITION_FAILED",
+  "STAGE7_ORGANIZER_PLAN_PATCH_POSTCONDITION_FAILED",
+  "coalesce(v_cp.managed_by_user_id=v_uid,false)",
+  "coalesce(v_cp.user_id=v_uid,false)",
+]) assert.ok(tranche23OwnerDraft.includes(marker), "Missing fail-closed owner-scope guard: " + marker);
+
+for (const marker of [
+  "Apply Stage 7 owner-scoped payment issuer guards to disposable restore only",
+  "Run Stage 3 trusted-issuer RLS acceptance on disposable restore",
+  "stage3-issuer-guard-regression.sql",
+]) assert.ok(tranche23BaselineWorkflow.includes(marker));
+
+for (const marker of [
+  "116/202 exact signatures; 86 remain (57.4%)",
+  "46169186922",
+  "7c364d37dab400ec47771a29af1d7974dd06da70",
+  "78/78 steps",
+  "Production DB2 remains **NO-GO**",
+]) assert.ok(tranche23AcceptedReport.includes(marker));
+assert.ok(tranche23AuditGate.includes("116/202 exact authenticated-executable SECURITY DEFINER signatures (57.4%); 86 remain"));
+assert.ok(tranche23AuditGate.includes("Production DB2 remains **NO-GO**"));
+
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
