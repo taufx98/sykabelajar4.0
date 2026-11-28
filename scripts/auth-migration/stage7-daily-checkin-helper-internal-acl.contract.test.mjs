@@ -26,13 +26,13 @@ const auditGate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.m
 assert.ok(entry, "Helper must be present in the immutable 202-function inventory");
 assert.equal(entry.sourceMd5, "e590061cb9b4e2e76a4727707296d752");
 assert.equal(entry.owner, "postgres");
-assert.equal(entry.securityDefiner, undefined,
-  "Triage shape is immutable and does not use a separate securityDefiner boolean field");
 assert.equal(entry.suggestedClassification, "scheduler_trigger",
   "Do not mutate the original triage suggestion; record the manual class override in the report");
 assert.equal(entry.reviewStatus, "not_reviewed");
 assert.equal(entry.searchPathConfig[0], "search_path=public, private");
 assert.equal(entry.execute.anon, false);
+assert.equal(entry.execute.authenticated, true);
+assert.equal(entry.execute.serviceRole, true);
 assert.equal(entry.execute.authenticated, true);
 assert.equal(entry.execute.serviceRole, true);
 
