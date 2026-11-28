@@ -1614,8 +1614,8 @@ for (const marker of [
   "9/9",
   "46134092208",
   "10/10",
-  "SUSPENDED identity",
-  "parent-to-child revocation",
+  "identity is SUSPENDED",
+  "revoking a parent cascades to its child",
   "106/202 exact signatures; 96 remain",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche21AcceptedReport.includes(marker), "Tranche 21 accepted-review report missing " + marker);
