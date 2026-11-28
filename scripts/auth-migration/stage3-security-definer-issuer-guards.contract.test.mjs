@@ -2164,44 +2164,44 @@ for (const target of tranche25Targets) {
     "Better Auth issuer regression call missing: " + target.signature);
 }
 
-const claimAndComplete = tranche25ExtractFunction(tranche25UserDraft, "claim_and_complete_daily_task");
-assert.match(claimAndComplete, /u uuid := auth.uid()/i);
-assert.match(claimAndComplete, /private.is_daily_task_eligible(u, p_task_id, v_claim_date)/i);
-assert.match(claimAndComplete, /WHERE task_id = p_task_ids+AND user_id = us+AND claim_date = v_claim_date/i);
-assert.match(claimAndComplete, /INSERT INTO public.daily_task_claims(task_id, user_id, claim_date, status)s+VALUES (p_task_id, u,/i);
-assert.match(claimAndComplete, /VALUES (u, 'DAILY_TASK_COMPLETED'/i);
+const tranche25ClaimAndComplete = tranche25ExtractFunction(tranche25UserDraft, "claim_and_complete_daily_task");
+assert.match(tranche25ClaimAndComplete, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimAndComplete, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
+assert.match(tranche25ClaimAndComplete, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date/i);
+assert.match(tranche25ClaimAndComplete, /INSERT INTO public\.daily_task_claims\(task_id, user_id, claim_date, status\)\s+VALUES \(p_task_id, u,/i);
+assert.match(tranche25ClaimAndComplete, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
 
-const checkin = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_checkin");
-assert.match(checkin, /u uuid := auth.uid()/i);
-assert.match(checkin, /p_date IS DISTINCT FROM v_today/i);
-assert.match(checkin, /WHERE user_id = u AND checkin_date = p_date/i);
-assert.match(checkin, /VALUES (u, p_date,/i);
-assert.match(checkin, /VALUES (u, 'DAILY_CHECKIN'/i);
+const tranche25Checkin = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_checkin");
+assert.match(tranche25Checkin, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25Checkin, /p_date IS DISTINCT FROM v_today/i);
+assert.match(tranche25Checkin, /WHERE user_id = u AND checkin_date = p_date/i);
+assert.match(tranche25Checkin, /VALUES \(u, p_date,/i);
+assert.match(tranche25Checkin, /VALUES \(u, 'DAILY_CHECKIN'/i);
 
-const claimTask = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_task");
-assert.match(claimTask, /u uuid := auth.uid()/i);
-assert.match(claimTask, /private.is_daily_task_eligible(u, p_task_id, v_claim_date)/i);
-assert.match(claimTask, /WHERE task_id = p_task_id AND user_id = u/i);
-assert.match(claimTask, /VALUES (p_task_id, u, v_claim_date, 'CLAIMED')/i);
+const tranche25ClaimTask = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_task");
+assert.match(tranche25ClaimTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimTask, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
+assert.match(tranche25ClaimTask, /WHERE task_id = p_task_id AND user_id = u/i);
+assert.match(tranche25ClaimTask, /VALUES \(p_task_id, u, v_claim_date, 'CLAIMED'\)/i);
 
-const completeTask = tranche25ExtractFunction(tranche25UserDraft, "complete_daily_task");
-assert.match(completeTask, /u uuid := auth.uid()/i);
-assert.match(completeTask, /WHERE task_id = p_task_ids+AND user_id = us+AND claim_date = v_claim_dates+FOR UPDATE/i);
-assert.match(completeTask, /VALUES (u, 'DAILY_TASK_COMPLETED'/i);
-assert.match(completeTask, /already', true/i);
+const tranche25CompleteTask = tranche25ExtractFunction(tranche25UserDraft, "complete_daily_task");
+assert.match(tranche25CompleteTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25CompleteTask, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date\s+FOR UPDATE/i);
+assert.match(tranche25CompleteTask, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
+assert.match(tranche25CompleteTask, /already', true/i);
 
-const checkinRewards = tranche25ExtractFunction(tranche25UserDraft, "get_daily_checkin_streak_rewards");
-assert.ok(checkinRewards.indexOf("private.current_user_is_better_auth()") <
-  checkinRewards.indexOf("public.resolve_daily_checkin_reward("));
-assert.match(checkinRewards, /auth.uid() IS NULL/i);
-assert.match(checkinRewards, /p_date IS DISTINCT FROM v_today/i);
+const tranche25CheckinRewards = tranche25ExtractFunction(tranche25UserDraft, "get_daily_checkin_streak_rewards");
+assert.ok(tranche25CheckinRewards.indexOf("private.current_user_is_better_auth()") <
+  tranche25CheckinRewards.indexOf("public.resolve_daily_checkin_reward("));
+assert.match(tranche25CheckinRewards, /auth\.uid\(\) IS NULL/i);
+assert.match(tranche25CheckinRewards, /p_date IS DISTINCT FROM v_today/i);
 
-const chooseTimeout = tranche25ExtractFunction(tranche25UserDraft, "choose_linear_exam_timeout");
-assert.ok(chooseTimeout.indexOf("private.current_user_is_better_auth()") <
-  chooseTimeout.indexOf("private.assert_individual_linear_exam_access(p_attempt_id)"));
-assert.match(chooseTimeout, /private.resolve_linear_exam_timeouts(p_attempt_id/);
-assert.match(chooseTimeout, /FROM public.attempts WHERE id = p_attempt_id FOR UPDATE/i);
-assert.match(tranche25IndividualExamMigration, /create or replace function private.assert_individual_linear_exam_access(p_attempt_id uuid)/i);
+const tranche25ChooseTimeout = tranche25ExtractFunction(tranche25UserDraft, "choose_linear_exam_timeout");
+assert.ok(tranche25ChooseTimeout.indexOf("private.current_user_is_better_auth()") <
+  tranche25ChooseTimeout.indexOf("private.assert_individual_linear_exam_access(p_attempt_id)"));
+assert.match(tranche25ChooseTimeout, /private\.resolve_linear_exam_timeouts\(p_attempt_id/);
+assert.match(tranche25ChooseTimeout, /FROM public\.attempts WHERE id = p_attempt_id FOR UPDATE/i);
+assert.match(tranche25IndividualExamMigration, /create or replace function private\.assert_individual_linear_exam_access\(p_attempt_id uuid\)/i);
 assert.match(tranche25IndividualExamMigration, /preview_owner_id is distinct from v_uid/i);
 assert.match(tranche25IndividualExamMigration, /participant_id is distinct from v_uid/i);
 
@@ -2212,10 +2212,10 @@ for (const marker of [
   "ROLLBACK;",
 ]) assert.ok(tranche25Regression.includes(marker), "Missing existing 68-RPC issuer acceptance marker: " + marker);
 
-assert.match(tranche25UserRpcContract, /functions.length,s*68/);
-assert.match(tranche25BaselineWorkflow, /Apply Stage 3 SECURITY DEFINER issuer guards to disposable restore only/);
-assert.match(tranche25BaselineWorkflow, /Apply remaining Better Auth user-bound SECURITY DEFINER RPC guards to disposable restore only/);
-assert.match(tranche25BaselineWorkflow, /Run Stage 3 trusted-issuer RLS acceptance on disposable restore/);
+assert.match(tranche25UserRpcContract, /functions\.length,\s*68/);
+assert.ok(tranche25BaselineWorkflow.includes("Apply Stage 3 SECURITY DEFINER issuer guards to disposable restore only"));
+assert.ok(tranche25BaselineWorkflow.includes("Apply remaining Better Auth user-bound SECURITY DEFINER RPC guards to disposable restore only"));
+assert.ok(tranche25BaselineWorkflow.includes("Run Stage 3 trusted-issuer RLS acceptance on disposable restore"));
 
 for (const marker of [
   "128/202 exact signatures; 74 remain (63.4%)",
