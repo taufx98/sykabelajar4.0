@@ -1998,39 +1998,39 @@ for (const target of tranche24Targets) {
   }
 }
 
-const archive = tranche24ExtractFunction(tranche24UserDraft, "archive_my_order_history");
-assert.match(archive, /WHERE id = p_order_id AND user_id = v_uid/i);
-assert.match(archive, /INSERT INTO public\.user_order_history_archives\(user_id, order_id\)/i);
-assert.match(archive, /'PAID', 'COMPLETED', 'CANCELLED', 'CANCELED', 'REFUNDED'/);
+const tranche24Archive = tranche24ExtractFunction(tranche24UserDraft, "archive_my_order_history");
+assert.match(tranche24Archive, /WHERE id = p_order_id AND user_id = v_uid/i);
+assert.match(tranche24Archive, /INSERT INTO public\.user_order_history_archives\(user_id, order_id\)/i);
+assert.match(tranche24Archive, /'PAID', 'COMPLETED', 'CANCELLED', 'CANCELED', 'REFUNDED'/);
 
-const cancel = tranche24ExtractFunction(tranche24UserDraft, "cancel_my_pending_order");
-assert.match(cancel, /WHERE id = p_order_id AND user_id = v_uid\s+FOR UPDATE/i);
-assert.match(cancel, /v_order\.status <> 'PENDING_PAYMENT'/);
-assert.match(cancel, /PAYMENT_PROOF_SUBMITTED/);
-assert.match(cancel, /PAYMENT_SESSION_ACTIVE/);
-assert.match(cancel, /USER_ORDER_CANCELLED/);
+const tranche24Cancel = tranche24ExtractFunction(tranche24UserDraft, "cancel_my_pending_order");
+assert.match(tranche24Cancel, /WHERE id = p_order_id AND user_id = v_uid\s+FOR UPDATE/i);
+assert.match(tranche24Cancel, /v_order\.status <> 'PENDING_PAYMENT'/);
+assert.match(tranche24Cancel, /PAYMENT_PROOF_SUBMITTED/);
+assert.match(tranche24Cancel, /PAYMENT_SESSION_ACTIVE/);
+assert.match(tranche24Cancel, /USER_ORDER_CANCELLED/);
 
-const claim = tranche24ExtractFunction(tranche24UserDraft, "claim_organizer_voucher");
-assert.match(claim, /o\.owner_user_id=auth\.uid\(\)/i);
-assert.match(claim, /m\.user_id=auth\.uid\(\) and m\.is_active=true/i);
-assert.match(claim, /from public\.organizer_vouchers where id=p_voucher_id for update/i);
-assert.match(claim, /VOUCHER_ALREADY_CLAIMED/);
-assert.match(claim, /claimed_by\) values\(v\.id,v_org,auth\.uid\(\)\)/i);
+const tranche24Claim = tranche24ExtractFunction(tranche24UserDraft, "claim_organizer_voucher");
+assert.match(tranche24Claim, /o\.owner_user_id=auth\.uid\(\)/i);
+assert.match(tranche24Claim, /m\.user_id=auth\.uid\(\) and m\.is_active=true/i);
+assert.match(tranche24Claim, /from public\.organizer_vouchers where id=p_voucher_id for update/i);
+assert.match(tranche24Claim, /VOUCHER_ALREADY_CLAIMED/);
+assert.match(tranche24Claim, /claimed_by\) values\(v\.id,v_org,auth\.uid\(\)\)/i);
 
-const getRegistration = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration");
-assert.match(getRegistration, /cr\.id=p_registration_id and cr\.teacher_user_id=\(select auth\.uid\(\)\)/i);
+const tranche24GetRegistration = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration");
+assert.match(tranche24GetRegistration, /cr\.id=p_registration_id and cr\.teacher_user_id=\(select auth\.uid\(\)\)/i);
 
-const collectiveOptions = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration_options");
-assert.match(collectiveOptions, /visibility IS DISTINCT FROM 'PUBLIC'/);
-assert.match(collectiveOptions, /private\.current_user_is_admin\(\)/);
-assert.match(collectiveOptions, /private\.current_user_is_organizer_for\(v_comp\.organizer_id\)/);
-assert.match(collectiveOptions, /RAISE EXCEPTION 'COMPETITION_NOT_FOUND'/);
+const tranche24CollectiveOptions = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration_options");
+assert.match(tranche24CollectiveOptions, /visibility IS DISTINCT FROM 'PUBLIC'/);
+assert.match(tranche24CollectiveOptions, /private\.current_user_is_admin\(\)/);
+assert.match(tranche24CollectiveOptions, /private\.current_user_is_organizer_for\(v_comp\.organizer_id\)/);
+assert.match(tranche24CollectiveOptions, /RAISE EXCEPTION 'COMPETITION_NOT_FOUND'/);
 
-const isActiveAdmin = tranche24ExtractFunction(tranche24SecurityDefinerDraft, "is_active_admin");
-assert.match(isActiveAdmin, /private\.current_user_is_better_auth\(\)/);
-assert.match(isActiveAdmin, /JOIN private\.app_users au ON au\.id = ur\.user_id/i);
-assert.match(isActiveAdmin, /au\.identity_origin = 'better_auth'/);
-assert.match(isActiveAdmin, /private\.current_user_is_admin\(\)/);
+const tranche24IsActiveAdmin = tranche24ExtractFunction(tranche24SecurityDefinerDraft, "is_active_admin");
+assert.match(tranche24IsActiveAdmin, /private\.current_user_is_better_auth\(\)/);
+assert.match(tranche24IsActiveAdmin, /JOIN private\.app_users au ON au\.id = ur\.user_id/i);
+assert.match(tranche24IsActiveAdmin, /au\.identity_origin = 'better_auth'/);
+assert.match(tranche24IsActiveAdmin, /private\.current_user_is_admin\(\)/);
 
 for (const target of tranche24Targets.filter((x) => x.draft === "user")) {
   assert.ok(tranche24Regression.includes("'public." + target.signature + "'"),
