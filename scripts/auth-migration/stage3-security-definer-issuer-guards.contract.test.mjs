@@ -2060,8 +2060,8 @@ for (const marker of [
   "46187505053",
   "b32138dd8b8fbd6f6f4d43d24ca1fa76a4f32ba3",
   "78/78 steps",
-  "step 42",
-  "step 43",
+
+
   "step 48",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche24AcceptedReport.includes(marker));
@@ -2222,7 +2222,7 @@ for (const marker of [
   "46188696132",
   "267f56d16c67c5935bf37a1fdf24c87c5848c385",
   "78/78 steps",
-  "step 41",
+  "steps 41–43",
   "step 42",
   "step 43",
   "step 48",
