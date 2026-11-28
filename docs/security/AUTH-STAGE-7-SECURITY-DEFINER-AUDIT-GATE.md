@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 28 November 2026; 98/202 exact signatures individually reviewed (104 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 28 November 2026; 106/202 exact signatures individually reviewed (96 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -113,6 +113,18 @@ Protected Auth Production Schema Baseline [#46037657998](https://github.com/tauf
 
 **Cumulative accepted manual review: 83/202 exact signatures; 119 remain.** This adds five new profile signatures to the previous 78/202 count. The all-functions activation manifest remains `status: blocked` with `reviewedAuthenticatedFunctionCount: 0`; the partial manual-review count does not satisfy the complete 202-function activation gate. Production DB2 remains **NO-GO**. No Production DDL/DML, account/data change, grant, policy, Worker deployment, DNS change, or secret change was performed.
 
+
+## Accepted manual review — 28 November 2026 (Tranche 21)
+
+[Tranche 21 report](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md) adds eight unique anonymous collective participant-portal token RPC signatures: `get_collective_linear_exam_state(uuid,text)`, `get_collective_participant_result(text)`, `get_collective_participant_certificate(text)`, `list_collective_portal_competitions(text)`, `open_collective_competition_session(text,uuid,text)`, `revoke_collective_portal_session(text)`, `revoke_collective_access_session(text)`, and `verify_collective_portal_password(text)`.
+
+The eight Production source fingerprints, owners, SECURITY DEFINER flags, return types, languages, original `search_path` values and canonical ACLs match the immutable 21 November inventory. All have individual anon/authenticated/service_role EXECUTE grants and no explicit PUBLIC grant. Stage 7 parent-session hardening binds child tokens to an active parent portal session, ACTIVE identity, enabled/current credential version, ACTIVE participant, and the same roster/owner/competition. Child tokens are 256-bit random values stored as hashes and cannot outlive the parent session. Parent revocation cascades to children; child revocation is isolated.
+
+The public exam-state and participant-result RPCs consume the hardened token/attempt helpers. Cross-participant attempts are rejected; pre-publication responses omit score/rank/attempt identifiers; participant certificates are returned only when PUBLISHED and are bound to the competition of the child token. Password verification uses the indexed 64-bit selector plus bcrypt verification of the complete password, enforces lockout after five failures, and refuses non-ACTIVE identities.
+
+Protected Auth Production Schema Baseline [#46134092233](https://github.com/taufx98/sykabelajar4.0/actions/runs/46134092233) passed **78/78**. It applied the parent-session and password-selector drafts on the PostgreSQL 17.6 disposable restore (steps 59–60), then passed the 14 invalid-token checks (step 64), valid two-participant portal/list/open/revoke lifecycle (step 65), and 5,000 selector collision checks (step 66). Its rollback-only positive-path regression also covered cross-participant IDOR, unpublished score/certificate denial, parent-to-child revocation, child expiry bounds, disabled/rotated credentials, SUSPENDED identity, and expired parent sessions. Local Auth Claims [#46134092348](https://github.com/taufx98/sykabelajar4.0/actions/runs/46134092348) passed **23/23**; Cloudflare preflight [#46134092242](https://github.com/taufx98/sykabelajar4.0/actions/runs/46134092242) passed **9/9** read-only; frontend [#46134092208](https://github.com/taufx98/sykabelajar4.0/actions/runs/46134092208) passed **10/10**.
+
+**Cumulative accepted unique manual review: 106/202 exact signatures; 96 remain.** This adds eight new portal-token signatures to the previous 98/202 count; none of their fingerprints appeared in earlier tranche reports. The all-functions activation manifest remains `status: blocked` with `reviewedAuthenticatedFunctionCount: 0`; this partial count does not satisfy the full 202-function activation gate. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, or application data were changed. No Worker deployment, DNS change, or secret update occurred.
 
 ## Accepted manual review — 28 November 2026 (Tranche 20)
 
