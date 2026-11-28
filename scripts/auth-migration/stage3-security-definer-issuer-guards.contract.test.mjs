@@ -1981,11 +1981,11 @@ for (const target of tranche24Targets) {
   assert.ok(definition, "Stage 3 draft is missing replacement: " + target.signature);
   const guardPosition = definition.indexOf("private.current_user_is_better_auth()");
   const protectedReadPositions = [
-    "FROM public.",
-    "JOIN public.",
-    "UPDATE public.",
-    "INSERT INTO public.",
-    "FROM private.",
+    "FROM PUBLIC.",
+    "JOIN PUBLIC.",
+    "UPDATE PUBLIC.",
+    "INSERT INTO PUBLIC.",
+    "FROM PRIVATE.",
   ].map((token) => definition.toUpperCase().indexOf(token)).filter((pos) => pos >= 0);
   assert.ok(guardPosition >= 0, "Replacement is missing Better Auth issuer guard: " + target.signature);
   assert.ok(protectedReadPositions.length > 0, "Replacement has no protected operation: " + target.signature);
