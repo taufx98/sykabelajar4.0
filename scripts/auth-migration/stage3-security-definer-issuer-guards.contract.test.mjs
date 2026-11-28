@@ -2022,15 +2022,15 @@ assert.match(getRegistration, /cr\.id=p_registration_id and cr\.teacher_user_id=
 
 const collectiveOptions = tranche24ExtractFunction(tranche24UserDraft, "get_collective_registration_options");
 assert.match(collectiveOptions, /visibility IS DISTINCT FROM 'PUBLIC'/);
-assert.match(collectiveOptions, /private\\.current_user_is_admin\\(\\)/);
-assert.match(collectiveOptions, /private\\.current_user_is_organizer_for\\(v_comp\\.organizer_id\\)/);
+assert.match(collectiveOptions, /private\.current_user_is_admin\(\)/);
+assert.match(collectiveOptions, /private\.current_user_is_organizer_for\(v_comp\.organizer_id\)/);
 assert.match(collectiveOptions, /RAISE EXCEPTION 'COMPETITION_NOT_FOUND'/);
 
 const isActiveAdmin = tranche24ExtractFunction(tranche24SecurityDefinerDraft, "is_active_admin");
-assert.match(isActiveAdmin, /private\.current_user_is_admin\(\)/);
+assert.match(isActiveAdmin, /private\.current_user_is_better_auth\(\)/);
 assert.match(isActiveAdmin, /JOIN private\.app_users au ON au\.id = ur\.user_id/i);
-assert.match(isActiveAdmin, /au\\.identity_origin = 'better_auth'/);
-assert.match(isActiveAdmin, /private\\.current_user_is_admin\\(\\)/);
+assert.match(isActiveAdmin, /au\.identity_origin = 'better_auth'/);
+assert.match(isActiveAdmin, /private\.current_user_is_admin\(\)/);
 
 for (const target of tranche24Targets.filter((x) => x.draft === "user")) {
   assert.ok(tranche24Regression.includes("'public." + target.signature + "'"),
