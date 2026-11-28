@@ -1792,7 +1792,8 @@ for (const marker of [
   "46134092233",
   "05b2ff5d33534b2e9f3bd5061c5523a103edadd7",
   "78/78 steps",
-  "steps 45 and 46",
+  "step 45",
+  "step 46",
   "Production DB2 remains **NO-GO**",
 ]) {
   assert.ok(tranche22AcceptedReport.includes(marker), "Tranche 22 report missing acceptance evidence: " + marker);
