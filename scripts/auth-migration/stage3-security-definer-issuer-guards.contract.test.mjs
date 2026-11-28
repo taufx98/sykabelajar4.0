@@ -2147,7 +2147,7 @@ for (const target of tranche25Targets) {
   const lower = definition.toLowerCase();
   const protectedOperations = [
     "from public.", "update public.", "insert into public.",
-    "from private.", "perform private.",
+    "from private.", "perform private.", "public.resolve_daily_checkin_reward(",
   ].map((token) => lower.indexOf(token)).filter((pos) => pos >= 0);
   assert.ok(protectedOperations.length > 0, "No protected operation found: " + target.signature);
   assert.ok(issuerGuard < Math.min(...protectedOperations),
