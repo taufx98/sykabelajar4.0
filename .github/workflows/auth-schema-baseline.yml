@@ -777,6 +777,20 @@ jobs:
               --file=/baseline/stage3-user-rpc-issuer-guards.sql
           echo "- Added explicit Better Auth issuer + identity-origin guards to 65 additional user-bound SECURITY DEFINER RPCs; exact owner, ACL, search_path, return type and argument metadata preserved in the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
 
+
+      - name: Apply Stage 7 daily-checkin helper internal-only ACL to disposable restore only
+        if: steps.credentials.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e PGPASSWORD=postgres \
+            -v "$GITHUB_WORKSPACE/docs/security/AUTH-STAGE-7-DAILY-CHECKIN-HELPER-INTERNAL-ACL-DRAFT.sql:/baseline/stage7-daily-checkin-helper-internal-acl.sql:ro" \
+            postgres:17.6-alpine \
+            psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
+              -X -q --set=ON_ERROR_STOP=1 \
+              --file=/baseline/stage7-daily-checkin-helper-internal-acl.sql
+          echo "- Removed browser/service EXECUTE from the raw daily-check-in reward helper on the disposable restore only; the Better Auth seven-day wrapper remains the supported UI projection" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Apply Stage 7 owner-scoped payment issuer guards to disposable restore only
         if: steps.credentials.outputs.available == 'true'
         run: |
@@ -841,6 +855,20 @@ jobs:
               -X -q --set=ON_ERROR_STOP=1 \
               --file=/baseline/stage3-issuer-guard-regression.sql
           echo "- Verified legacy Supabase and Better Auth issuer access; rejected an untrusted issuer; rolled back all fixtures" >> "$GITHUB_STEP_SUMMARY"
+
+
+      - name: Run Stage 7 daily-checkin helper internal ACL acceptance on disposable restore only
+        if: steps.credentials.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e PGPASSWORD=postgres \
+            -v "$GITHUB_WORKSPACE/scripts/auth-migration/stage7-daily-checkin-helper-internal-acl.regression.sql:/baseline/stage7-daily-checkin-helper-internal-acl.regression.sql:ro" \
+            postgres:17.6-alpine \
+            psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
+              -X -q --set=ON_ERROR_STOP=1 \
+              --file=/baseline/stage7-daily-checkin-helper-internal-acl.regression.sql
+          echo "- Direct helper calls denied to authenticated/anon/service_role while the Better Auth seven-day reward wrapper remains operational; all fixtures rolled back" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test Stage 7 public certificate verification RPC retirement contract
         if: steps.credentials.outputs.available == 'true'
