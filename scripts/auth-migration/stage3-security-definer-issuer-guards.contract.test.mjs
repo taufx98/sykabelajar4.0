@@ -2060,13 +2060,174 @@ for (const marker of [
   "46187505053",
   "b32138dd8b8fbd6f6f4d43d24ca1fa76a4f32ba3",
   "78/78 steps",
-  "step 42",
-  "step 43",
+
+
   "step 48",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche24AcceptedReport.includes(marker));
 assert.ok(tranche24AuditGate.includes("122/202 exact authenticated-executable SECURITY DEFINER signatures (60.4%); 80 remain"));
 assert.ok(tranche24AuditGate.includes("Production DB2 remains **NO-GO**"));
+
+
+
+const tranche25Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche25AcceptedReport = tranche25Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-25-2026-11-29.md");
+const tranche25AuditGate = tranche25Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+const tranche25Triage = JSON.parse(tranche25Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
+const tranche25UserDraft = tranche25Read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche25Regression = tranche25Read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const tranche25UserRpcContract = tranche25Read("scripts/auth-migration/stage3-user-rpc-issuer-guards.contract.test.mjs");
+const tranche25IndividualExamMigration = tranche25Read("supabase/migrations/20261021140005_organizer_exam_simulation_same_tables.sql");
+const tranche25BaselineWorkflow = tranche25Read(".github/workflows/auth-schema-baseline.yml");
+
+const tranche25Targets = [
+  { signature: "claim_and_complete_daily_task(uuid)", sourceMd5: "f38e665b4004845e947d689a0e49b00c", definitionMd5: "583f28492cc8d0018b31d5517cde522e", searchPath: "search_path=public, private" },
+  { signature: "claim_daily_checkin(date,integer)", sourceMd5: "2f2f5558786187e21706d71b4c1de079", definitionMd5: "f5530d91feb9aae91f6567573d3b8820", searchPath: "search_path=public, private" },
+  { signature: "claim_daily_task(uuid)", sourceMd5: "107d6b6c6de213dc67b8088c0009f4e5", definitionMd5: "602b7d3f84fd02974d88628f033b2089", searchPath: "search_path=public, private" },
+  { signature: "complete_daily_task(uuid)", sourceMd5: "b454b6b462bf4781b603a58a3c3449ec", definitionMd5: "1a42e1996744bc3460e01866c6aded34", searchPath: "search_path=public, private" },
+  { signature: "get_daily_checkin_streak_rewards(date)", sourceMd5: "bf3c493974897d5ff79c67c76c9cb787", definitionMd5: "6a1dc0ea3f79943d4a70850e37131ff2", searchPath: 'search_path=""' },
+  { signature: "choose_linear_exam_timeout(uuid,text)", sourceMd5: "9e040e324f07b5f8965d36cf293c2bab", definitionMd5: "2031c90c1dd9d074e59fbcd0e95c7df2", searchPath: 'search_path=""' },
+];
+
+const tranche25PreviousReports = [
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-01-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-02-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-03-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-04-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-05-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHES-06-10-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-11-2026-11-24.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-12-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-13-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-14-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-15-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-16-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-17-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-18-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-23-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md",
+].map((p) => tranche25Read(p));
+
+function tranche25ExtractFunction(source, name) {
+  const expression = new RegExp(
+    "CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\." + name + "\\s*\\([\\s\\S]*?\\$function\\$;",
+    "i",
+  );
+  return source.match(expression)?.[0] ?? "";
+}
+
+assert.equal(tranche25Triage.functions.length, 202);
+assert.equal(tranche25Targets.length, 6);
+
+for (const target of tranche25Targets) {
+  const entry = tranche25Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 25 signature missing from immutable triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5, "Production fingerprint differs from immutable triage: " + target.signature);
+  assert.equal(entry.reviewStatus, "not_reviewed", "Tranche 25 signature was already triaged as reviewed: " + target.signature);
+  assert.equal(entry.suggestedClassification, "better_auth_user");
+  assert.equal(entry.owner, "postgres");
+  assert.equal(entry.searchPathConfig[0], target.searchPath);
+  assert.equal(entry.execute.anon, false);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+
+  assert.ok(tranche25AcceptedReport.includes(target.signature));
+  assert.ok(tranche25AcceptedReport.includes(target.sourceMd5));
+  assert.ok(tranche25AcceptedReport.includes(target.definitionMd5));
+
+  const name = target.signature.slice(0, target.signature.indexOf("("));
+  const definition = tranche25ExtractFunction(tranche25UserDraft, name);
+  assert.ok(definition, "Stage 3 user-RPC issuer draft missing replacement: " + target.signature);
+  const issuerGuard = definition.indexOf("private.current_user_is_better_auth()");
+  assert.ok(issuerGuard >= 0, "Missing Better Auth issuer check: " + target.signature);
+  const lower = definition.toLowerCase();
+  const protectedOperations = [
+    "from public.", "update public.", "insert into public.",
+    "from private.", "perform private.", "public.resolve_daily_checkin_reward(",
+  ].map((token) => lower.indexOf(token)).filter((pos) => pos >= 0);
+  assert.ok(protectedOperations.length > 0, "No protected operation found: " + target.signature);
+  assert.ok(issuerGuard < Math.min(...protectedOperations),
+    "Issuer guard must precede protected operation: " + target.signature);
+
+  for (const previousReport of tranche25PreviousReports) {
+    assert.ok(!previousReport.includes(target.signature),
+      "Duplicate manual acceptance from an earlier tranche: " + target.signature);
+  }
+
+  assert.ok(tranche25Regression.includes("'public." + target.signature + "'"),
+    "Legacy issuer regression missing exact signature: " + target.signature);
+  assert.ok(tranche25Regression.includes("public." + name),
+    "Better Auth issuer regression call missing: " + target.signature);
+}
+
+const tranche25ClaimAndComplete = tranche25ExtractFunction(tranche25UserDraft, "claim_and_complete_daily_task");
+assert.match(tranche25ClaimAndComplete, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimAndComplete, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
+assert.match(tranche25ClaimAndComplete, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date/i);
+assert.match(tranche25ClaimAndComplete, /INSERT INTO public\.daily_task_claims\(task_id, user_id, claim_date, status\)\s+VALUES \(p_task_id, u,/i);
+assert.match(tranche25ClaimAndComplete, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
+
+const tranche25Checkin = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_checkin");
+assert.match(tranche25Checkin, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25Checkin, /p_date IS DISTINCT FROM v_today/i);
+assert.match(tranche25Checkin, /WHERE user_id = u AND checkin_date = p_date/i);
+assert.match(tranche25Checkin, /VALUES \(\s*u,\s*p_date,/i);
+assert.match(tranche25Checkin, /VALUES \(u, 'DAILY_CHECKIN'/i);
+
+const tranche25ClaimTask = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_task");
+assert.match(tranche25ClaimTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimTask, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
+assert.match(tranche25ClaimTask, /WHERE task_id = p_task_id AND user_id = u/i);
+assert.match(tranche25ClaimTask, /VALUES \(p_task_id, u, v_claim_date, 'CLAIMED'\)/i);
+
+const tranche25CompleteTask = tranche25ExtractFunction(tranche25UserDraft, "complete_daily_task");
+assert.match(tranche25CompleteTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25CompleteTask, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date\s+FOR UPDATE/i);
+assert.match(tranche25CompleteTask, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
+assert.match(tranche25CompleteTask, /already', true/i);
+
+const tranche25CheckinRewards = tranche25ExtractFunction(tranche25UserDraft, "get_daily_checkin_streak_rewards");
+assert.ok(tranche25CheckinRewards.indexOf("private.current_user_is_better_auth()") <
+  tranche25CheckinRewards.indexOf("public.resolve_daily_checkin_reward("));
+assert.match(tranche25CheckinRewards, /auth\.uid\(\) IS NULL/i);
+assert.match(tranche25CheckinRewards, /p_date IS DISTINCT FROM v_today/i);
+
+const tranche25ChooseTimeout = tranche25ExtractFunction(tranche25UserDraft, "choose_linear_exam_timeout");
+assert.ok(tranche25ChooseTimeout.indexOf("private.current_user_is_better_auth()") <
+  tranche25ChooseTimeout.indexOf("private.assert_individual_linear_exam_access(p_attempt_id)"));
+assert.match(tranche25ChooseTimeout, /private\.resolve_linear_exam_timeouts\(p_attempt_id/);
+assert.match(tranche25ChooseTimeout, /FROM public\.attempts WHERE id = p_attempt_id FOR UPDATE/i);
+assert.match(tranche25IndividualExamMigration, /create or replace function private\.assert_individual_linear_exam_access\(p_attempt_id uuid\)/i);
+assert.match(tranche25IndividualExamMigration, /preview_owner_id is distinct from v_uid/i);
+assert.match(tranche25IndividualExamMigration, /participant_id is distinct from v_uid/i);
+
+for (const marker of [
+  "STAGE3_LEGACY_USER_RPC_NOT_DENIED",
+  "STAGE3_BETTER_AUTH_USER_RPC_REJECTED",
+  "v_count <> 68",
+  "ROLLBACK;",
+]) assert.ok(tranche25Regression.includes(marker), "Missing existing 68-RPC issuer acceptance marker: " + marker);
+
+assert.match(tranche25UserRpcContract, /functions\.length,\s*68/);
+assert.ok(tranche25BaselineWorkflow.includes("Apply Stage 3 SECURITY DEFINER issuer guards to disposable restore only"));
+assert.ok(tranche25BaselineWorkflow.includes("Apply remaining Better Auth user-bound SECURITY DEFINER RPC guards to disposable restore only"));
+assert.ok(tranche25BaselineWorkflow.includes("Run Stage 3 trusted-issuer RLS acceptance on disposable restore"));
+
+for (const marker of [
+  "128/202 exact signatures; 74 remain (63.4%)",
+  "46188696132",
+  "267f56d16c67c5935bf37a1fdf24c87c5848c385",
+  "78/78 steps",
+  "steps 41–43",
+  "step 48",
+  "Production DB2 remains **NO-GO**",
+]) assert.ok(tranche25AcceptedReport.includes(marker));
+assert.ok(tranche25AuditGate.includes("128/202 exact authenticated-executable SECURITY DEFINER signatures (63.4%); 74 remain"));
+assert.ok(tranche25AuditGate.includes("Production DB2 remains **NO-GO**"));
 
 
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");

@@ -299,3 +299,18 @@ The latest accepted partial manual-review count is **122/202 exact authenticated
 All six live Production source hashes match the immutable 21 November triage inventory. Their source findings, owner/member predicates, issuer-first replacements and existing rollback regression coverage are recorded in `docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md`.
 
 Protected baseline #46187505053 passed **78/78** on merge commit `b32138dd8b8fbd6f6f4d43d24ca1fa76a4f32ba3`. It applied the Stage 3 SECURITY DEFINER and 68 user-bound RPC issuer drafts to the disposable PostgreSQL restore only (steps 42–43), then passed the trusted-issuer rollback regression (step 48). Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.
+
+
+## Tranche 25 status — 29 November 2026
+
+The latest accepted partial manual-review count is **128/202 exact authenticated-executable SECURITY DEFINER signatures (63.4%); 74 remain**. Tranche 25 adds six unique Better Auth user RPCs:
+- `claim_and_complete_daily_task(uuid)`
+- `claim_daily_checkin(date,integer)`
+- `claim_daily_task(uuid)`
+- `complete_daily_task(uuid)`
+- `get_daily_checkin_streak_rewards(date)`
+- `choose_linear_exam_timeout(uuid,text)`
+
+All six live Production hashes match the immutable 21 November triage inventory. Their issuer-first source replacements, user-owned claim/ledger predicates and individual-attempt helper boundary are documented in `docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-25-2026-11-29.md`. The existing 68-function rollback issuer regression includes all six signatures. It checks legacy-issuer rejection and that a valid Better Auth issuer passes the issuer gate; this tranche does not claim a separate new two-user state-mutation fixture for every daily-task path.
+
+The related `resolve_daily_checkin_reward(date,integer)` helper remains unaccepted and requires a separate ACL/classification review because it is still authenticated-executable despite only internal wrapper references being found. Production DB2 remains **NO-GO**. Protected baseline #46188696132 passed 78/78 on merge commit `267f56d16c67c5935bf37a1fdf24c87c5848c385`; no Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secret changes occurred.
