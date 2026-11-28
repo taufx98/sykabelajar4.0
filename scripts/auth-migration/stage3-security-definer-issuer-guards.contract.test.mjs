@@ -2254,14 +2254,18 @@ assert.ok(tranche26PreviousReport.includes("caller/role-classification"));
 for (const marker of [
   "e590061cb9b4e2e76a4727707296d752",
   "686248cc5c5567eae783e88966a7136d",
+  "REVOKE ALL PRIVILEGES ON FUNCTION public.resolve_daily_checkin_reward(date,integer) FROM PUBLIC, anon, authenticated, service_role",
+  "GRANT EXECUTE ON FUNCTION public.resolve_daily_checkin_reward(date,integer) TO service_role",
   "REVOKE EXECUTE ON FUNCTION public.resolve_daily_checkin_reward(date,integer) FROM authenticated",
-  "STAGE7_DAILY_REWARD_HELPER_PREPATCH_ACL_DRIFT",
   "STAGE7_DAILY_REWARD_HELPER_POSTPATCH_ACL_FAILED",
   "STAGE7_DAILY_REWARD_HELPER_FUNCTION_METADATA_CHANGED",
-]) assert.ok(tranche26AclDraft.includes(marker), "Missing fail-closed helper ACL draft assertion: " + marker);
-assert.doesNotMatch(tranche26AclDraft, /GRANT EXECUTE/i);
+  "v_acl_entries IS DISTINCT FROM 2",
+]) assert.ok(tranche26AclDraft.includes(marker), "Missing fail-closed helper ACL reconstruction assertion: " + marker);
+assert.doesNotMatch(tranche26AclDraft, /GRANT EXECUTE[^;]* TO (?:PUBLIC|anon|authenticated)\b/i);
 assert.doesNotMatch(tranche26AclDraft, /ALTER FUNCTION/i);
 assert.doesNotMatch(tranche26AclDraft, /CREATE OR REPLACE FUNCTION/i);
+assert.match(tranche26AclDraft, /v_source_md5 IS DISTINCT FROM 'e590061cb9b4e2e76a4727707296d752'/);
+assert.match(tranche26AclDraft, /v_definition_md5 IS DISTINCT FROM '686248cc5c5567eae783e88966a7136d'/);
 
 for (const marker of [
   "STAGE7_DAILY_REWARD_HELPER_AUTHENTICATED_EXECUTE_STILL_GRANTED",
@@ -2279,7 +2283,6 @@ assert.ok(tranche26BaselineWorkflow.includes("Apply Stage 7 daily reward helper 
 assert.ok(tranche26BaselineWorkflow.includes("Verify Stage 7 daily reward helper ACL boundary on disposable restore only"));
 assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.sql"));
 assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.regression.sql"));
-
 
 const tranche27Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
 const tranche27Triage = JSON.parse(tranche27Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
