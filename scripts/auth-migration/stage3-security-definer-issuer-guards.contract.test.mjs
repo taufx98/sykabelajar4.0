@@ -1545,6 +1545,10 @@ const tranche20AcceptedReport = readFileSync(
   path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md"),
   "utf8",
 );
+const tranche21AcceptedReport = readFileSync(
+  path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md"),
+  "utf8",
+);
 for (const marker of [
   "choose_organizer_plan(uuid,text)",
   "get_organizer_competition_result_overview(uuid,integer,integer)",
@@ -1561,8 +1565,8 @@ for (const marker of [
   "78/202 exact signatures; 124 remain",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche16AcceptedReport.includes(marker), "Tranche 16 accepted-review report missing " + marker);
-assert.match(securityDefinerGate, /updated 28 November 2026; 98\/202 exact signatures individually reviewed \(104 remain\)/);
-assert.match(securityDefinerGate, /Cumulative accepted unique manual review: 98\/202 exact signatures; 104 remain/);
+assert.match(securityDefinerGate, /updated 28 November 2026; 106\/202 exact signatures individually reviewed \(96 remain\)/);
+assert.match(securityDefinerGate, /Cumulative accepted unique manual review: 106\/202 exact signatures; 96 remain/);
 for (const marker of [
   "get_platform_stats()",
   "get_public_coin_leaderboard(integer)",
@@ -1584,6 +1588,38 @@ for (const marker of [
 assert.match(securityDefinerGate, /Tranche 18 report/);
 assert.ok(securityDefinerGate.indexOf("Tranche 19 report") < securityDefinerGate.indexOf("Tranche 18 report"));
 assert.ok(securityDefinerGate.indexOf("Tranche 20 report") < securityDefinerGate.indexOf("Tranche 19 report"));
+assert.ok(securityDefinerGate.indexOf("Tranche 21 report") < securityDefinerGate.indexOf("Tranche 20 report"));
+for (const marker of [
+  "get_collective_linear_exam_state(uuid,text)",
+  "get_collective_participant_result(text)",
+  "get_collective_participant_certificate(text)",
+  "list_collective_portal_competitions(text)",
+  "open_collective_competition_session(text,uuid,text)",
+  "revoke_collective_portal_session(text)",
+  "revoke_collective_access_session(text)",
+  "verify_collective_portal_password(text)",
+  "6e8de1b7cf650fe44ef470bc6a7cdb97",
+  "7fd65c57b845f1dcfd1f826088df9d87",
+  "4fd54feb51b0f9ec59610ab373934a5b",
+  "3955d40cdb8e335e48ce4b5e39789b77",
+  "372a5e3c97f6e5a967d0bb989631ae05",
+  "4d68fc0bf6d9816bf83c4efd918668aa",
+  "a8d5a67f43fe882687e8c0930287a3e1",
+  "f5d01e7ab270b1ff332467f2cf80a2f8",
+  "46134092233",
+  "78/78",
+  "46134092348",
+  "23/23",
+  "46134092242",
+  "9/9",
+  "46134092208",
+  "10/10",
+  "identity is SUSPENDED",
+  "revoking a parent cascades to its child",
+  "106/202 exact signatures; 96 remain",
+  "Production DB2 remains **NO-GO**",
+]) assert.ok(tranche21AcceptedReport.includes(marker), "Tranche 21 accepted-review report missing " + marker);
+
 for (const marker of [
   "get_competition_participant_detail(text,uuid)",
   "get_home_snapshot(integer)",

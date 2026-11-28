@@ -104,6 +104,9 @@ jobs:
       - name: Verify Stage 7 valid participant portal regression source
         run: node scripts/auth-migration/stage7-collective-portal-valid-token.contract.test.mjs
 
+      - name: Verify Stage 7 collective portal parent-session and child-token boundary
+        run: node scripts/auth-migration/stage7-collective-portal-parent-session-boundary.contract.test.mjs
+
       - name: Verify Stage 7 portal password selector and lockout contract
         run: node scripts/auth-migration/stage7-collective-portal-password-lookup.contract.test.mjs
 
