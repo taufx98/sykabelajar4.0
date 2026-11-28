@@ -3247,6 +3247,16 @@ BEGIN
     RAISE EXCEPTION 'STAGE3_BETTER_AUTH_STUDENT_PRODUCT_ORDER_ITEMS_FAILED:%',v_count;
   END IF;
 
+  -- The user-facing wrapper remains functional even after direct authenticated
+  -- EXECUTE on its internal SECURITY DEFINER reward resolver is revoked.
+  v_result := public.get_daily_checkin_streak_rewards(
+    (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date
+  );
+  IF jsonb_typeof(v_result) IS DISTINCT FROM 'array'
+     OR jsonb_array_length(v_result) <> 7 THEN
+    RAISE EXCEPTION 'STAGE7_DAILY_REWARD_HELPER_WRAPPER_CALL_FAILED:%', v_result;
+  END IF;
+
   -- An active organizer member without an Admin role may create a question
   -- in their own bank. A foreign-bank question ID must not be movable into it.
   PERFORM set_config(
