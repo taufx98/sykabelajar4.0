@@ -2230,4 +2230,54 @@ assert.ok(tranche25AuditGate.includes("128/202 exact authenticated-executable SE
 assert.ok(tranche25AuditGate.includes("Production DB2 remains **NO-GO**"));
 
 
+
+const tranche26Read = (relativePath) => readFileSync(path.join(here, "../../", relativePath), "utf8");
+const tranche26Triage = JSON.parse(tranche26Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
+const tranche26AclDraft = tranche26Read("docs/security/AUTH-STAGE-7-DAILY-REWARD-HELPER-ACL-DRAFT.sql");
+const tranche26AclRegression = tranche26Read("scripts/auth-migration/stage7-daily-reward-helper-acl.regression.sql");
+const tranche26IssuerRegression = tranche26Read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const tranche26BaselineWorkflow = tranche26Read(".github/workflows/auth-schema-baseline.yml");
+const tranche26PreviousReport = tranche26Read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-25-2026-11-29.md");
+const tranche26Entry = tranche26Triage.functions.find((fn) =>
+  fn.signature === "resolve_daily_checkin_reward(date,integer)"
+);
+assert.ok(tranche26Entry, "Internal daily reward helper must exist in immutable triage.");
+assert.equal(tranche26Entry.sourceMd5, "e590061cb9b4e2e76a4727707296d752");
+assert.equal(tranche26Entry.owner, "postgres");
+assert.deepEqual(tranche26Entry.searchPathConfig, ["search_path=public, private"]);
+assert.equal(tranche26Entry.execute.anon, false);
+assert.equal(tranche26Entry.execute.authenticated, true);
+assert.equal(tranche26Entry.execute.serviceRole, true);
+assert.ok(tranche26PreviousReport.includes("It remains unreviewed pending a dedicated caller/role-classification and disposable ACL test"));
+assert.ok(tranche26PreviousReport.includes("caller/role-classification"));
+
+for (const marker of [
+  "e590061cb9b4e2e76a4727707296d752",
+  "686248cc5c5567eae783e88966a7136d",
+  "REVOKE EXECUTE ON FUNCTION public.resolve_daily_checkin_reward(date,integer) FROM authenticated",
+  "STAGE7_DAILY_REWARD_HELPER_PREPATCH_ACL_DRIFT",
+  "STAGE7_DAILY_REWARD_HELPER_POSTPATCH_ACL_FAILED",
+  "STAGE7_DAILY_REWARD_HELPER_FUNCTION_METADATA_CHANGED",
+]) assert.ok(tranche26AclDraft.includes(marker), "Missing fail-closed helper ACL draft assertion: " + marker);
+assert.doesNotMatch(tranche26AclDraft, /GRANT EXECUTE/i);
+assert.doesNotMatch(tranche26AclDraft, /ALTER FUNCTION/i);
+assert.doesNotMatch(tranche26AclDraft, /CREATE OR REPLACE FUNCTION/i);
+
+for (const marker of [
+  "STAGE7_DAILY_REWARD_HELPER_AUTHENTICATED_EXECUTE_STILL_GRANTED",
+  "STAGE7_DAILY_REWARD_HELPER_AUTHENTICATED_DIRECT_CALL_ALLOWED",
+  "STAGE7_DAILY_REWARD_HELPER_SERVICE_ROLE_EXECUTE_MISSING",
+  "STAGE7_DAILY_REWARD_HELPER_SERVICE_ROLE_CALL_FAILED",
+  "SET LOCAL ROLE authenticated",
+  "SET LOCAL ROLE service_role",
+  "ROLLBACK;",
+]) assert.ok(tranche26AclRegression.includes(marker), "Missing helper ACL regression: " + marker);
+
+assert.match(tranche26IssuerRegression,
+  /v_result := public\.get_daily_checkin_streak_rewards\([\s\S]*?jsonb_array_length\(v_result\) <> 7[\s\S]*?STAGE7_DAILY_REWARD_HELPER_WRAPPER_CALL_FAILED/);
+assert.ok(tranche26BaselineWorkflow.includes("Apply Stage 7 daily reward helper ACL hardening to disposable restore only"));
+assert.ok(tranche26BaselineWorkflow.includes("Verify Stage 7 daily reward helper ACL boundary on disposable restore only"));
+assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.sql"));
+assert.ok(tranche26BaselineWorkflow.includes("stage7-daily-reward-helper-acl.regression.sql"));
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
