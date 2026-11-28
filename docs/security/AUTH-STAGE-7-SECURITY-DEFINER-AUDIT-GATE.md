@@ -314,3 +314,20 @@ The latest accepted partial manual-review count is **128/202 exact authenticated
 All six live Production hashes match the immutable 21 November triage inventory. Their issuer-first source replacements, user-owned claim/ledger predicates and individual-attempt helper boundary are documented in `docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-25-2026-11-29.md`. The existing 68-function rollback issuer regression includes all six signatures. It checks legacy-issuer rejection and that a valid Better Auth issuer passes the issuer gate; this tranche does not claim a separate new two-user state-mutation fixture for every daily-task path.
 
 The related `resolve_daily_checkin_reward(date,integer)` helper remains unaccepted and requires a separate ACL/classification review because it is still authenticated-executable despite only internal wrapper references being found. Production DB2 remains **NO-GO**. Protected baseline #46188696132 passed 78/78 on merge commit `267f56d16c67c5935bf37a1fdf24c87c5848c385`; no Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secret changes occurred.
+
+
+## Tranche 26 status — 29 November 2026
+
+Tranche 26 accepts the internal helper `resolve_daily_checkin_reward(date,integer)` after correcting the disposable restore ACL and proving wrapper compatibility. Cumulative accepted unique manual review: **129/202 (63.9%); 73 remain**. The exact Production hashes are `e590061cb9b4e2e76a4727707296d752` and `686248cc5c5567eae783e88966a7136d`. Baseline #46191331301 passed **80/80** on commit `9588f5b990c6bd0b9a2af75040d76676bcda4403`; helper ACL apply/regression were successful at steps 44–45. Authenticated direct EXECUTE is denied on the disposable restore, postgres/service_role remain authorized, and the Better Auth seven-day reward wrapper still works. Production DB2 remains **NO-GO**; no Production grants or other changes occurred.
+
+## Tranche 27 status — 29 November 2026
+
+Tranche 27 accepts six distinct collective linear-exam participant-token RPCs:
+- `answer_collective_linear_exam_question(uuid,text,uuid,jsonb,boolean)`
+- `choose_collective_linear_exam_timeout(uuid,text,text)`
+- `save_collective_linear_exam_draft(uuid,text,uuid,jsonb)`
+- `skip_collective_linear_exam_question(uuid,text)`
+- `start_collective_linear_exam_attempt(uuid,text)`
+- `resolve_collective_linear_exam_timeout(uuid,text)`
+
+These intentionally retain their anon/authenticated/service_role EXECUTE boundary; authorization is enforced by the bearer token's current parent-session/credential and participant-to-attempt binding, not a Better Auth issuer guard. Baseline #46191331301 passed **80/80** on commit `9588f5b990c6bd0b9a2af75040d76676bcda4403`, including invalid-token, valid-token, cross-participant IDOR, parent-session revoke/expiry and portal lifecycle tests (steps 55–57, 61, 67). All fixtures rolled back. Cumulative accepted unique manual review: **135/202 exact signatures (66.8%); 67 remain**. Production DB2 remains **NO-GO**. No Production DDL/DML, ACL, role, policy, account, application-data, Worker, DNS or secret change occurred.
