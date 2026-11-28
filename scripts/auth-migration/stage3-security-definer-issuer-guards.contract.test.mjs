@@ -1704,6 +1704,7 @@ for (const marker of [
 const tranche22AcceptedReport = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md");
 const tranche22AuditGate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
 const tranche22Inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
+const tranche22Stage3UserRpcDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const tranche22PostStage3Draft = read("docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const tranche22PostStage3Contract = read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs");
 const tranche22PostStage3Regression = read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql");
@@ -1790,8 +1791,7 @@ for (const marker of [
   "46134092233",
   "05b2ff5d33534b2e9f3bd5061c5523a103edadd7",
   "78/78 steps",
-  "step 45",
-  "step 46",
+  "steps 45 and 46",
   "Production DB2 remains **NO-GO**",
 ]) {
   assert.ok(tranche22AcceptedReport.includes(marker), "Tranche 22 report missing acceptance evidence: " + marker);
