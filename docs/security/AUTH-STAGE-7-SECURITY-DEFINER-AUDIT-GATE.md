@@ -271,3 +271,16 @@ The latest accepted partial manual-review count is **114/202 exact authenticated
 The eight reviewed call paths use the shared Better Auth issuer-and-identity predicate before protected reads or writes. Owner filters are retained for ad-banner requests and shop vouchers. The protected PostgreSQL 17.6 baseline run #46134092233 passed 78/78; the post-Stage-3 exact-source/ACL preflight and rollback-only issuer/owner-scope regression completed successfully in steps 45 and 46.
 
 This advances the manual source-review counter only. It does **not** complete the all-202 machine-readable function classification, the remaining per-function audit for the four payment/voucher tables, or the activation manifest. The manifest remains blocked, and Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.
+
+
+## Tranche 23 status — 29 November 2026
+
+The latest accepted partial manual-review count is **116/202 exact authenticated-executable SECURITY DEFINER signatures (57.4%); 86 remain**. Tranche 23 adds two unique payment/certificate/organizer RPCs:
+- `create_collective_certificate_order_with_proof(uuid,text,text,text,integer,integer,text,text,text)`
+- `create_organizer_plan_order(uuid,text,text,text,text,text,text,jsonb,uuid,text,text,integer,integer,text,text,text)`
+
+Both current Production hashes match the immutable 21 November triage inventory. Their source findings, null-safe owner/issuer boundaries, rollback-only runtime cases and protected-baseline evidence are recorded in `docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-23-2026-11-29.md`.
+
+Protected baseline #46169186922 passed **78/78** on merge commit `7c364d37dab400ec47771a29af1d7974dd06da70`. It passed the Stage 7 owner-scoped payment contract, applied that draft only to the disposable PostgreSQL restore, and ran the Stage 3 trusted-issuer regression after the draft was applied. All synthetic fixtures rolled back.
+
+The previously reviewed `create_collective_certificate_order(uuid)` overload was not counted again. A service_role-only sibling payment RPC was also kept outside the authenticated-executable denominator. The all-202 activation manifest remains blocked; Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secret changes occurred.
