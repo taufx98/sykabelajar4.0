@@ -284,3 +284,18 @@ Both current Production hashes match the immutable 21 November triage inventory.
 Protected baseline #46169186922 passed **78/78** on merge commit `7c364d37dab400ec47771a29af1d7974dd06da70`. It passed the Stage 7 owner-scoped payment contract, applied that draft only to the disposable PostgreSQL restore, and ran the Stage 3 trusted-issuer regression after the draft was applied. All synthetic fixtures rolled back.
 
 The previously reviewed `create_collective_certificate_order(uuid)` overload was not counted again. A service_role-only sibling payment RPC was also kept outside the authenticated-executable denominator. The all-202 activation manifest remains blocked; Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secret changes occurred.
+
+
+## Tranche 24 status — 29 November 2026
+
+The latest accepted partial manual-review count is **122/202 exact authenticated-executable SECURITY DEFINER signatures (60.4%); 80 remain**. Tranche 24 adds six unique signatures:
+- `archive_my_order_history(uuid)`
+- `cancel_my_pending_order(uuid)`
+- `claim_organizer_voucher(uuid)`
+- `get_collective_registration(uuid)`
+- `get_collective_registration_options(uuid)`
+- `is_active_admin(uuid)`
+
+All six live Production source hashes match the immutable 21 November triage inventory. Their source findings, owner/member predicates, issuer-first replacements and existing rollback regression coverage are recorded in `docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md`.
+
+Protected baseline #46187505053 passed **78/78** on merge commit `b32138dd8b8fbd6f6f4d43d24ca1fa76a4f32ba3`. It applied the Stage 3 SECURITY DEFINER and 68 user-bound RPC issuer drafts to the disposable PostgreSQL restore only (steps 42–43), then passed the trusted-issuer rollback regression (step 48). Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.
