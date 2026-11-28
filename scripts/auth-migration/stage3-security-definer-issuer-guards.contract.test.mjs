@@ -2248,7 +2248,7 @@ assert.deepEqual(tranche26Entry.searchPathConfig, ["search_path=public, private"
 assert.equal(tranche26Entry.execute.anon, false);
 assert.equal(tranche26Entry.execute.authenticated, true);
 assert.equal(tranche26Entry.execute.serviceRole, true);
-assert.ok(tranche26PreviousReport.includes("remains unaccepted"));
+assert.ok(tranche26PreviousReport.includes("It remains unreviewed pending a dedicated caller/role-classification and disposable ACL test"));
 assert.ok(tranche26PreviousReport.includes("separate ACL/classification review"));
 
 for (const marker of [
