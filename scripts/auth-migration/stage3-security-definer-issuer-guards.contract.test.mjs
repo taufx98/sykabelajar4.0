@@ -1749,7 +1749,10 @@ for (const target of tranche22Targets) {
   assert.ok(inventoryEntry, "Tranche 22 signature missing from immutable inventory: " + target.signature);
   assert.equal(inventoryEntry.source_md5, target.productionMd5, "Production fingerprint differs from immutable inventory: " + target.signature);
   assert.equal(inventoryEntry.owner, "postgres");
-  assert.equal(inventoryEntry.security_definer, true);
+  // The immutable inventory contains only SECURITY DEFINER functions; pin its recorded role ACL instead of expecting a non-existent boolean field.
+  assert.ok(inventoryEntry.acl.includes("postgres=X/postgres"));
+  assert.ok(inventoryEntry.acl.includes("authenticated=X/postgres"));
+  assert.ok(inventoryEntry.acl.includes("service_role=X/postgres"));
   assert.equal(inventoryEntry.anon_execute, false);
   assert.equal(inventoryEntry.authenticated_execute, true);
   assert.equal(inventoryEntry.service_role_execute, true);
