@@ -12,6 +12,7 @@ const userDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.
 const issuerRegression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
 const regression = read("scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.regression.sql");
 const individualExamMigration = read("supabase/migrations/20261021140005_organizer_exam_simulation_same_tables.sql");
+const stage3SecurityDefinerDraft = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
 const baselineWorkflow = read(".github/workflows/auth-schema-baseline.yml");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
 
@@ -141,18 +142,37 @@ const privateHelperStart = individualExamMigration.indexOf(
 );
 const privateHelperEnd = individualExamMigration.indexOf("$;", privateHelperStart);
 const privateAccessHelper = privateHelperStart >= 0 && privateHelperEnd > privateHelperStart
-  ? individualExamMigration.slice(privateHelperStart, privateHelperEnd + 3)
+  ? individualExamMigration.slice(privateHelperStart, privateHelperEnd + 2)
   : "";
-assert.ok(privateAccessHelper, "Private individual-attempt access helper missing");
+assert.ok(privateAccessHelper, "Private individual-attempt access helper migration missing");
 assert.match(privateAccessHelper, /v_attempt\.is_preview/i);
 assert.match(privateAccessHelper, /v_attempt\.preview_owner_id is distinct from v_uid/i);
 assert.match(privateAccessHelper, /v_attempt\.participant_id is distinct from v_uid/i);
 assert.match(privateAccessHelper, /ATTEMPT_NOT_FOUND/);
 assert.match(individualExamMigration, /revoke all on function private\.assert_individual_linear_exam_access\(uuid\) from public, anon, authenticated/i);
 
+const stage3HelperStart = stage3SecurityDefinerDraft.indexOf(
+  "CREATE OR REPLACE FUNCTION private.assert_individual_linear_exam_access("
+);
+const stage3HelperEnd = stage3SecurityDefinerDraft.indexOf("$function$;", stage3HelperStart);
+const stage3PrivateAccessHelper = stage3HelperStart >= 0 && stage3HelperEnd > stage3HelperStart
+  ? stage3SecurityDefinerDraft.slice(stage3HelperStart, stage3HelperEnd + 11)
+  : "";
+assert.ok(stage3PrivateAccessHelper, "Stage 3 issuer-aware private helper replacement missing");
+assert.match(stage3PrivateAccessHelper, /private\.current_user_is_better_auth\(\)/);
+assert.match(stage3PrivateAccessHelper, /v_attempt\.is_preview/i);
+assert.match(stage3PrivateAccessHelper, /v_attempt\.preview_owner_id IS DISTINCT FROM v_uid/i);
+assert.match(stage3PrivateAccessHelper, /v_attempt\.participant_id IS DISTINCT FROM v_uid/i);
+assert.ok(
+  stage3PrivateAccessHelper.indexOf("private.current_user_is_better_auth()") <
+  stage3PrivateAccessHelper.toLowerCase().indexOf("from public.attempts")
+);
+
 for (const marker of [
-  "23f1e8a6098d7e9259b99057bff70428",
-  "6a6b490b26a643c239a04a53647a4acc",
+  "STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_MISSING",
+  "STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_METADATA_FAILED",
+  "STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_GUARDS_FAILED",
+  "STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_ACL_FAILED",
   "STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_METADATA_OR_ACL_FAILED",
   "STAGE7_TRANCHE28_FOREIGN_ATTEMPT_NOT_DENIED",
   "STAGE7_TRANCHE28_FOREIGN_START_ATTEMPT_BOUNDARY_FAILED",
