@@ -2,7 +2,7 @@
 -- Rollback-only synthetic fixtures; this file runs only on the schema-only
 -- PostgreSQL 17.6 disposable restore, never against Production.
 
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL statement_timeout = '120s';
 
@@ -115,6 +115,8 @@ $seed$;
 -- Anonymous callers can execute only the aggregate projection. They cannot
 -- directly see the underlying order or order-item rows through RLS.
 SET LOCAL ROLE anon;
+SELECT pg_catalog.set_config('request.jwt.claims','{"role":"anon"}',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','anon',true);
 DO $anon_boundary$
 DECLARE
   v_expected_product uuid := 'f3310000-0000-4331-8331-000000000001';
