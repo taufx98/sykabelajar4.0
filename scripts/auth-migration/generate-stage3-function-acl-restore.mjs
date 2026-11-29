@@ -46,6 +46,7 @@ const FUNCTIONS = new Map([
   ["public.get_my_canonical_competition_result", "public.get_my_canonical_competition_result(uuid)"],
   ["public.get_my_canonical_participant", "public.get_my_canonical_participant(uuid)"],
   ["public.get_my_learning_insights", "public.get_my_learning_insights()"],
+  ["public.can_change_display_name", "public.can_change_display_name(uuid)"],
   ["public.get_my_referral_tier_awards", "public.get_my_referral_tier_awards()"],
   ["public.list_my_canonical_certificates", "public.list_my_canonical_certificates()"],
   ["public.list_my_claimed_collective_history", "public.list_my_claimed_collective_history()"],
@@ -95,7 +96,7 @@ function renderFunctionAclRestore(metadata) {
   }
 
   if (records.size !== FUNCTIONS.size) {
-    throw new Error("Expected ACL metadata for all 59 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
+    throw new Error("Expected ACL metadata for all 60 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
   }
 
   const statements = [
@@ -168,7 +169,7 @@ function main() {
   const sql = renderFunctionAclRestore(metadata);
   writeFileSync(args.out, sql, { encoding: "utf8", flag: "wx", mode: 0o600 });
   process.stdout.write(
-    "Generated local-only ACL restoration SQL for all 59 auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions. No database connection was opened.\n"
+    "Generated local-only ACL restoration SQL for all 60 auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions. No database connection was opened.\n"
   );
 }
 

@@ -157,6 +157,7 @@ personal_rpc_issuer_function_meta AS (
   JOIN pg_namespace AS n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('public', 'private')
     AND p.proname::text IN (
+      'can_change_display_name',
       'create_follow_request',
       'get_my_canonical_competition_result',
       'get_my_canonical_participant',

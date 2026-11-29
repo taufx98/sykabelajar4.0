@@ -46,6 +46,7 @@ const names = [
   ["public","get_my_canonical_competition_result","p_competition_id uuid"],
   ["public","get_my_canonical_participant","p_competition_id uuid"],
   ["public","get_my_learning_insights",""],
+  ["public","can_change_display_name","p_user_id uuid"],
   ["public","get_my_referral_tier_awards",""],
   ["public","list_my_canonical_certificates",""],
   ["public","list_my_claimed_collective_history",""],
@@ -81,7 +82,7 @@ const metadata = {
 };
 assert.equal(metadata.auth_dependent_functions.length, 10);
 assert.equal(metadata.user_scoped_issuer_functions.length, 35);
-assert.equal(metadata.personal_rpc_issuer_functions.length, 14);
+assert.equal(metadata.personal_rpc_issuer_functions.length, 15);
 
 const sql = renderFunctionAclRestore(metadata);
 assert.match(sql,/REVOKE ALL PRIVILEGES ON FUNCTION "public"."create_organizer"|REVOKE ALL PRIVILEGES ON FUNCTION public\.create_organizer/);
@@ -90,6 +91,12 @@ assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.register_for_competition/);
 assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.handle_new_auth_user\(\) TO "service_role"/);
 assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO PUBLIC;'));
 assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO "anon";'));
+assert.ok(sql.includes('REVOKE ALL PRIVILEGES ON FUNCTION public.can_change_display_name(uuid) FROM PUBLIC, anon, authenticated, service_role;'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.can_change_display_name(uuid) TO "authenticated";'));
+assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.can_change_display_name(uuid) TO "service_role";'));
+assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION public.can_change_display_name(uuid) TO "anon";'), false);
+assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION public.can_change_display_name(uuid) TO PUBLIC;'), false);
+
 assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION public.create_organizer(text,text) TO "anon";'), false);
 assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION private.apply_referral_qualification(uuid,text,timestamptz) TO "anon";'), false);
 assert.match(sql,/REVOKE ALL PRIVILEGES ON FUNCTION public\.archive_my_order_history\(uuid\) FROM PUBLIC, anon, authenticated, service_role;/);
@@ -139,8 +146,8 @@ assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION private.provision_collectiv
 assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION private.provision_collective_registration(uuid) TO "service_role";'), false);
 assert.match(sql,/FROM PUBLIC, anon, authenticated, service_role/);
 assert.match(sql,/local disposable restore only/);
-assert.throws(()=>renderFunctionAclRestore({...metadata,user_scoped_issuer_functions:metadata.user_scoped_issuer_functions.slice(1)}),/all 59/);
-assert.throws(()=>renderFunctionAclRestore({...metadata, personal_rpc_issuer_functions:metadata.personal_rpc_issuer_functions.slice(1)}),/all 59/);
+assert.throws(()=>renderFunctionAclRestore({...metadata,user_scoped_issuer_functions:metadata.user_scoped_issuer_functions.slice(1)}),/all 60/);
+assert.throws(()=>renderFunctionAclRestore({...metadata, personal_rpc_issuer_functions:metadata.personal_rpc_issuer_functions.slice(1)}),/all 60/);
 
 assert.throws(()=>renderFunctionAclRestore({
   ...metadata,
