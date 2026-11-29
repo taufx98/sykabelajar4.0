@@ -105,7 +105,7 @@ assert.match(sql,/REVOKE ALL PRIVILEGES ON FUNCTION public\.create_follow_reques
 assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.create_follow_request\(uuid\) TO "authenticated";/);
 assert.match(sql,/GRANT EXECUTE ON FUNCTION public\.create_follow_request\(uuid\) TO "service_role";/);
 assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION public.create_follow_request(uuid) TO "anon";'), false);
-assert.match(sql,/REVOKE ALL PRIVILEGES ON FUNCTION public\\.ensure_referral_code\\(\\) FROM PUBLIC, anon, authenticated, service_role;/);
+assert.ok(sql.includes('REVOKE ALL PRIVILEGES ON FUNCTION public.ensure_referral_code() FROM PUBLIC, anon, authenticated, service_role;'));
 assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ensure_referral_code() TO "authenticated";'));
 assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.ensure_referral_code() TO "service_role";'));
 assert.equal(sql.includes('GRANT EXECUTE ON FUNCTION public.ensure_referral_code() TO "anon";'), false);
