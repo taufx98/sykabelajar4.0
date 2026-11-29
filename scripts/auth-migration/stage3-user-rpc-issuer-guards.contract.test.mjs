@@ -196,8 +196,8 @@ assert.ok(identity.includes(
 assert.ok(identity.includes(
   "GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO authenticated;",
 ), "verified-referral details remain available to authenticated Better Auth users");
-const profileAnonBlock = regression.match(/DO \\$profile_anon\\$[\\s\\S]*?\\$profile_anon\\$;/)?.[0] ?? "";
-assert.match(profileAnonBlock, /DECLARE\\s+v_count integer;/,
+const profileAnonBlock = regression.match(/DO \$profile_anon\$[\s\S]*?\$profile_anon\$;/)?.[0] ?? "";
+assert.match(profileAnonBlock, /DECLARE\s+v_count integer;/,
   "profile anon regression must declare v_count before count assertions");
 assert.ok(regression.includes(
   "UPDATE public.follows\nSET status = 'pending'\nWHERE follower_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid\n  AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid;",
