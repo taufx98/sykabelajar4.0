@@ -59,7 +59,11 @@ The new synthetic referral/follow writes are performed after switching to the di
 
 The static contracts additionally pin all four exact Production fingerprints and ACL metadata, verify that issuer checks precede `auth.uid()` evaluation in both duplicate draft definitions, and assert the verified-referral PUBLIC/anon ACL narrowing.
 
-**Protected Auth Production Schema Baseline #420** on commit `fa36862504f77694854c05e20fb597bbcd87a058` applied the Stage 3 SECURITY DEFINER draft in the disposable restore, but the workflow stopped when Docker returned exit 125 during container filesystem cleanup (`directory not empty`). The log contains no SQL exception from the draft application. A failed-job rerun is underway to distinguish this runner cleanup fault from an actual SQL/application failure. Consequently, this report records the code/source review but does **not** claim successful runtime acceptance yet.
+**Protected Auth Production Schema Baseline #420** on commit `fa36862504f77694854c05e20fb597bbcd87a058` passed **88/88 steps** on retry; its first attempt had a transient Docker cleanup exit 125 after the SQL steps completed.
+
+Baseline #421 then exposed the Tranche 35 preflight gap. Baseline #422 added per-field diagnostics and proved that all `ensure_referral_code()` fields matched Production except the restored direct ACL: the disposable restore had `anon=EXECUTE/postgres`, while the Production ACL has only `authenticated`, `postgres` and `service_role`. Source and definition MD5, owner, SECURITY DEFINER, language, result type and `search_path` all matched exactly.
+
+Root cause: `ensure_referral_code()` was included in the Stage 3 SECURITY DEFINER postflight but omitted from the Stage 3 Production metadata snapshot and the exact function ACL restore allowlist. The corrective branch adds the function to the metadata set and increments the exact disposable ACL reconstruction from 60 to 61 functions, preserving the Production grant set. Protected baseline #423 must pass before the five signatures in this report can be counted as accepted.
 
 ## Count and remaining gate
 
