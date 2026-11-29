@@ -901,7 +901,18 @@ BEGIN
        'service_role=X/postgres'
      ]::text[] THEN
     RAISE EXCEPTION
-      'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash=%,owner=%,security_definer=%,config=%,language=%,result=%,acl=%',
+      'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash_mismatch=%,owner_mismatch=%,security_definer_mismatch=%,config_mismatch=%,language_mismatch=%,result_mismatch=%,acl_mismatch=%;actual_hash=%,owner=%,security_definer=%,config=%,language=%,result=%,acl=%',
+      v_hash IS DISTINCT FROM '0722fcd97ab1c9ead048fa5fe15b37b9',
+      v_owner IS DISTINCT FROM 'postgres',
+      v_security_definer IS DISTINCT FROM TRUE,
+      v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[],
+      v_language IS DISTINCT FROM 'sql',
+      v_result IS DISTINCT FROM 'boolean',
+      v_acl IS DISTINCT FROM ARRAY[
+        'authenticated=X/postgres',
+        'postgres=X/postgres',
+        'service_role=X/postgres'
+      ]::text[],
       v_hash, v_owner, v_security_definer, v_config, v_language, v_result,
       v_acl;
   END IF;
