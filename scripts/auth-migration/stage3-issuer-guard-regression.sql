@@ -3234,7 +3234,7 @@ BEGIN
     RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_DENIED';
   END IF;
   IF public.can_change_display_name('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid) THEN
-    RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_COOLDOWN_ENFORCED';
+    RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_COOLDOWN_BYPASSED';
   END IF;
 
   -- A non-Admin Better Auth student with the matching active role may buy
