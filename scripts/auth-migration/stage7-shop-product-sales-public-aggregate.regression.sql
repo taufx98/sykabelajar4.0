@@ -130,7 +130,9 @@ BEGIN
   SELECT coalesce(sum(oi.quantity), 0) INTO v_owned_paid_quantity
   FROM public.order_items oi
   JOIN public.orders o ON o.id = oi.order_id
-  WHERE o.status::text IN ('PAID', 'COMPLETED');
+  WHERE o.status::text IN ('PAID', 'COMPLETED')
+    AND oi.product_ref = v_expected_product::text
+    AND oi.product_type::text = 'DIGITAL_ITEM';
 
   SELECT coalesce(max(sales_count), 0) INTO v_aggregate_quantity
   FROM public.list_public_commerce_product_sales_counts()
