@@ -55,8 +55,8 @@ const canPreflight = secdefDraft.match(
 assert.ok(canPreflight, "missing exact Production fingerprint/ACL preflight for can_change_display_name");
 assert.match(canPreflight, /0722fcd97ab1c9ead048fa5fe15b37b9/);
 assert.match(canPreflight, /search_path=public, private/);
-assert.match(canPreflight, /pg_catalog\\.aclexplode/);
-assert.match(canPreflight, /acl\\.grantee = 0 THEN 'PUBLIC'/);
+assert.ok(canPreflight.includes("pg_catalog.aclexplode"));
+assert.ok(canPreflight.includes("acl.grantee = 0 THEN 'PUBLIC'"));
 assert.ok(canPreflight.includes("'authenticated=X/postgres'"));
 assert.ok(canPreflight.includes("'postgres=X/postgres'"));
 assert.ok(canPreflight.includes("'service_role=X/postgres'"));
