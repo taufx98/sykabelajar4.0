@@ -86,7 +86,7 @@ BEGIN
         AND NOT acl.is_grantable
     ),
     count(*) FILTER (
-      WHERE acl.grantee = 0
+      WHERE acl.grantee = 0::oid
          OR grantee.rolname IS NULL
          OR grantee.rolname NOT IN ('postgres', 'authenticated', 'service_role')
          OR grantor.rolname IS DISTINCT FROM 'postgres'
