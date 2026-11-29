@@ -886,9 +886,9 @@ BEGIN
   JOIN pg_catalog.pg_language l ON l.oid = p.prolang
   WHERE p.oid = v_oid;
 
-  -- Compare direct ACL entries, not has_function_privilege(): effective
-  -- permissions can include inherited role memberships that differ between
-  -- Production and the local disposable Supabase role graph.
+  -- Compare direct ACL entries: effective permissions can include
+  -- inherited role memberships that differ between Production and the local
+  -- disposable Supabase role graph.
   IF v_hash IS DISTINCT FROM '0722fcd97ab1c9ead048fa5fe15b37b9'
      OR v_owner IS DISTINCT FROM 'postgres'
      OR v_security_definer IS DISTINCT FROM TRUE
