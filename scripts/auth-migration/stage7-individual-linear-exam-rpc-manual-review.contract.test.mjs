@@ -113,7 +113,6 @@ for (const target of targets) {
     assert.ok(regression.includes("'public." + target.signature + "'"),
       "Tranche 28 rollback regression missing " + target.signature);
   }
-    "Tranche 28 rollback regression missing " + target.signature);
 }
 
 const helper = extractFunction(securityDefinerDraft, "assert_individual_linear_exam_access", "private");
