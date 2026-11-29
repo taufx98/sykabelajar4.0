@@ -1565,7 +1565,7 @@ for (const marker of [
   "78/202 exact signatures; 124 remain",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche16AcceptedReport.includes(marker), "Tranche 16 accepted-review report missing " + marker);
-assert.match(securityDefinerGate, /Status: \*\*blocking; updated 29 November 2026; 136\/202 exact signatures individually reviewed \(66 remain\); Production DB2 remains NO-GO/);
+assert.match(securityDefinerGate, /Status: \*\*blocking; updated 29 November 2026; 137\/202 exact signatures individually reviewed \(65 remain\); Production DB2 remains NO-GO/);
 assert.match(securityDefinerGate, /Cumulative accepted unique manual review: 106\/202 exact signatures; 96 remain/);
 for (const marker of [
   "get_platform_stats()",
