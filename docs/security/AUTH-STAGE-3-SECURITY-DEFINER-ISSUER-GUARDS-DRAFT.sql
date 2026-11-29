@@ -839,6 +839,88 @@ AS $function$
     );
 $function$;
 
+DO $stage7_can_change_display_name_fingerprint_preflight$
+DECLARE
+  v_oid oid;
+  v_hash text;
+  v_owner text;
+  v_security_definer boolean;
+  v_config text[];
+  v_language text;
+  v_result text;
+  v_public_execute boolean;
+  v_anon_execute boolean;
+  v_authenticated_execute boolean;
+  v_service_role_execute boolean;
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.can_change_display_name(uuid)')::oid;
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_CAN_CHANGE_DISPLAY_NAME_FUNCTION_MISSING';
+  END IF;
+
+  SELECT md5(p.prosrc),
+         pg_catalog.pg_get_userbyid(p.proowner),
+         p.prosecdef,
+         p.proconfig,
+         l.lanname,
+         pg_catalog.pg_get_function_result(p.oid),
+         EXISTS (
+           SELECT 1
+           FROM pg_catalog.aclexplode(
+             COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+           ) acl
+           WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+         ),
+         pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE'),
+         pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+         pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE')
+    INTO v_hash, v_owner, v_security_definer, v_config, v_language,
+         v_result, v_public_execute, v_anon_execute,
+         v_authenticated_execute, v_service_role_execute
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid = p.prolang
+  WHERE p.oid = v_oid;
+
+  IF v_hash IS DISTINCT FROM '0722fcd97ab1c9ead048fa5fe15b37b9'
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
+     OR v_language IS DISTINCT FROM 'sql'
+     OR v_result IS DISTINCT FROM 'boolean'
+     OR v_public_execute
+     OR v_anon_execute
+     OR NOT v_authenticated_execute
+     OR NOT v_service_role_execute THEN
+    RAISE EXCEPTION 'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT';
+  END IF;
+END;
+$stage7_can_change_display_name_fingerprint_preflight$;
+
+-- can_change_display_name(uuid): preserve the self/Admin seven-day cooldown
+-- semantics, but fail closed for legacy or foreign-issuer identities first.
+CREATE OR REPLACE FUNCTION public.can_change_display_name(p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'private'
+AS $function$
+  SELECT CASE
+    WHEN NOT private.current_user_is_better_auth() THEN FALSE
+    WHEN (SELECT auth.uid()) IS NULL THEN FALSE
+    WHEN p_user_id <> (SELECT auth.uid())
+      AND NOT private.current_user_is_admin() THEN FALSE
+    ELSE COALESCE(
+      (
+        SELECT last_name_change
+        FROM public.profiles
+        WHERE id = p_user_id
+      ) <= now() - interval '7 days',
+      TRUE
+    )
+  END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.is_active_admin(p_uid uuid)
  RETURNS boolean
  LANGUAGE sql

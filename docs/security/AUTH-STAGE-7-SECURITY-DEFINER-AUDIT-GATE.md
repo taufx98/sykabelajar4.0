@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 145/202 exact signatures individually reviewed (57 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 147/202 exact signatures individually reviewed (55 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -381,3 +381,34 @@ Read-only Production source and function-definition fingerprints were compared t
 Protected Auth Production Schema Baseline [#46227548458](https://github.com/taufx98/sykabelajar4.0/actions/runs/46227548458) passed **84/84 steps** on commit `8fa2930977184bd320cb5c33432023f934c6197f`; step 53 ran the individual linear-exam owner-boundary SQL acceptance on the disposable PostgreSQL 17.6 restore. The rollback-only fixture checks normal/preview cross-owner IDOR, owner-positive controls, foreign start/resume denial, and legacy Supabase issuer rejection. All synthetic identities and attempts are rolled back.
 
 The detailed source and runtime review is recorded in [Tranche 32](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-32-2026-11-29.md). Cumulative accepted unique manual review is **145/202 (71.8%); 57 remain**. The immutable inventory is unchanged. The all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+## Tranche 33 status — 29 November 2026
+
+Tranche 33 accepts two new authenticated SECURITY DEFINER profile/identity helpers and rechecks one previously accepted helper:
+- `can_change_display_name(uuid)` — source/definition MD5 `0722fcd97ab1c9ead048fa5fe15b37b9` / `4f278f6736515c7df8fad80c5426d7f9`.
+- `is_active_admin(uuid)` — source/definition MD5 `7958e69b9911b3cc774cc66cffb85910` / `db24f3770a2c800a1463ef4d60e11755`.
+- `get_my_learning_insights()` — source/definition MD5 `24779c6a5ee657296bde88530468e30a` / `c4c68545cf81a9057547f30f8b21f039`.
+
+Read-only Production catalog evidence confirms postgres ownership, SECURITY DEFINER, exact search_path, and EXECUTE for authenticated/service_role/postgres only (no anon or PUBLIC). All three were absent from accepted Tranche01–32 manual reports.
+
+The live Production `can_change_display_name` body relied on `auth.uid()` and Admin override without validating the Better Auth issuer. Its new Stage 3 replacement checks `private.current_user_is_better_auth()` as the first CASE branch and returns `false` for untrusted issuers, before evaluating `auth.uid()`, the Admin helper, or the profile cooldown. The original self/Admin and seven-day cooldown semantics are preserved. A source/owner/SECURITY DEFINER/search_path/return/language/ACL fingerprint preflight refuses catalog drift before the disposable replacement.
+
+The other two functions already had Stage 3 issuer-first draft replacements and runtime coverage:
+- `is_active_admin` rejects invalid issuers, requires the target identity to be present in `private.app_users` with `identity_origin='better_auth'`, then checks the active Admin role.
+- `get_my_learning_insights` checks the Better Auth issuer before reading the caller's finalized attempts/participants; the generic 68 user-bound RPC regression includes its legacy-denial and Better Auth paths.
+
+The rollback-only Stage 3 trusted-issuer regression now explicitly checks:
+- legacy issuer cannot pass `can_change_display_name`;
+- the valid Better Auth owner retains the existing positive cooldown result;
+- existing legacy-denial/Better Auth-positive checks for `is_active_admin`;
+- generic 68-function legacy-denial and Better Auth tests for `get_my_learning_insights`.
+
+All synthetic fixture rows are in the disposable PostgreSQL 17.6 restore and end with ROLLBACK. No Production mutation is part of this change.
+
+The detailed review is recorded in [Tranche 33](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-33-2026-11-29.md). Cumulative accepted unique manual review is **147/202 (72.8%); 55 remain**. The immutable inventory is unchanged; the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+### Tranche 33 deduplication correction
+
+The Tranche 33 report rechecked `is_active_admin(uuid)`, but the exact signature was already accepted in Tranche 24. It is therefore excluded from the Tranche 33 increment. The two new signatures are `can_change_display_name(uuid)` and `get_my_learning_insights()`. Cumulative accepted review is **147/202 (72.8%); 55 remain**.

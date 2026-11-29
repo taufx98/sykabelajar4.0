@@ -31,6 +31,8 @@ on:
       - "docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql"
       - "docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql"
       - "scripts/auth-migration/stage3-security-definer-issuer-guards.contract.test.mjs"
+      - "scripts/auth-migration/stage7-profile-admin-helper-issuer-review.contract.test.mjs"
+      - "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-33-2026-11-29.md"
       - "scripts/auth-migration/stage3-user-rpc-issuer-guards.contract.test.mjs"
       - "docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql"
       - "docs/security/AUTH-STAGE-7-SYSTEM-LOG-COLLECTOR-ACL-RESTORE.sql"
@@ -240,6 +242,10 @@ jobs:
       - name: Test Stage 3 SECURITY DEFINER issuer-guard contract
         if: steps.credentials.outputs.available == 'true'
         run: node scripts/auth-migration/stage3-security-definer-issuer-guards.contract.test.mjs
+
+      - name: Test Stage 7 profile/Admin helper issuer review
+        if: steps.credentials.outputs.available == 'true'
+        run: node scripts/auth-migration/stage7-profile-admin-helper-issuer-review.contract.test.mjs
 
       - name: Test all 68 user-bound SECURITY DEFINER RPC issuer guards
         if: steps.credentials.outputs.available == 'true'
