@@ -33,8 +33,11 @@ assert.equal(entry.searchPathConfig[0], "search_path=public, private");
 assert.equal(entry.execute.anon, false);
 assert.equal(entry.execute.authenticated, true);
 assert.equal(entry.execute.serviceRole, true);
-assert.equal(entry.execute.authenticated, true);
-assert.equal(entry.execute.serviceRole, true);
+assert.deepEqual(entry.acl, [
+  "postgres=X/postgres",
+  "authenticated=X/postgres",
+  "service_role=X/postgres",
+]);
 
 const helperStart = helperMigration.indexOf("CREATE OR REPLACE FUNCTION public.resolve_daily_checkin_reward");
 const helperEnd = helperMigration.indexOf("$$;", helperStart);
