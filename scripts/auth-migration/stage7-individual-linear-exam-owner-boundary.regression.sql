@@ -1,6 +1,6 @@
 -- Stage 7 Tranche 28: rollback-only individual linear-exam ownership regression.
--- Run after Stage 3 identity-root, issuer restriction and user-RPC issuer drafts
--- have been applied to the disposable PostgreSQL 17.6 restore.
+-- Run after Stage 3 identity-root, issuer restriction, SECURITY DEFINER issuer,
+-- and user-RPC issuer drafts have been applied to the disposable PostgreSQL 17.6 restore.
 -- No Production database is contacted by this file.
 
 \set ON_ERROR_STOP on
