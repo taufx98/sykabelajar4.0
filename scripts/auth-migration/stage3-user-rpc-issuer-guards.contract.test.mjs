@@ -116,6 +116,30 @@ for (const name of [
       "Better Auth issuer must be evaluated before auth.uid(): " + name);
   }
 }
+const tranche35Diagnostic = issuer.slice(
+  issuer.indexOf("DO $stage7_tranche35_referral_social_source_preflight$"),
+  issuer.indexOf("$stage7_tranche35_referral_social_source_preflight$;") +
+    "$stage7_tranche35_referral_social_source_preflight$;".length,
+);
+assert.ok(tranche35Diagnostic.includes("source_md5_mismatch=%"), "Tranche 35 preflight must diagnose source hash drift");
+for (const diagnosticField of [
+  "definition_md5_mismatch=%",
+  "owner_mismatch=%",
+  "security_definer_mismatch=%",
+  "language_mismatch=%",
+  "result_mismatch=%",
+  "config_mismatch=%",
+  "acl_mismatch=%",
+  "actual_source_md5=%",
+  "actual_definition_md5=%",
+  "actual_acl=%",
+  "expected_source_md5=%",
+  "expected_definition_md5=%",
+  "expected_acl=%",
+]) {
+  assert.ok(tranche35Diagnostic.includes(diagnosticField),
+    "Tranche 35 preflight diagnostic must include " + diagnosticField);
+}
 for (const hash of [
   "783cea2b5a2842683166212efdec4e37",
   "4de5acbad08b9aeabc75d5169fde67a7",
