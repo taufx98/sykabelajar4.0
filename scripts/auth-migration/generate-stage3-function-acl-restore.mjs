@@ -96,7 +96,7 @@ function renderFunctionAclRestore(metadata) {
   }
 
   if (records.size !== FUNCTIONS.size) {
-    throw new Error("Expected ACL metadata for all 59 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
+    throw new Error("Expected ACL metadata for all 60 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
   }
 
   const statements = [
