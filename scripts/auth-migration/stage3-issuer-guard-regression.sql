@@ -261,6 +261,12 @@ VALUES
   ('abababab-abab-4aba-8aba-abababababab', 'stage7_public_admin_leaderboard_probe', 'Public Admin Must Be Hidden', true, 'Stage7 Public Synthetic School', 'SMA 1', 999999, 999999),
   ('ffffffff-ffff-4fff-8fff-fffffffffff6', 'stage3_ba_private_badge_owner', 'Private Badge Owner Probe', false, 'Private Synthetic School', 'SMA 1', 770000, 770000);
 
+-- The eligibility-positive Admin fixture must have completed the seven-day
+-- cooldown; other new profiles retain the production default last_name_change=now().
+UPDATE public.profiles
+SET last_name_change = now() - interval '8 days'
+WHERE id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid;
+
 INSERT INTO public.profile_ui_settings (
   user_id, show_following_popup, show_social_popup, show_badges, show_badge_collection
 )
@@ -3226,6 +3232,9 @@ BEGIN
   END IF;
   IF NOT public.can_change_display_name('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid) THEN
     RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_DENIED';
+  END IF;
+  IF public.can_change_display_name('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid) THEN
+    RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_COOLDOWN_BYPASSED';
   END IF;
 
   -- A non-Admin Better Auth student with the matching active role may buy
