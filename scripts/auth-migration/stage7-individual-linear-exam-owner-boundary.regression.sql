@@ -1,6 +1,6 @@
 -- Stage 7 Tranche 28: rollback-only individual linear-exam ownership regression.
--- Run after Stage 3 identity-root, issuer restriction and user-RPC issuer drafts
--- have been applied to the disposable PostgreSQL 17.6 restore.
+-- Run after Stage 3 identity-root, issuer restriction, SECURITY DEFINER issuer,
+-- and user-RPC issuer drafts have been applied to the disposable PostgreSQL 17.6 restore.
 -- No Production database is contacted by this file.
 
 \set ON_ERROR_STOP on
@@ -92,22 +92,45 @@ DECLARE
   v_oid oid := pg_catalog.to_regprocedure(
     'private.assert_individual_linear_exam_access(uuid)'
   );
+  v_owner text;
+  v_security_definer boolean;
+  v_settings text[];
+  v_source text;
 BEGIN
-  IF v_oid IS NULL
-     OR md5((SELECT p.prosrc FROM pg_catalog.pg_proc p WHERE p.oid = v_oid))
-       IS DISTINCT FROM '23f1e8a6098d7e9259b99057bff70428'
-     OR md5((SELECT pg_catalog.pg_get_functiondef(p.oid)
-             FROM pg_catalog.pg_proc p WHERE p.oid = v_oid))
-       IS DISTINCT FROM '6a6b490b26a643c239a04a53647a4acc'
-     OR (SELECT pg_catalog.pg_get_userbyid(p.proowner)
-         FROM pg_catalog.pg_proc p WHERE p.oid = v_oid) IS DISTINCT FROM 'postgres'
-     OR (SELECT p.proconfig FROM pg_catalog.pg_proc p WHERE p.oid = v_oid)
-       IS DISTINCT FROM ARRAY['search_path=""']::text[]
-     OR NOT pg_catalog.has_function_privilege('postgres', v_oid, 'EXECUTE')
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_MISSING';
+  END IF;
+
+  SELECT
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    p.proconfig,
+    p.prosrc
+  INTO v_owner, v_security_definer, v_settings, v_source
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid = v_oid;
+
+  -- Stage 3 has already replaced the Production helper with its issuer-aware
+  -- definition before this runtime acceptance. Pin post-Stage-3 invariants,
+  -- not the original Production body hash that is expected to change.
+  IF v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_settings IS DISTINCT FROM ARRAY['search_path=""']::text[] THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_METADATA_FAILED';
+  END IF;
+
+  IF pg_catalog.strpos(pg_catalog.lower(v_source), 'private.current_user_is_better_auth()') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'v_attempt.is_preview') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'v_attempt.preview_owner_id is distinct from v_uid') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'v_attempt.participant_id is distinct from v_uid') = 0 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_GUARDS_FAILED';
+  END IF;
+
+  IF NOT pg_catalog.has_function_privilege('postgres', v_oid, 'EXECUTE')
      OR pg_catalog.has_function_privilege('anon', v_oid, 'EXECUTE')
      OR pg_catalog.has_function_privilege('authenticated', v_oid, 'EXECUTE')
      OR pg_catalog.has_function_privilege('service_role', v_oid, 'EXECUTE') THEN
-    RAISE EXCEPTION 'STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_METADATA_OR_ACL_FAILED';
+    RAISE EXCEPTION 'STAGE7_TRANCHE28_PRIVATE_ATTEMPT_HELPER_ACL_FAILED';
   END IF;
 END;
 $stage7_tranche28_helper_metadata$;
