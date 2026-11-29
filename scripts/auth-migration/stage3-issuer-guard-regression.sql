@@ -1294,7 +1294,6 @@ SELECT set_config('request.jwt.claim.sub', '', true);
 
 DO $profile_anon$
 DECLARE
-  v_count integer;
   v_detail jsonb;
   v_snapshot jsonb;
   v_status text;
@@ -6346,7 +6345,6 @@ DO $stage7_tranche35_social_referral_acceptance$
 DECLARE
   v_follow public.follows;
   v_first_id uuid;
-  v_second_id uuid;
   v_code text;
   v_code_again text;
   v_count integer;
@@ -6414,6 +6412,15 @@ BEGIN
      OR v_follow.following_id IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_REQUEST_REJECT_FAILED:%', row_to_json(v_follow);
   END IF;
+  v_error := NULL;
+  BEGIN
+    PERFORM public.respond_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid, FALSE);
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'FOLLOW_REQUEST_NOT_FOUND' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REJECTED_REQUEST_NOT_REMOVED:%', coalesce(v_error,'<no error>');
+  END IF;
 
   -- B removes only its own outgoing edge; it cannot remove D -> B.
   PERFORM set_config(
@@ -6423,6 +6430,10 @@ BEGIN
   );
   PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
   PERFORM public.remove_follow('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  v_follow := public.create_follow_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  IF v_follow.id IS NOT DISTINCT FROM v_first_id OR v_follow.status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REMOVE_FOLLOW_DID_NOT_DELETE_OWN_EDGE:%', row_to_json(v_follow);
+  END IF;
   v_follow := public.respond_follow_request('dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid, TRUE);
   IF v_follow.status IS DISTINCT FROM 'approved'
      OR v_follow.follower_id IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
