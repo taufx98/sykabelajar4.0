@@ -55,9 +55,12 @@ const canPreflight = secdefDraft.match(
 assert.ok(canPreflight, "missing exact Production fingerprint/ACL preflight for can_change_display_name");
 assert.match(canPreflight, /0722fcd97ab1c9ead048fa5fe15b37b9/);
 assert.match(canPreflight, /search_path=public, private/);
-assert.match(canPreflight, /has_function_privilege\('anon'/);
-assert.match(canPreflight, /has_function_privilege\('authenticated'/);
-assert.match(canPreflight, /has_function_privilege\('service_role'/);
+assert.ok(canPreflight.includes("pg_catalog.aclexplode"));
+assert.ok(canPreflight.includes("acl.grantee = 0 THEN 'PUBLIC'"));
+assert.ok(canPreflight.includes("'authenticated=X/postgres'"));
+assert.ok(canPreflight.includes("'postgres=X/postgres'"));
+assert.ok(canPreflight.includes("'service_role=X/postgres'"));
+assert.ok(!canPreflight.includes("has_function_privilege("));
 const canChange = extractFunction(secdefDraft, "can_change_display_name");
 assert.ok(canChange, "missing issuer-guarded can_change_display_name replacement");
 assert.match(canChange, /LANGUAGE sql[\s\S]*?STABLE[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path TO 'public', 'private'/i);

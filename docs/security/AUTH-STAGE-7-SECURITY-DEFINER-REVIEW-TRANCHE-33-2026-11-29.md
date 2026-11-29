@@ -25,7 +25,7 @@ All three have exact effective EXECUTE for `authenticated`, `service_role`, and 
 
 The live Production body checks `auth.uid()`, permits the caller's own profile (or Admin override), then reads `profiles.last_name_change`. It does not call the Better Auth issuer helper. A legacy/foreign issuer with the same subject UUID could therefore pass the self path and receive `true` when the cooldown field is NULL/old.
 
-A draft-only replacement is now added to `AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql`. Its first CASE branch requires `private.current_user_is_better_auth()` and returns `false` for untrusted issuers, before evaluating `auth.uid()`, the Admin helper, or the profile cooldown. The original self/Admin and seven-day cooldown semantics are preserved. A source/owner/SECURITY DEFINER/search_path/return/language/ACL fingerprint preflight refuses catalog drift before the disposable replacement.
+A draft-only replacement is now added to `AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql`. Its first CASE branch requires `private.current_user_is_better_auth()` and returns `false` for untrusted issuers, before evaluating `auth.uid()`, the Admin helper, or the profile cooldown. The original self/Admin and seven-day cooldown semantics are preserved. A source/owner/SECURITY DEFINER/search_path/return/language/direct-ACL fingerprint preflight refuses catalog drift before the disposable replacement. It compares the exact `pg_proc.proacl` grantee entries, rather than `has_function_privilege()`, whose effective result includes inherited role memberships that can differ between Production and the local disposable Supabase role graph.
 
 ### `is_active_admin(uuid)` — already guarded in Stage 3 draft
 
