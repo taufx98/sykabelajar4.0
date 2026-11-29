@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 148/202 exact signatures individually reviewed (54 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 147/202 exact signatures individually reviewed (55 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -385,7 +385,7 @@ The detailed source and runtime review is recorded in [Tranche 32](AUTH-STAGE-7-
 
 ## Tranche 33 status — 29 November 2026
 
-Tranche 33 accepts three unique authenticated SECURITY DEFINER profile/identity helpers:
+Tranche 33 accepts two new authenticated SECURITY DEFINER profile/identity helpers and rechecks one previously accepted helper:
 - `can_change_display_name(uuid)` — source/definition MD5 `0722fcd97ab1c9ead048fa5fe15b37b9` / `4f278f6736515c7df8fad80c5426d7f9`.
 - `is_active_admin(uuid)` — source/definition MD5 `7958e69b9911b3cc774cc66cffb85910` / `db24f3770a2c800a1463ef4d60e11755`.
 - `get_my_learning_insights()` — source/definition MD5 `24779c6a5ee657296bde88530468e30a` / `c4c68545cf81a9057547f30f8b21f039`.
@@ -406,4 +406,9 @@ The rollback-only Stage 3 trusted-issuer regression now explicitly checks:
 
 All synthetic fixture rows are in the disposable PostgreSQL 17.6 restore and end with ROLLBACK. No Production mutation is part of this change.
 
-The detailed review is recorded in [Tranche 33](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-33-2026-11-29.md). Cumulative accepted unique manual review is **148/202 (73.3%); 54 remain**. The immutable inventory is unchanged; the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+The detailed review is recorded in [Tranche 33](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-33-2026-11-29.md). Cumulative accepted unique manual review is **147/202 (72.8%); 55 remain**. The immutable inventory is unchanged; the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+### Tranche 33 deduplication correction
+
+The Tranche 33 report rechecked `is_active_admin(uuid)`, but the exact signature was already accepted in Tranche 24. It is therefore excluded from the Tranche 33 increment. The two new signatures are `can_change_display_name(uuid)` and `get_my_learning_insights()`. Cumulative accepted review is **147/202 (72.8%); 55 remain**.
