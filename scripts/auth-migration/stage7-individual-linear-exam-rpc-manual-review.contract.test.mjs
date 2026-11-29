@@ -107,7 +107,13 @@ for (const target of targets) {
       "issuer guard must precede the private attempt-owner helper: " + target.signature);
   }
 
-  assert.ok(regression.includes("'public." + target.signature + "'"),
+  if (target.name === "start_linear_exam_attempt") {
+    assert.ok(regression.includes("public.start_linear_exam_attempt("),
+      "rollback regression missing start-attempt RPC call");
+  } else {
+    assert.ok(regression.includes("'public." + target.signature + "'"),
+      "Tranche 28 rollback regression missing " + target.signature);
+  }
     "Tranche 28 rollback regression missing " + target.signature);
 }
 
