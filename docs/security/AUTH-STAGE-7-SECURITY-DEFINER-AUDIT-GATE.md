@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 139/202 exact signatures individually reviewed (63 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 145/202 exact signatures individually reviewed (57 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -364,3 +364,20 @@ Both remain postgres-owned, SECURITY DEFINER, empty-search-path functions with e
 The underlying banner and event tables have RLS enabled, no anon/authenticated table grants, and no direct policies. Existing rollback-only SQL acceptance [#46226225036](https://github.com/taufx98/sykabelajar4.0/actions/runs/46226225036) passed step 56 (contract) and step 57 (runtime acceptance) on the disposable restore. That run later failed on the separate Shop sales aggregate step 58; Tranche 31 does not misstate the overall workflow as green. Both exact signatures were checked against Tranches 01–30 and were not previously accepted.
 
 The detailed review is recorded in [Tranche 31](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-31-2026-11-29.md). Cumulative accepted unique manual review is **139/202 (68.8%); 63 remain**. The immutable inventory is unchanged and the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+## Tranche 32 status — 29 November 2026
+
+Tranche 32 formally accepts six unique Better Auth user-scoped individual linear-exam RPC signatures that were owner-boundary tested in Tranche 28 but intentionally not added to its manual-review count:
+- `answer_linear_exam_question(uuid,uuid,jsonb,boolean)` — `4c51c354d8d5215a59f61199bc049966`
+- `get_linear_exam_state(uuid)` — `1f223da47c6beffbf91f135ff337cd2d`
+- `resolve_linear_exam_timeout(uuid)` — `f037f3c64c2c4299a23822eb76dabc97`
+- `save_linear_exam_draft(uuid,uuid,jsonb)` — `4c1b2b538754dfc3bdc1d90e0334d7f3`
+- `skip_linear_exam_question(uuid)` — `a616c554cc550c57dab2fb4517948b34`
+- `start_linear_exam_attempt(uuid)` — `04edc4504123d2afddd186c1d3fa750e`
+
+Read-only Production source and function-definition fingerprints were compared to the immutable 21 November inventory. All six remain postgres-owned PL/pgSQL SECURITY DEFINER functions, empty `search_path`, EXECUTE for authenticated/service_role/postgres only, and no anon/PUBLIC EXECUTE. The Stage 3 user-RPC replacements check the exact Better Auth issuer before the private attempt-owner helper or first protected attempt read. The Stage 3 helper binds normal attempts to `participant_id` and previews to `preview_owner_id`, returning indistinguishable not-found errors for foreign attempts.
+
+Protected Auth Production Schema Baseline [#46227548458](https://github.com/taufx98/sykabelajar4.0/actions/runs/46227548458) passed **84/84 steps** on commit `8fa2930977184bd320cb5c33432023f934c6197f`; step 53 ran the individual linear-exam owner-boundary SQL acceptance on the disposable PostgreSQL 17.6 restore. The rollback-only fixture checks normal/preview cross-owner IDOR, owner-positive controls, foreign start/resume denial, and legacy Supabase issuer rejection. All synthetic identities and attempts are rolled back.
+
+The detailed source and runtime review is recorded in [Tranche 32](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-32-2026-11-29.md). Cumulative accepted unique manual review is **145/202 (71.8%); 57 remain**. The immutable inventory is unchanged. The all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
