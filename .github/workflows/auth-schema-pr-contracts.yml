@@ -85,6 +85,9 @@ jobs:
       - name: Verify Stage 7 Shop product-review owner and purchase boundary contract
         run: node scripts/auth-migration/stage7-shop-product-review-owner-boundary.contract.test.mjs
 
+      - name: Verify Stage 7 Shop public sales aggregate boundary contract
+        run: node scripts/auth-migration/stage7-shop-product-sales-public-aggregate.contract.test.mjs
+
       - name: Verify Stage 3 identity, issuer, RLS, and rollback contracts
         run: |
           node scripts/auth-migration/stage3-production-schema-regression.contract.test.mjs
