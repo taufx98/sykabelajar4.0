@@ -33,7 +33,7 @@ The rollback-only fixture seeds two synthetic Better Auth identity-root rows in 
 - Active product, buyer B: PAID quantity 5.
 - Excluded cases: PENDING_PAYMENT quantity 7, CANCELLED quantity 11, inactive product quantity 13, and a product-type mismatch quantity 17.
 
-Expected public aggregate: exactly one row for the active product with `sales_count = 10`. Anonymous callers must see zero raw rows in `orders` and `order_items`; they can see only the aggregate result. Authenticated buyer A sees only their own four orders and own order lines, while the same public aggregate remains 10 because it intentionally includes buyer B's paid sale. Every fixture is wrapped in a transaction and rolled back.
+Expected public aggregate: exactly one row for the active product with `sales_count = 10`. Anonymous callers must see zero raw rows in `orders` and `order_items`; they can see only the aggregate result. Authenticated Better Auth buyer A (with the exact Stage 3 production issuer claim) sees only their own four orders and matching order lines, while the same public aggregate remains 10 because it intentionally includes buyer B's paid sale. Every fixture is wrapped in a transaction and rolled back.
 
 The static contract pins the immutable Production fingerprint, owner, language, return shape, search path, SECURITY DEFINER flag, effective ACL, projection filters, Shop caller, and identity-root-only fixture seeding. The disposable regression is added to Auth Schema PR Contracts and the protected Production Schema Baseline. It will run only on the schema-only PostgreSQL 17.6 restore.
 
