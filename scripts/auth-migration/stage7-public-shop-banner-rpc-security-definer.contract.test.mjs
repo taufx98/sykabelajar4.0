@@ -80,11 +80,11 @@ const event = extractBetween(
 );
 assert.match(event, /returns boolean[\s\S]*?language plpgsql[\s\S]*?security definer[\s\S]*?set search_path = ''/i);
 assert.match(event, /upper\(coalesce\(p_event_type,''\)\) not in \('VIEW','CLICK'\)/i);
-assert.match(event, /p_visitor_key,'\) !~ '\^\[a-zA-Z0-9_-\]\{16,80\}\$'/i);
+assert.match(event, /coalesce\(p_visitor_key,''\) !~ '\^\[a-zA-Z0-9_-\]\{16,80\}\$'/i);
 assert.match(event, /insert into public\.shop_promo_banner_events\(banner_id,event_type,visitor_key\)/i);
 assert.match(event, /from public\.shop_promo_banners b where b\.id=p_banner_id and b\.is_active=true/i);
 assert.match(event, /on conflict \(banner_id,event_type,visitor_key\) do nothing/i);
-assert.match(event, /if v_event_id is null then return false end if/i);
+assert.match(event, /if v_event_id is null then return false; end if;/i);
 assert.match(event, /if upper\(p_event_type\)='VIEW' then[\s\S]*?views_count=views_count\+1[\s\S]*?else[\s\S]*?clicks_count=clicks_count\+1/i);
 assert.doesNotMatch(event, /auth\.uid\(\)|auth\.jwt\(\)|private\.current_user_is_better_auth|user_id|order_id|email|phone/i);
 
@@ -92,9 +92,9 @@ assert.match(migration, /alter table public\.shop_promo_banners enable row level
 assert.match(migration, /alter table public\.shop_promo_banner_events enable row level security/i);
 assert.match(migration, /revoke all on table public\.shop_promo_banners from public,anon,authenticated/i);
 assert.match(migration, /revoke all on table public\.shop_promo_banner_events from public,anon,authenticated/i);
-assert.match(migration, /revoke all on function public\.list_active_shop_promo_banners\(\) from public,anon,authenticated/i);
+assert.match(migration, /revoke all on function public\.list_active_shop_promo_banners\(\) from public,\s*anon,\s*authenticated/i);
 assert.match(migration, /grant execute on function public\.list_active_shop_promo_banners\(\) to anon,authenticated/i);
-assert.match(migration, /revoke all on function public\.record_shop_promo_banner_event\(uuid,text,text\) from public,anon,authenticated/i);
+assert.match(migration, /revoke all on function public\.record_shop_promo_banner_event\(uuid,text,text\) from public,\s*anon,\s*authenticated/i);
 assert.match(migration, /grant execute on function public\.record_shop_promo_banner_event\(uuid,text,text\) to anon,authenticated/i);
 
 for (const marker of [
@@ -118,7 +118,7 @@ assert.match(baselineWorkflow, /stage7-public-shop-banner-rpc-security-definer\.
 assert.match(baselineWorkflow, /Test Stage 7 public shop-promo banner RPC contract/);
 assert.match(baselineWorkflow, /Run Stage 7 public shop-promo banner RPC acceptance on disposable restore/);
 assert.match(gate, /139\/202 exact signatures individually reviewed \(63 remain\)/);
-assert.match(report, /visitor key is caller-supplied/i);
+assert.match(report, /visitor key is client-supplied/i);
 assert.match(report, /not an authenticated identity/i);
 assert.match(report, /step 57/);
 
