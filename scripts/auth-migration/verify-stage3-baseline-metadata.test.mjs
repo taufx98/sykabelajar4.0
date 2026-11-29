@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const metadataSql = readFileSync(new URL("./stage3-baseline-metadata.sql", import.meta.url), "utf8");
 for (const name of [
+  "can_change_display_name",
   "choose_organizer_plan",
   "get_organizer_competition_result_overview",
   "list_organizer_registrations",
@@ -15,7 +16,7 @@ for (const name of [
 const makeMetadata = () => ({
   auth_dependent_functions: Array.from({ length: 10 }, (_, i) => ({ name: "function_" + i, definition_md5: "f" + i })),
   user_scoped_issuer_functions: Array.from({ length: 35 }, (_, i) => ({ name: "user_rpc_" + i, definition_md5: "r" + i })),
-  personal_rpc_issuer_functions: Array.from({ length: 14 }, (_, i) => ({ name: "personal_rpc_" + i, definition_md5: "p" + i })),
+  personal_rpc_issuer_functions: Array.from({ length: 15 }, (_, i) => ({ name: "personal_rpc_" + i, definition_md5: "p" + i })),
   stage5_payment_fulfillment_function: {
     schema_name: "public",
     function_name: "process_payment_gateway_success",
@@ -43,7 +44,7 @@ const result = verifyStage3BaselineMetadata(production, restored);
 assert.deepEqual(result, {
   functions: 10,
   userScopedIssuerFunctions: 35,
-  personalRpcIssuerFunctions: 14,
+  personalRpcIssuerFunctions: 15,
   triggers: 7,
   policies: 109,
   policyTables: 61,
