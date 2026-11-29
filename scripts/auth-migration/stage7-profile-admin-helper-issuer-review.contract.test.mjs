@@ -79,6 +79,10 @@ const canSubject = canChange.indexOf("(SELECT auth.uid())");
 const canProfile = canChange.indexOf("FROM public.profiles");
 assert.ok(canIssuer >= 0 && canIssuer < canSubject && canSubject < canProfile,
   "display-name issuer check must precede subject/admin/profile evaluation");
+assert.match(regression, /UPDATE public\\.profiles\\s+SET last_name_change = now\\(\\) - interval '8 days'\\s+WHERE id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid/i,
+  "Better Auth positive eligibility fixture must be beyond the seven-day cooldown");
+assert.match(regression, /STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_COOLDOWN_ENFORCED/,
+  "fresh profile must retain the seven-day display-name cooldown");
 assert.match(canChange, /WHEN NOT private\.current_user_is_better_auth\(\) THEN FALSE/i);
 assert.match(canChange, /interval '7 days'/i);
 
