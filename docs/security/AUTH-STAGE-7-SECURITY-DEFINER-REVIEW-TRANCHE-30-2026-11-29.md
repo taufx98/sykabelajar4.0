@@ -27,7 +27,7 @@ The aggregate does intentionally combine quantities across buyers. A single prod
 
 ## Disposable regression added
 
-The rollback-only fixture tests two synthetic buyers, an active product and an inactive product, and these cases:
+The rollback-only fixture seeds two synthetic Better Auth identity-root rows in `private.app_users` plus their `public.profiles` rows (not legacy `auth.users`, because the Stage 3 69-FK cutover has moved the order owner FK to `private.app_users`). It tests an active product and an inactive product, and these cases:
 
 - Active product, buyer A: PAID quantity 2 and COMPLETED quantity 3.
 - Active product, buyer B: PAID quantity 5.
@@ -35,7 +35,7 @@ The rollback-only fixture tests two synthetic buyers, an active product and an i
 
 Expected public aggregate: exactly one row for the active product with `sales_count = 10`. Anonymous callers must see zero raw rows in `orders` and `order_items`; they can see only the aggregate result. Authenticated buyer A sees only their own four orders and own order lines, while the same public aggregate remains 10 because it intentionally includes buyer B's paid sale. Every fixture is wrapped in a transaction and rolled back.
 
-The static contract pins the immutable Production fingerprint, owner, language, return shape, search path, SECURITY DEFINER flag, effective ACL, projection filters, and Shop caller. The disposable regression is added to Auth Schema PR Contracts and the protected Production Schema Baseline. It will run only on the schema-only PostgreSQL 17.6 restore.
+The static contract pins the immutable Production fingerprint, owner, language, return shape, search path, SECURITY DEFINER flag, effective ACL, projection filters, Shop caller, and identity-root-only fixture seeding. The disposable regression is added to Auth Schema PR Contracts and the protected Production Schema Baseline. It will run only on the schema-only PostgreSQL 17.6 restore.
 
 ## Count and remaining gate
 

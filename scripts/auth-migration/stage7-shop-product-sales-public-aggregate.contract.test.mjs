@@ -64,6 +64,9 @@ assert.match(shopService, /supabase\.rpc\('list_public_commerce_product_sales_co
 assert.match(shopService, /product_id: String\(row\.product_id/);
 assert.match(shopService, /sales_count: Number\(row\.sales_count/);
 
+assert.match(regression, /INSERT INTO private\.app_users \(id, identity_origin\)/i);
+assert.match(regression, /INSERT INTO public\.profiles \(id, username, full_name, is_public\)/i);
+assert.doesNotMatch(regression, /INSERT INTO auth\.users/i);
 assert.match(regression, /SET LOCAL ROLE anon/i);
 assert.match(regression, /STAGE7_PUBLIC_SHOP_SALES_AGGREGATE_WRONG_PROJECTION/);
 assert.match(regression, /STAGE7_ANON_CAN_READ_RAW_ORDER_DATA/);

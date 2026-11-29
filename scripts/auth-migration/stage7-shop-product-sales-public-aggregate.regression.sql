@@ -2,14 +2,57 @@
 -- Rollback-only synthetic fixtures; this file runs only on the schema-only
 -- PostgreSQL 17.6 disposable restore, never against Production.
 
+\set ON_ERROR_STOP on
 BEGIN;
+SET LOCAL statement_timeout = '120s';
+
+DO $stage7_shop_sales_fixture_preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM private.app_users
+    WHERE id IN (
+      'f3300000-0000-4330-8330-000000000001'::uuid,
+      'f3300000-0000-4330-8330-000000000002'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id IN (
+      'f3300000-0000-4330-8330-000000000001'::uuid,
+      'f3300000-0000-4330-8330-000000000002'::uuid
+    )
+       OR username IN ('stage7t30_sales_buyer_a','stage7t30_sales_buyer_b')
+  ) OR EXISTS (
+    SELECT 1 FROM public.commerce_products
+    WHERE id IN (
+      'f3310000-0000-4331-8331-000000000001'::uuid,
+      'f3310000-0000-4331-8331-000000000002'::uuid
+    )
+       OR code IN ('STAGE7-SALES-ACTIVE','STAGE7-SALES-INACTIVE')
+       OR slug IN ('stage7-sales-active','stage7-sales-inactive')
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_SHOP_SALES_FIXTURE_UUID_COLLISION';
+  END IF;
+END;
+$stage7_shop_sales_fixture_preflight$;
+
+-- Stage 3 rehomes application ownership FKs to private.app_users. Seed the
+-- disposable identity root directly (not legacy auth.users) and its profile.
+INSERT INTO private.app_users (id, identity_origin)
+VALUES
+  ('f3300000-0000-4330-8330-000000000001'::uuid, 'better_auth'),
+  ('f3300000-0000-4330-8330-000000000002'::uuid, 'better_auth');
+
+INSERT INTO public.profiles (id, username, full_name, is_public)
+VALUES
+  ('f3300000-0000-4330-8330-000000000001'::uuid, 'stage7t30_sales_buyer_a', 'Stage 7 T30 Sales Buyer A', false),
+  ('f3300000-0000-4330-8330-000000000002'::uuid, 'stage7t30_sales_buyer_b', 'Stage 7 T30 Sales Buyer B', false);
 
 DO $seed$
 DECLARE
-  v_buyer_a uuid := 'f0000000-0000-4000-8000-000000000001';
-  v_buyer_b uuid := 'f0000000-0000-4000-8000-000000000002';
-  v_active_product uuid := 'f1000000-0000-4000-8000-000000000001';
-  v_inactive_product uuid := 'f1000000-0000-4000-8000-000000000002';
+  v_buyer_a uuid := 'f3300000-0000-4330-8330-000000000001';
+  v_buyer_b uuid := 'f3300000-0000-4330-8330-000000000002';
+  v_active_product uuid := 'f3310000-0000-4331-8331-000000000001';
+  v_inactive_product uuid := 'f3310000-0000-4331-8331-000000000002';
   v_order_a_paid uuid;
   v_order_a_completed uuid;
   v_order_a_pending uuid;
@@ -17,20 +60,6 @@ DECLARE
   v_order_b_paid uuid;
   v_order_inactive_paid uuid;
 BEGIN
-  INSERT INTO auth.users (
-    id, aud, role, email, encrypted_password, created_at, updated_at, raw_user_meta_data
-  ) VALUES
-    (
-      v_buyer_a, 'authenticated', 'authenticated', 'stage7-shop-sales-a@example.invalid',
-      '', pg_catalog.now(), pg_catalog.now(),
-      '{"full_name":"Stage 7 Sales Buyer A","username":"stage7_sales_buyer_a","account_type":"student"}'::jsonb
-    ),
-    (
-      v_buyer_b, 'authenticated', 'authenticated', 'stage7-shop-sales-b@example.invalid',
-      '', pg_catalog.now(), pg_catalog.now(),
-      '{"full_name":"Stage 7 Sales Buyer B","username":"stage7_sales_buyer_b","account_type":"student"}'::jsonb
-    );
-
   INSERT INTO public.commerce_products (
     id, code, slug, name, product_type, audiences, price, currency, is_active, metadata
   ) VALUES
@@ -86,9 +115,11 @@ $seed$;
 -- Anonymous callers can execute only the aggregate projection. They cannot
 -- directly see the underlying order or order-item rows through RLS.
 SET LOCAL ROLE anon;
+SELECT pg_catalog.set_config('request.jwt.claims','{"role":"anon"}',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','anon',true);
 DO $anon_boundary$
 DECLARE
-  v_expected_product uuid := 'f1000000-0000-4000-8000-000000000001';
+  v_expected_product uuid := 'f3310000-0000-4331-8331-000000000001';
   v_rows bigint;
   v_matches bigint;
   v_raw_orders bigint;
@@ -117,11 +148,12 @@ RESET ROLE;
 -- An authenticated buyer sees only their own order rows, while the explicitly
 -- public aggregate includes the paid/completed quantity of both buyers.
 SET LOCAL ROLE authenticated;
-SET LOCAL request.jwt.claim.sub = 'f0000000-0000-4000-8000-000000000001';
-SET LOCAL request.jwt.claims = '{"sub":"f0000000-0000-4000-8000-000000000001","role":"authenticated"}';
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"f3300000-0000-4330-8330-000000000001","role":"authenticated"}',true);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','f3300000-0000-4330-8330-000000000001',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
 DO $authenticated_boundary$
 DECLARE
-  v_expected_product uuid := 'f1000000-0000-4000-8000-000000000001';
+  v_expected_product uuid := 'f3310000-0000-4331-8331-000000000001';
   v_owned_orders bigint;
   v_owned_paid_quantity bigint;
   v_aggregate_quantity bigint;
