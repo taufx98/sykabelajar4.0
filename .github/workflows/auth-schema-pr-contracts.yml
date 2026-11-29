@@ -79,6 +79,9 @@ jobs:
       - name: Verify Admin organizer pgcrypto search_path migration contract
         run: node scripts/auth-migration/admin-create-organizer-search-path.contract.test.mjs
 
+      - name: Verify Stage 7 individual linear-exam owner boundary contract
+        run: node scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.contract.test.mjs
+
       - name: Verify Stage 3 identity, issuer, RLS, and rollback contracts
         run: |
           node scripts/auth-migration/stage3-production-schema-regression.contract.test.mjs
