@@ -60,7 +60,7 @@ assert.match(canPreflight, /acl\\.grantee = 0 THEN 'PUBLIC'/);
 assert.ok(canPreflight.includes("'authenticated=X/postgres'"));
 assert.ok(canPreflight.includes("'postgres=X/postgres'"));
 assert.ok(canPreflight.includes("'service_role=X/postgres'"));
-assert.doesNotMatch(canPreflight, /has_function_privilege\\(/);
+assert.ok(!canPreflight.includes("has_function_privilege("));
 const canChange = extractFunction(secdefDraft, "can_change_display_name");
 assert.ok(canChange, "missing issuer-guarded can_change_display_name replacement");
 assert.match(canChange, /LANGUAGE sql[\s\S]*?STABLE[\s\S]*?SECURITY DEFINER[\s\S]*?SET search_path TO 'public', 'private'/i);
