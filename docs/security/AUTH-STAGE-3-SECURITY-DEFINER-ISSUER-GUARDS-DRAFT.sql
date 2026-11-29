@@ -3588,6 +3588,77 @@ END;
 $user_rpc_issuer_postflight$;
 
 
+-- Tranche 35: pin the four Production follow/referral-code functions before
+-- their disposable Stage 3 issuer-first replacements are applied.
+DO $stage7_tranche35_referral_social_source_preflight$
+DECLARE
+  v_expected record;
+  v_function oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_language text;
+  v_result text;
+  v_config text[];
+  v_acl text[];
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('public.create_follow_request(uuid)'::text, '783cea2b5a2842683166212efdec4e37'::text, '133bce9ecb5ff5b033b8614676eddb2c'::text, 'follows'::text, 'plpgsql'::text, ARRAY['search_path=public']::text[], ARRAY['authenticated=EXECUTE/postgres','postgres=EXECUTE/postgres','service_role=EXECUTE/postgres']::text[]),
+      ('public.remove_follow(uuid)'::text, '4de5acbad08b9aeabc75d5169fde67a7'::text, 'b06e962c966e5df26e7b7f0200d740e8'::text, 'void'::text, 'plpgsql'::text, ARRAY['search_path=public']::text[], ARRAY['authenticated=EXECUTE/postgres','postgres=EXECUTE/postgres','service_role=EXECUTE/postgres']::text[]),
+      ('public.respond_follow_request(uuid,boolean)'::text, '722724a439d85cac1181d31017383eca'::text, '3d61bdbe92b73a779c7ee0dfcf440202'::text, 'follows'::text, 'plpgsql'::text, ARRAY['search_path=public']::text[], ARRAY['authenticated=EXECUTE/postgres','postgres=EXECUTE/postgres','service_role=EXECUTE/postgres']::text[]),
+      ('public.ensure_referral_code()'::text, 'adaadc2b222586a6ba7f4c586cddb9ea'::text, 'd1ca082ee41f1b37e91a9bffa643da82'::text, 'text'::text, 'plpgsql'::text, ARRAY['search_path=public']::text[], ARRAY['authenticated=EXECUTE/postgres','postgres=EXECUTE/postgres','service_role=EXECUTE/postgres']::text[])
+    ) AS expected(signature, source_md5, definition_md5, return_type, language_name, config, acl)
+  LOOP
+    v_function := pg_catalog.to_regprocedure(v_expected.signature)::oid;
+    IF v_function IS NULL THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE35_FUNCTION_MISSING:%', v_expected.signature;
+    END IF;
+
+    SELECT
+      md5(p.prosrc),
+      md5(pg_catalog.pg_get_functiondef(p.oid)),
+      pg_catalog.pg_get_userbyid(p.proowner),
+      p.prosecdef,
+      l.lanname,
+      pg_catalog.pg_get_function_result(p.oid),
+      coalesce(p.proconfig, ARRAY[]::text[]),
+      ARRAY(
+        SELECT
+          (CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END)
+          || '=' || acl.privilege_type || '/' || grantor.rolname
+        FROM pg_catalog.aclexplode(
+          coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
+        ) AS acl
+        LEFT JOIN pg_catalog.pg_roles AS grantee ON grantee.oid = acl.grantee
+        JOIN pg_catalog.pg_roles AS grantor ON grantor.oid = acl.grantor
+        ORDER BY
+          (CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END),
+          acl.privilege_type,
+          grantor.rolname
+      )
+    INTO
+      v_source_md5, v_definition_md5, v_owner, v_security_definer,
+      v_language, v_result, v_config, v_acl
+    FROM pg_catalog.pg_proc AS p
+    JOIN pg_catalog.pg_language AS l ON l.oid = p.prolang
+    WHERE p.oid = v_function;
+
+    IF v_source_md5 IS DISTINCT FROM v_expected.source_md5
+       OR v_definition_md5 IS DISTINCT FROM v_expected.definition_md5
+       OR v_owner IS DISTINCT FROM 'postgres'
+       OR v_security_definer IS DISTINCT FROM TRUE
+       OR v_language IS DISTINCT FROM v_expected.language_name
+       OR v_result IS DISTINCT FROM v_expected.return_type
+       OR v_config IS DISTINCT FROM v_expected.config
+       OR v_acl IS DISTINCT FROM v_expected.acl THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE35_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT:%', v_expected.signature;
+    END IF;
+  END LOOP;
+END;
+$stage7_tranche35_referral_social_source_preflight$;
+
 -- A second user-scoped RPC group: social graph, personal competition state,
 -- learning insights, referral awards and personal Shop records. Preserve the
 -- original anonymous error checks, function ownership/search_path and ACLs.
@@ -3602,6 +3673,7 @@ BEGIN
     'public.get_my_canonical_participant(uuid)',
     'public.get_my_learning_insights()',
     'public.get_my_referral_tier_awards()',
+    'public.ensure_referral_code()',
     'public.list_my_canonical_certificates()',
     'public.list_my_claimed_collective_history()',
     'public.list_my_competition_dashboard()',
@@ -3638,11 +3710,12 @@ CREATE OR REPLACE FUNCTION public.create_follow_request(p_target_user_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();v_target public.profiles;v_follow public.follows;v_status text;v_actor_name text;v_actor_username text;begin if v_uid is null then raise exception 'UNAUTHORIZED';end if;
-
+AS $function$ declare v_uid uuid;v_target public.profiles;v_follow public.follows;v_status text;v_actor_name text;v_actor_username text;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
-  END IF;if p_target_user_id is null or p_target_user_id=v_uid then raise exception 'INVALID_TARGET';end if;select * into v_target from public.profiles where id=p_target_user_id;if not found then raise exception 'USER_NOT_FOUND';end if;select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;if found then return v_follow;end if;v_status:=case when coalesce(v_target.is_public,true) then 'approved' else 'pending' end;insert into public.follows(follower_id,following_id,status) values(v_uid,p_target_user_id,v_status) returning * into v_follow;if v_status='pending' then select coalesce(full_name,'User'),username into v_actor_name,v_actor_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_target_user_id,'follow-request','Permintaan Mengikuti',v_actor_name||' (@'||coalesce(v_actor_username,'user')||') ingin mengikuti Anda.',jsonb_build_object('follower_id',v_uid,'following_id',p_target_user_id,'link','/profile/'||coalesce(v_actor_username,'')));end if;return v_follow;exception when unique_violation then select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;return v_follow;end;$function$;
+  END IF;
+  v_uid := auth.uid();
+  if v_uid is null then raise exception 'UNAUTHORIZED';end if;if p_target_user_id is null or p_target_user_id=v_uid then raise exception 'INVALID_TARGET';end if;select * into v_target from public.profiles where id=p_target_user_id;if not found then raise exception 'USER_NOT_FOUND';end if;select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;if found then return v_follow;end if;v_status:=case when coalesce(v_target.is_public,true) then 'approved' else 'pending' end;insert into public.follows(follower_id,following_id,status) values(v_uid,p_target_user_id,v_status) returning * into v_follow;if v_status='pending' then select coalesce(full_name,'User'),username into v_actor_name,v_actor_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_target_user_id,'follow-request','Permintaan Mengikuti',v_actor_name||' (@'||coalesce(v_actor_username,'user')||') ingin mengikuti Anda.',jsonb_build_object('follower_id',v_uid,'following_id',p_target_user_id,'link','/profile/'||coalesce(v_actor_username,'')));end if;return v_follow;exception when unique_violation then select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;return v_follow;end;$function$;
 
 -- Pin both canonical result RPCs to the reviewed Production definitions before
 -- replacing either body on the schema-only disposable restore. CREATE OR REPLACE
@@ -4441,22 +4514,24 @@ CREATE OR REPLACE FUNCTION public.remove_follow(p_target_user_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();begin if v_uid is null then raise exception 'UNAUTHORIZED';end if;
-
+AS $function$ declare v_uid uuid;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
-  END IF;delete from public.follows where follower_id=v_uid and following_id=p_target_user_id;end;$function$;
+  END IF;
+  v_uid := auth.uid();
+  if v_uid is null then raise exception 'UNAUTHORIZED';end if;delete from public.follows where follower_id=v_uid and following_id=p_target_user_id;end;$function$;
 
 CREATE OR REPLACE FUNCTION public.respond_follow_request(p_follower_id uuid, p_accept boolean)
  RETURNS follows
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();v_follow public.follows;v_out public.follows;v_name text;v_username text;begin if v_uid is null then raise exception 'UNAUTHORIZED';end if;
-
+AS $function$ declare v_uid uuid;v_follow public.follows;v_out public.follows;v_name text;v_username text;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
-  END IF;select * into v_follow from public.follows where follower_id=p_follower_id and following_id=v_uid for update;if not found then raise exception 'FOLLOW_REQUEST_NOT_FOUND';end if;if v_follow.status<>'pending' then return v_follow;end if;if p_accept then update public.follows set status='approved' where id=v_follow.id returning * into v_out;select coalesce(full_name,'User'),username into v_name,v_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_follower_id,'follow-accepted','Permintaan Diikuti Diterima',v_name||' menerima permintaan mengikuti Anda.',jsonb_build_object('follower_id',p_follower_id,'following_id',v_uid,'link','/profile/'||coalesce(v_username,'')));else delete from public.follows where id=v_follow.id;v_out:=v_follow;v_out.status:='rejected';end if;return v_out;end;$function$;
+  END IF;
+  v_uid := auth.uid();
+  if v_uid is null then raise exception 'UNAUTHORIZED';end if;select * into v_follow from public.follows where follower_id=p_follower_id and following_id=v_uid for update;if not found then raise exception 'FOLLOW_REQUEST_NOT_FOUND';end if;if v_follow.status<>'pending' then return v_follow;end if;if p_accept then update public.follows set status='approved' where id=v_follow.id returning * into v_out;select coalesce(full_name,'User'),username into v_name,v_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_follower_id,'follow-accepted','Permintaan Diikuti Diterima',v_name||' menerima permintaan mengikuti Anda.',jsonb_build_object('follower_id',p_follower_id,'following_id',v_uid,'link','/profile/'||coalesce(v_username,'')));else delete from public.follows where id=v_follow.id;v_out:=v_follow;v_out.status:='rejected';end if;return v_out;end;$function$;
 
 CREATE OR REPLACE FUNCTION public.save_my_commerce_product_review(p_product_id uuid, p_rating smallint, p_review text DEFAULT ''::text)
  RETURNS void
