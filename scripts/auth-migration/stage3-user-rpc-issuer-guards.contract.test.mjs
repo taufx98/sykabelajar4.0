@@ -127,8 +127,12 @@ for (const hash of [
 assert.ok(issuer.includes("'public.ensure_referral_code()'"),
   "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
 assert.match(identity, /STAGE3_VERIFIED_REFERRALS_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT/);
-assert.match(identity, /REVOKE ALL ON FUNCTION public\\.get_my_verified_referrals\\(\\)[\\s\\S]*?FROM PUBLIC, anon, authenticated, service_role/i);
-assert.match(identity, /GRANT EXECUTE ON FUNCTION public\\.get_my_verified_referrals\\(\\) TO authenticated/i);
+assert.ok(identity.includes(
+  "REVOKE ALL ON FUNCTION public.get_my_verified_referrals()\\n  FROM PUBLIC, anon, authenticated, service_role;",
+), "legacy PUBLIC/anon/service_role access must be removed for verified-referral details");
+assert.ok(identity.includes(
+  "GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO authenticated;",
+), "verified-referral details remain available to authenticated Better Auth users");
 for (const marker of [
   "STAGE7_TRANCHE35_PRIVATE_FOLLOW_REQUEST_SCOPE_FAILED",
   "STAGE7_TRANCHE35_FOLLOW_REQUEST_NOT_IDEMPOTENT",
