@@ -124,6 +124,30 @@ for (const hash of [
 ]) {
   assert.ok(issuer.includes(hash), "missing exact Tranche 35 Production fingerprint: " + hash);
 }
+
+const tranche35Report = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-35-2026-11-29.md");
+for (const signature of [
+  "create_follow_request(uuid)",
+  "remove_follow(uuid)",
+  "respond_follow_request(uuid,boolean)",
+  "ensure_referral_code()",
+  "get_my_verified_referrals()",
+]) {
+  assert.ok(tranche35Report.includes("`" + signature + "`"),
+    "Tranche 35 review report must contain exact signature: " + signature);
+}
+for (const fingerprint of [
+  "783cea2b5a2842683166212efdec4e37",
+  "4de5acbad08b9aeabc75d5169fde67a7",
+  "722724a439d85cac1181d31017383eca",
+  "adaadc2b222586a6ba7f4c586cddb9ea",
+  "62edae46657affa808e469311f25d85f",
+]) {
+  assert.ok(tranche35Report.includes(fingerprint),
+    "Tranche 35 review report must record exact Production source fingerprint: " + fingerprint);
+}
+assert.match(tranche35Report, /Accepted cumulative count remains 152\/202/);
+assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?exit 125/);
 assert.ok(issuer.includes("'public.ensure_referral_code()'"),
   "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
 assert.match(identity, /STAGE3_VERIFIED_REFERRALS_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT/);
