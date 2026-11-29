@@ -11,7 +11,6 @@ const inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-I
 const userRpcDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const securityDefinerDraft = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
 const regression = read("scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.regression.sql");
-const tranche28Contract = read("scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.contract.test.mjs");
 const gate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
 const report = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-32-2026-11-29.md");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
