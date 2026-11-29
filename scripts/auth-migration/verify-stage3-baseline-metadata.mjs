@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const EXPECTED_COUNTS = {
   auth_dependent_functions: 10,
   user_scoped_issuer_functions: 35,
-  personal_rpc_issuer_functions: 14,
+  personal_rpc_issuer_functions: 15,
   auth_and_profile_triggers: 7,
   uid_policies: 109,
   uid_policy_tables: 61,
