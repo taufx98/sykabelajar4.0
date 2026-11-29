@@ -16,7 +16,7 @@ for (const name of [
 const makeMetadata = () => ({
   auth_dependent_functions: Array.from({ length: 10 }, (_, i) => ({ name: "function_" + i, definition_md5: "f" + i })),
   user_scoped_issuer_functions: Array.from({ length: 35 }, (_, i) => ({ name: "user_rpc_" + i, definition_md5: "r" + i })),
-  personal_rpc_issuer_functions: Array.from({ length: 15 }, (_, i) => ({ name: "personal_rpc_" + i, definition_md5: "p" + i })),
+  personal_rpc_issuer_functions: Array.from({ length: 16 }, (_, i) => ({ name: "personal_rpc_" + i, definition_md5: "p" + i })),
   stage5_payment_fulfillment_function: {
     schema_name: "public",
     function_name: "process_payment_gateway_success",
@@ -44,7 +44,7 @@ const result = verifyStage3BaselineMetadata(production, restored);
 assert.deepEqual(result, {
   functions: 10,
   userScopedIssuerFunctions: 35,
-  personalRpcIssuerFunctions: 15,
+  personalRpcIssuerFunctions: 16,
   triggers: 7,
   policies: 109,
   policyTables: 61,

@@ -159,6 +159,7 @@ personal_rpc_issuer_function_meta AS (
     AND p.proname::text IN (
       'can_change_display_name',
       'create_follow_request',
+      'ensure_referral_code',
       'get_my_canonical_competition_result',
       'get_my_canonical_participant',
       'get_my_learning_insights',

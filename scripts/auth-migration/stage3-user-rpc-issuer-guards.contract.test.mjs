@@ -12,6 +12,10 @@ const identity = read("docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql");
 const issuer = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
 const supplemental = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
+const aclRestoreGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
+const baselineMetadataVerifier = read("scripts/auth-migration/verify-stage3-baseline-metadata.mjs");
+
 
 const functions = triage.functions.filter((f) =>
   f.suggestedClassification === "better_auth_user" ||
@@ -171,9 +175,20 @@ for (const fingerprint of [
     "Tranche 35 review report must record exact Production source fingerprint: " + fingerprint);
 }
 assert.match(tranche35Report, /Accepted cumulative count remains 152\/202/);
-assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?exit 125/);
+assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?88\/88 steps/);
+assert.match(tranche35Report, /Baseline #422[\s\S]*?anon=EXECUTE\/postgres[\s\S]*?Production ACL/);
+assert.match(tranche35Report, /corrective branch adds the function to the metadata set[\s\S]*?60 to 61 functions/);
 assert.ok(issuer.includes("'public.ensure_referral_code()'"),
   "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
+const personalMetadataStart = baselineMetadata.indexOf("personal_rpc_issuer_function_meta AS (");
+const personalMetadataEnd = baselineMetadata.indexOf("stage5_payment_function_meta AS (", personalMetadataStart);
+assert.ok(personalMetadataStart >= 0 && personalMetadataEnd > personalMetadataStart);
+assert.ok(baselineMetadata.slice(personalMetadataStart, personalMetadataEnd).includes("'ensure_referral_code'"),
+  "ensure_referral_code must be included in the Production metadata export snapshot");
+assert.ok(aclRestoreGenerator.includes('"public.ensure_referral_code", "public.ensure_referral_code()"'),
+  "ensure_referral_code Production ACL must be restored on the disposable schema");
+assert.match(baselineMetadataVerifier, /personal_rpc_issuer_functions:\s*16/);
+
 assert.match(identity, /STAGE3_VERIFIED_REFERRALS_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT/);
 assert.ok(identity.includes(
   "REVOKE ALL ON FUNCTION public.get_my_verified_referrals()\n  FROM PUBLIC, anon, authenticated, service_role;",

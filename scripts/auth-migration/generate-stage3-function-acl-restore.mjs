@@ -56,6 +56,7 @@ const FUNCTIONS = new Map([
   ["public.mark_my_shop_vouchers_seen", "public.mark_my_shop_vouchers_seen()"],
   ["public.remove_follow", "public.remove_follow(uuid)"],
   ["public.respond_follow_request", "public.respond_follow_request(uuid,boolean)"],
+  ["public.ensure_referral_code", "public.ensure_referral_code()"],
   ["public.save_my_commerce_product_review", "public.save_my_commerce_product_review(uuid,smallint,text)"],
   ["public.choose_organizer_plan", "public.choose_organizer_plan(uuid,text)"],
   ["public.get_organizer_competition_result_overview", "public.get_organizer_competition_result_overview(uuid,integer,integer)"],
@@ -96,7 +97,7 @@ function renderFunctionAclRestore(metadata) {
   }
 
   if (records.size !== FUNCTIONS.size) {
-    throw new Error("Expected ACL metadata for all 60 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
+    throw new Error("Expected ACL metadata for all 61 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
   }
 
   const statements = [
@@ -169,7 +170,7 @@ function main() {
   const sql = renderFunctionAclRestore(metadata);
   writeFileSync(args.out, sql, { encoding: "utf8", flag: "wx", mode: 0o600 });
   process.stdout.write(
-    "Generated local-only ACL restoration SQL for all 60 auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions. No database connection was opened.\n"
+    "Generated local-only ACL restoration SQL for all 61 auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions. No database connection was opened.\n"
   );
 }
 
