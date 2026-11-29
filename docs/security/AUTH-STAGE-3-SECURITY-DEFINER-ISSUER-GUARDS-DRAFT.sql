@@ -3653,7 +3653,31 @@ BEGIN
        OR v_result IS DISTINCT FROM v_expected.return_type
        OR v_config IS DISTINCT FROM v_expected.config
        OR v_acl IS DISTINCT FROM v_expected.acl THEN
-      RAISE EXCEPTION 'STAGE7_TRANCHE35_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT:%', v_expected.signature;
+      RAISE EXCEPTION
+        'STAGE7_TRANCHE35_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT:%:source_md5_mismatch=%,definition_md5_mismatch=%,owner_mismatch=%,security_definer_mismatch=%,language_mismatch=%,result_mismatch=%,config_mismatch=%,acl_mismatch=%;actual_source_md5=%,actual_definition_md5=%,actual_owner=%,actual_security_definer=%,actual_language=%,actual_result=%,actual_config=%,actual_acl=%;expected_source_md5=%,expected_definition_md5=%,expected_owner=postgres,expected_security_definer=true,expected_language=%,expected_result=%,expected_config=%,expected_acl=%',
+        v_expected.signature,
+        v_source_md5 IS DISTINCT FROM v_expected.source_md5,
+        v_definition_md5 IS DISTINCT FROM v_expected.definition_md5,
+        v_owner IS DISTINCT FROM 'postgres',
+        v_security_definer IS DISTINCT FROM TRUE,
+        v_language IS DISTINCT FROM v_expected.language_name,
+        v_result IS DISTINCT FROM v_expected.return_type,
+        v_config IS DISTINCT FROM v_expected.config,
+        v_acl IS DISTINCT FROM v_expected.acl,
+        v_source_md5,
+        v_definition_md5,
+        v_owner,
+        v_security_definer,
+        v_language,
+        v_result,
+        v_config,
+        v_acl,
+        v_expected.source_md5,
+        v_expected.definition_md5,
+        v_expected.language_name,
+        v_expected.return_type,
+        v_expected.config,
+        v_expected.acl;
     END IF;
   END LOOP;
 END;
