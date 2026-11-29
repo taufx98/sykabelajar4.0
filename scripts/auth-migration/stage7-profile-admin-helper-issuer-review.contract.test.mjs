@@ -9,6 +9,10 @@ const read = (p) => readFileSync(path.join(root, p), "utf8");
 
 const inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
 const secdefDraft = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
+const aclGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
+const aclGeneratorTest = read("scripts/auth-migration/generate-stage3-function-acl-restore.test.mjs");
+const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
+
 const userRpcDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
 const gate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
@@ -53,6 +57,12 @@ const canPreflight = secdefDraft.match(
   /DO \$stage7_can_change_display_name_fingerprint_preflight\$[\s\S]*?\$stage7_can_change_display_name_fingerprint_preflight\$;/i,
 )?.[0] ?? "";
 assert.ok(canPreflight, "missing exact Production fingerprint/ACL preflight for can_change_display_name");
+assert.match(aclGenerator, /\["public\.can_change_display_name", "public\.can_change_display_name\\(uuid\\)"\]/);
+assert.match(aclGenerator, /all 60 reviewed auth identity/);
+assert.match(baselineMetadata, /'can_change_display_name'/);
+assert.match(aclGeneratorTest, /REVOKE ALL PRIVILEGES ON FUNCTION public\\.can_change_display_name/);
+assert.match(aclGeneratorTest, /GRANT EXECUTE ON FUNCTION public\\.can_change_display_name/);
+
 assert.match(canPreflight, /0722fcd97ab1c9ead048fa5fe15b37b9/);
 assert.match(canPreflight, /search_path=public, private/);
 assert.ok(canPreflight.includes("pg_catalog.aclexplode"));
