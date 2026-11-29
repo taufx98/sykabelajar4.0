@@ -128,7 +128,7 @@ assert.ok(issuer.includes("'public.ensure_referral_code()'"),
   "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
 assert.match(identity, /STAGE3_VERIFIED_REFERRALS_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT/);
 assert.ok(identity.includes(
-  "REVOKE ALL ON FUNCTION public.get_my_verified_referrals()\\n  FROM PUBLIC, anon, authenticated, service_role;",
+  "REVOKE ALL ON FUNCTION public.get_my_verified_referrals()\n  FROM PUBLIC, anon, authenticated, service_role;",
 ), "legacy PUBLIC/anon/service_role access must be removed for verified-referral details");
 assert.ok(identity.includes(
   "GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO authenticated;",
@@ -142,6 +142,10 @@ for (const marker of [
   "STAGE7_TRANCHE35_REMOVE_FOLLOW_INCOMING_EDGE_DAMAGED",
   "STAGE7_TRANCHE35_REFERRAL_CODE_IDEMPOTENCY_FAILED",
   "STAGE7_TRANCHE35_VERIFIED_REFERRAL_OWNER_SCOPE_FAILED",
+  "STAGE7_TRANCHE35_REMOVE_FOLLOW_DID_NOT_DELETE_OWN_EDGE",
+  "STAGE7_TRANCHE35_REJECTED_REQUEST_NOT_REMOVED",
+  "STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_FAILED",
+  "STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_NOT_IDEMPOTENT",
   "STAGE7_TRANCHE35_VERIFIED_REFERRAL_CROSS_OWNER_LEAK",
 ]) {
   assert.ok(regression.includes(marker), "missing Tranche 35 runtime assertion: " + marker);
