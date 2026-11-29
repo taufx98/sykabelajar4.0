@@ -53,7 +53,8 @@ assert.match(definition, /oi\.product_ref = p\.id::text/i);
 assert.match(definition, /oi\.product_type::text = p\.product_type::text/i);
 assert.match(definition, /p\.is_active = true/i);
 assert.match(definition, /o\.status::text in \('PAID', 'COMPLETED'\)/i);
-assert.doesNotMatch(definition, /auth\.uid\(\)|private\.current_user_is_better_auth|order_id|user_id|buyer|email|phone/i);
+assert.match(definition, /on o\.id = oi\.order_id/i);
+assert.doesNotMatch(definition, /auth\.uid\(\)|private\.current_user_is_better_auth|user_id|buyer|email|phone/i);
 
 assert.match(grants, /revoke all on function public\.list_public_commerce_product_sales_counts\(\)\s+from public/i);
 assert.match(grants, /grant execute on function public\.list_public_commerce_product_sales_counts\(\)\s+to anon, authenticated/i);
