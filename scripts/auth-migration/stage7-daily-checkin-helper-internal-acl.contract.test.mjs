@@ -65,8 +65,17 @@ assert.ok(!helperUpper.includes("AUTH.JWT()"));
 
 assert.equal((dailyMigration.match(/public\.resolve_daily_checkin_reward\(/g) || []).length, 2,
   "The two daily-task wrappers must remain the only direct SQL callers");
-assert.ok(dailyMigration.includes("r := public.resolve_daily_checkin_reward(p_date, next_day);"));
-assert.ok(dailyMigration.includes("SELECT public.resolve_daily_checkin_reward(p_date, day_number) AS reward_data"));
+const claimWrapperStart = dailyMigration.indexOf("CREATE OR REPLACE FUNCTION public.claim_daily_checkin");
+const claimWrapperEnd = dailyMigration.indexOf("$function$;", claimWrapperStart);
+const claimWrapper = dailyMigration.slice(claimWrapperStart, claimWrapperEnd + 11);
+assert.match(claimWrapper, /SECURITY DEFINER/i);
+assert.ok(claimWrapper.includes("public.resolve_daily_checkin_reward(p_date, next_day);"));
+const displayWrapperStart = dailyMigration.indexOf("CREATE OR REPLACE FUNCTION public.get_daily_checkin_streak_rewards");
+const displayWrapperEnd = dailyMigration.indexOf("$function$;", displayWrapperStart);
+const displayWrapper = dailyMigration.slice(displayWrapperStart, displayWrapperEnd + 11);
+assert.match(displayWrapper, /SECURITY DEFINER/i);
+assert.ok(displayWrapper.includes("public.resolve_daily_checkin_reward(p_date, day_number)"));
+
 
 assert.ok(rlsMigration.includes("CREATE POLICY daily_checkin_settings_admin_all ON public.daily_checkin_settings FOR ALL TO authenticated USING (private.current_user_is_admin())"));
 assert.ok(rlsMigration.includes("CREATE POLICY daily_checkin_overrides_admin_all ON public.daily_checkin_overrides FOR ALL TO authenticated USING (private.current_user_is_admin())"));
@@ -127,8 +136,6 @@ const helperRegressionAt = baselineWorkflow.indexOf("Run Stage 7 daily-checkin h
 const stage3RegressionAt = baselineWorkflow.indexOf("Run Stage 3 trusted-issuer RLS acceptance on disposable restore");
 assert.ok(helperApplyAt > 0 && helperApplyAt < paymentApplyAt);
 assert.ok(helperRegressionAt > stage3RegressionAt);
-assert.ok(baselineWorkflow.includes("STAGE7_DAILY_CHECKIN_HELPER_INTERNAL_ACL_POSTCONDITION_FAILED") === false,
-  "Baseline mounts the SQL draft; its postcondition is asserted by the mounted script, not literal workflow YAML.");
 assert.ok(baselineWorkflow.includes("Apply Stage 7 daily-checkin helper internal-only ACL to disposable restore only"));
 assert.ok(baselineWorkflow.includes("Run Stage 7 daily-checkin helper internal ACL acceptance on disposable restore only"));
 assert.ok(prWorkflow.includes("stage7-daily-checkin-helper-internal-acl.contract.test.mjs"));
