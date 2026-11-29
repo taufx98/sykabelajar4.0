@@ -196,7 +196,14 @@ assert.ok(identity.includes(
 assert.ok(identity.includes(
   "GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO authenticated;",
 ), "verified-referral details remain available to authenticated Better Auth users");
+const profileAnonBlock = regression.match(/DO \$profile_anon\$[\s\S]*?\$profile_anon\$;/)?.[0] ?? "";
+assert.match(profileAnonBlock, /DECLARE\s+v_count integer;/,
+  "profile anon regression must declare v_count before count assertions");
+assert.ok(regression.includes(
+  "UPDATE public.follows\nSET status = 'pending'\nWHERE follower_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid\n  AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid;",
+), "incoming D -> B fixture must be pending before remove-follow ownership acceptance");
 for (const marker of [
+  "STAGE7_TRANCHE35_INCOMING_FOLLOW_FIXTURE_DRIFT",
   "STAGE7_TRANCHE35_REFERRAL_FIXTURE_COLLISION",
   "STAGE7_TRANCHE35_FOLLOW_FIXTURE_MISSING",
   "STAGE7_TRANCHE35_PROFILE_VISIBILITY_FIXTURE_DRIFT",
