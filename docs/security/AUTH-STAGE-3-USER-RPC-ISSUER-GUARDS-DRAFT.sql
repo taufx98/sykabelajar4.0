@@ -1452,10 +1452,11 @@ CREATE OR REPLACE FUNCTION public.create_follow_request(p_target_user_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();v_target public.profiles;v_follow public.follows;v_status text;v_actor_name text;v_actor_username text;begin
+AS $function$ declare v_uid uuid;v_target public.profiles;v_follow public.follows;v_status text;v_actor_name text;v_actor_username text;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+  v_uid := auth.uid();
  if v_uid is null then raise exception 'UNAUTHORIZED';end if;if p_target_user_id is null or p_target_user_id=v_uid then raise exception 'INVALID_TARGET';end if;select * into v_target from public.profiles where id=p_target_user_id;if not found then raise exception 'USER_NOT_FOUND';end if;select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;if found then return v_follow;end if;v_status:=case when coalesce(v_target.is_public,true) then 'approved' else 'pending' end;insert into public.follows(follower_id,following_id,status) values(v_uid,p_target_user_id,v_status) returning * into v_follow;if v_status='pending' then select coalesce(full_name,'User'),username into v_actor_name,v_actor_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_target_user_id,'follow-request','Permintaan Mengikuti',v_actor_name||' (@'||coalesce(v_actor_username,'user')||') ingin mengikuti Anda.',jsonb_build_object('follower_id',v_uid,'following_id',p_target_user_id,'link','/profile/'||coalesce(v_actor_username,'')));end if;return v_follow;exception when unique_violation then select * into v_follow from public.follows where follower_id=v_uid and following_id=p_target_user_id limit 1;return v_follow;end;$function$;
 
 -- create_product_order(uuid,integer)
@@ -1782,10 +1783,11 @@ CREATE OR REPLACE FUNCTION public.ensure_referral_code()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare u uuid:=auth.uid();existing text;candidate text;n int:=0;begin
+AS $function$ declare u uuid;existing text;candidate text;n int:=0;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+ u := auth.uid();
  if u is null then raise exception 'AUTHORIZATION_REQUIRED';end if;select code into existing from public.referral_codes where user_id=u;if existing is not null then return existing;end if;loop candidate:=upper(substr(replace(u::text,'-',''),1,8));if n>0 then candidate:=candidate||upper(substr(md5(u::text||n::text),1,4));end if;begin insert into public.referral_codes(user_id,code) values(u,candidate);return candidate;exception when unique_violation then n:=n+1;if n>10 then raise exception 'REFERRAL_CODE_GENERATION_FAILED';end if;end;end loop;end;$function$;
 
 -- get_collective_registration_options(uuid)
@@ -3586,10 +3588,11 @@ CREATE OR REPLACE FUNCTION public.remove_follow(p_target_user_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();begin
+AS $function$ declare v_uid uuid;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+  v_uid := auth.uid();
  if v_uid is null then raise exception 'UNAUTHORIZED';end if;delete from public.follows where follower_id=v_uid and following_id=p_target_user_id;end;$function$;
 
 -- report_competition_comment(uuid,text)
@@ -3798,10 +3801,11 @@ CREATE OR REPLACE FUNCTION public.respond_follow_request(p_follower_id uuid, p_a
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$ declare v_uid uuid:=auth.uid();v_follow public.follows;v_out public.follows;v_name text;v_username text;begin
+AS $function$ declare v_uid uuid;v_follow public.follows;v_out public.follows;v_name text;v_username text;begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+  v_uid := auth.uid();
  if v_uid is null then raise exception 'UNAUTHORIZED';end if;select * into v_follow from public.follows where follower_id=p_follower_id and following_id=v_uid for update;if not found then raise exception 'FOLLOW_REQUEST_NOT_FOUND';end if;if v_follow.status<>'pending' then return v_follow;end if;if p_accept then update public.follows set status='approved' where id=v_follow.id returning * into v_out;select coalesce(full_name,'User'),username into v_name,v_username from public.profiles where id=v_uid;insert into public.notifications(user_id,type,title,body,data) values(p_follower_id,'follow-accepted','Permintaan Diikuti Diterima',v_name||' menerima permintaan mengikuti Anda.',jsonb_build_object('follower_id',p_follower_id,'following_id',v_uid,'link','/profile/'||coalesce(v_username,'')));else delete from public.follows where id=v_follow.id;v_out:=v_follow;v_out.status:='rejected';end if;return v_out;end;$function$;
 
 -- save_linear_exam_draft(uuid,uuid,jsonb)

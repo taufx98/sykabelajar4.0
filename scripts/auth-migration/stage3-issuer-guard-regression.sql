@@ -1294,7 +1294,6 @@ SELECT set_config('request.jwt.claim.sub', '', true);
 
 DO $profile_anon$
 DECLARE
-  v_count integer;
   v_detail jsonb;
   v_snapshot jsonb;
   v_status text;
@@ -6312,6 +6311,222 @@ BEGIN
   END IF;
 END;
 $stage7_payment_issuer_owner_scope_acceptance$;
+
+RESET ROLE;
+
+-- Tranche 35 synthetic social/referral rows are added only after the generic
+-- issuer matrix. This keeps the fixture isolated from earlier acceptance
+-- counts and guarantees the final ROLLBACK removes every write.
+DO $stage7_tranche35_referral_fixture_preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.referral_events
+    WHERE (referrer_user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+       AND referred_user_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid)
+       OR (referrer_user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+       AND referred_user_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid)
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REFERRAL_FIXTURE_COLLISION';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.follows
+    WHERE follower_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+      AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.follows
+    WHERE follower_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+      AND following_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.follows
+    WHERE follower_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+      AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_FIXTURE_MISSING';
+  END IF;
+  IF (SELECT is_public FROM public.profiles
+      WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid) IS DISTINCT FROM FALSE
+     OR (SELECT is_public FROM public.profiles
+      WHERE id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid) IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_PROFILE_VISIBILITY_FIXTURE_DRIFT';
+  END IF;
+END;
+$stage7_tranche35_referral_fixture_preflight$;
+
+DELETE FROM public.follows
+WHERE follower_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+  AND following_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid;
+
+UPDATE public.follows
+SET status = 'pending'
+WHERE follower_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+  AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid;
+
+UPDATE public.follows
+SET status = 'pending'
+WHERE follower_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+  AND following_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid;
+
+INSERT INTO public.referral_events (
+  referrer_user_id, referred_user_id, reward_amount, status, verified_at
+) VALUES
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid,
+   'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid, 5, 'VERIFIED', now()),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+   'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid, 5, 'CREDITED', now());
+
+SET LOCAL ROLE authenticated;
+
+DO $stage7_tranche35_social_referral_acceptance$
+DECLARE
+  v_follow public.follows;
+  v_first_id uuid;
+  v_code text;
+  v_code_again text;
+  v_count integer;
+  v_null_login_count integer;
+  v_referral_ids uuid[];
+  v_error text;
+BEGIN
+  -- A private target produces a pending request owned by the caller.
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
+
+  v_follow := public.create_follow_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  IF v_follow.follower_id IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+     OR v_follow.following_id IS DISTINCT FROM 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid
+     OR v_follow.status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_PRIVATE_FOLLOW_REQUEST_SCOPE_FAILED:%', row_to_json(v_follow);
+  END IF;
+  v_first_id := v_follow.id;
+
+  -- Repeating the same request returns the existing request, not a duplicate.
+  v_follow := public.create_follow_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  IF v_follow.id IS DISTINCT FROM v_first_id THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_REQUEST_NOT_IDEMPOTENT';
+  END IF;
+
+  -- A user cannot accept/reject a request addressed to a different recipient.
+  v_error := NULL;
+  BEGIN
+    PERFORM public.respond_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid, FALSE);
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'FOLLOW_REQUEST_NOT_FOUND' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_FOREIGN_FOLLOW_RESPONSE_ALLOWED:%', coalesce(v_error,'<no error>');
+  END IF;
+
+  -- Only the recipient (A) can accept B's pending request.
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',TRUE);
+  v_follow := public.respond_follow_request('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid, TRUE);
+  IF v_follow.status IS DISTINCT FROM 'approved'
+     OR v_follow.follower_id IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+     OR v_follow.following_id IS DISTINCT FROM 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_REQUEST_ACCEPT_FAILED:%', row_to_json(v_follow);
+  END IF;
+
+  -- A second pending request is rejected only by its recipient (D).
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',TRUE);
+  v_follow := public.respond_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid, FALSE);
+  IF v_follow.status IS DISTINCT FROM 'rejected'
+     OR v_follow.follower_id IS DISTINCT FROM 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+     OR v_follow.following_id IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_REQUEST_REJECT_FAILED:%', row_to_json(v_follow);
+  END IF;
+  v_error := NULL;
+  BEGIN
+    PERFORM public.respond_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid, FALSE);
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'FOLLOW_REQUEST_NOT_FOUND' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REJECTED_REQUEST_NOT_REMOVED:%', coalesce(v_error,'<no error>');
+  END IF;
+
+  -- B removes only its own outgoing edge; it cannot remove D -> B.
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
+  PERFORM public.remove_follow('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  v_follow := public.create_follow_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid);
+  IF v_follow.id IS NOT DISTINCT FROM v_first_id OR v_follow.status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REMOVE_FOLLOW_DID_NOT_DELETE_OWN_EDGE:%', row_to_json(v_follow);
+  END IF;
+  v_follow := public.respond_follow_request('dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid, TRUE);
+  IF v_follow.status IS DISTINCT FROM 'approved'
+     OR v_follow.follower_id IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+     OR v_follow.following_id IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REMOVE_FOLLOW_INCOMING_EDGE_DAMAGED:%', row_to_json(v_follow);
+  END IF;
+
+  -- A public target becomes approved immediately; duplicate invocation is
+  -- idempotent and remains constrained to the caller's outgoing edge.
+  v_follow := public.create_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid);
+  IF v_follow.status IS DISTINCT FROM 'approved'
+     OR v_follow.follower_id IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_FAILED:%', row_to_json(v_follow);
+  END IF;
+  v_first_id := v_follow.id;
+  v_follow := public.create_follow_request('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid);
+  IF v_follow.id IS DISTINCT FROM v_first_id THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_NOT_IDEMPOTENT';
+  END IF;
+
+  -- Referral-code creation is bound to the current Better Auth subject and
+  -- stable across retries.
+  v_code := public.ensure_referral_code();
+  v_code_again := public.ensure_referral_code();
+  IF v_code IS NULL OR length(v_code) < 8 OR v_code_again IS DISTINCT FROM v_code THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_REFERRAL_CODE_IDEMPOTENCY_FAILED';
+  END IF;
+
+  -- Verified referral details include only the calling referrer's rows and
+  -- deliberately return NULL for the legacy auth.users last-login field.
+  SELECT array_agg(referred_user_id ORDER BY referred_user_id),
+         count(*) FILTER (WHERE last_login_at IS NULL)
+    INTO v_referral_ids, v_null_login_count
+  FROM public.get_my_verified_referrals();
+  IF coalesce(array_length(v_referral_ids,1),0) <> 1
+     OR v_referral_ids[1] IS DISTINCT FROM 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+     OR v_null_login_count <> 1 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_VERIFIED_REFERRAL_OWNER_SCOPE_FAILED:%:%',
+      v_referral_ids, v_null_login_count;
+  END IF;
+
+  -- A different referrer receives only its own referred-user projection.
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',TRUE);
+  SELECT array_agg(referred_user_id ORDER BY referred_user_id)
+    INTO v_referral_ids
+  FROM public.get_my_verified_referrals();
+  IF coalesce(array_length(v_referral_ids,1),0) <> 1
+     OR v_referral_ids[1] IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_VERIFIED_REFERRAL_CROSS_OWNER_LEAK:%', v_referral_ids;
+  END IF;
+END;
+$stage7_tranche35_social_referral_acceptance$;
 
 RESET ROLE;
 ROLLBACK;

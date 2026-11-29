@@ -100,5 +100,83 @@ assert.match(supplemental, /STAGE3_USER_RPC_FUNCTION_METADATA_OR_ACL_DRIFT/);
 assert.match(regression, /STAGE3_LEGACY_USER_RPC_NOT_DENIED/);
 assert.match(regression, /STAGE3_BETTER_AUTH_USER_RPC_REJECTED/);
 assert.match(regression, /v_count <> 68/);
+for (const name of [
+  "create_follow_request", "remove_follow", "respond_follow_request", "ensure_referral_code",
+]) {
+  const sources = name === "ensure_referral_code"
+    ? [supplemental]
+    : [issuer, supplemental];
+  const definitions = sources.flatMap((source) => definitionsFor(source, name).slice(-1));
+  assert.ok(definitions.length >= sources.length,
+    "Both applicable Stage 3 drafts must contain the exact issuer-first replacement: " + name);
+  for (const definition of definitions) {
+    const issuerIndex = definition.indexOf("private.current_user_is_better_auth()");
+    const uidIndex = definition.indexOf("auth.uid()");
+    assert.ok(issuerIndex >= 0 && (uidIndex < 0 || issuerIndex < uidIndex),
+      "Better Auth issuer must be evaluated before auth.uid(): " + name);
+  }
+}
+for (const hash of [
+  "783cea2b5a2842683166212efdec4e37",
+  "4de5acbad08b9aeabc75d5169fde67a7",
+  "722724a439d85cac1181d31017383eca",
+  "adaadc2b222586a6ba7f4c586cddb9ea",
+]) {
+  assert.ok(issuer.includes(hash), "missing exact Tranche 35 Production fingerprint: " + hash);
+}
+
+const tranche35Report = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-35-2026-11-29.md");
+for (const signature of [
+  "create_follow_request(uuid)",
+  "remove_follow(uuid)",
+  "respond_follow_request(uuid,boolean)",
+  "ensure_referral_code()",
+  "get_my_verified_referrals()",
+]) {
+  assert.ok(tranche35Report.includes("`" + signature + "`"),
+    "Tranche 35 review report must contain exact signature: " + signature);
+}
+for (const fingerprint of [
+  "783cea2b5a2842683166212efdec4e37",
+  "4de5acbad08b9aeabc75d5169fde67a7",
+  "722724a439d85cac1181d31017383eca",
+  "adaadc2b222586a6ba7f4c586cddb9ea",
+  "62edae46657affa808e469311f25d85f",
+]) {
+  assert.ok(tranche35Report.includes(fingerprint),
+    "Tranche 35 review report must record exact Production source fingerprint: " + fingerprint);
+}
+assert.match(tranche35Report, /Accepted cumulative count remains 152\/202/);
+assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?exit 125/);
+assert.ok(issuer.includes("'public.ensure_referral_code()'"),
+  "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
+assert.match(identity, /STAGE3_VERIFIED_REFERRALS_PRODUCTION_FINGERPRINT_OR_ACL_DRIFT/);
+assert.ok(identity.includes(
+  "REVOKE ALL ON FUNCTION public.get_my_verified_referrals()\n  FROM PUBLIC, anon, authenticated, service_role;",
+), "legacy PUBLIC/anon/service_role access must be removed for verified-referral details");
+assert.ok(identity.includes(
+  "GRANT EXECUTE ON FUNCTION public.get_my_verified_referrals() TO authenticated;",
+), "verified-referral details remain available to authenticated Better Auth users");
+for (const marker of [
+  "STAGE7_TRANCHE35_REFERRAL_FIXTURE_COLLISION",
+  "STAGE7_TRANCHE35_FOLLOW_FIXTURE_MISSING",
+  "STAGE7_TRANCHE35_PROFILE_VISIBILITY_FIXTURE_DRIFT",
+  "STAGE7_TRANCHE35_PRIVATE_FOLLOW_REQUEST_SCOPE_FAILED",
+  "STAGE7_TRANCHE35_FOLLOW_REQUEST_NOT_IDEMPOTENT",
+  "STAGE7_TRANCHE35_FOREIGN_FOLLOW_RESPONSE_ALLOWED",
+  "STAGE7_TRANCHE35_FOLLOW_REQUEST_ACCEPT_FAILED",
+  "STAGE7_TRANCHE35_FOLLOW_REQUEST_REJECT_FAILED",
+  "STAGE7_TRANCHE35_REMOVE_FOLLOW_INCOMING_EDGE_DAMAGED",
+  "STAGE7_TRANCHE35_REFERRAL_CODE_IDEMPOTENCY_FAILED",
+  "STAGE7_TRANCHE35_VERIFIED_REFERRAL_OWNER_SCOPE_FAILED",
+  "STAGE7_TRANCHE35_REMOVE_FOLLOW_DID_NOT_DELETE_OWN_EDGE",
+  "STAGE7_TRANCHE35_REJECTED_REQUEST_NOT_REMOVED",
+  "STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_FAILED",
+  "STAGE7_TRANCHE35_PUBLIC_FOLLOW_REQUEST_NOT_IDEMPOTENT",
+  "STAGE7_TRANCHE35_VERIFIED_REFERRAL_CROSS_OWNER_LEAK",
+]) {
+  assert.ok(regression.includes(marker), "missing Tranche 35 runtime assertion: " + marker);
+}
+
 
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
