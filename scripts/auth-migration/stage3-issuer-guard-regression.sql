@@ -1294,6 +1294,7 @@ SELECT set_config('request.jwt.claim.sub', '', true);
 
 DO $profile_anon$
 DECLARE
+  v_count integer;
   v_detail jsonb;
   v_snapshot jsonb;
   v_status text;
