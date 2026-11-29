@@ -18,7 +18,6 @@ const baselineWorkflow = read(".github/workflows/auth-schema-baseline.yml");
 
 const targets = [
   { signature:"can_change_display_name(uuid)", name:"can_change_display_name", source:"0722fcd97ab1c9ead048fa5fe15b37b9", definition:"4f278f6736515c7df8fad80c5426d7f9", language:"sql", returns:"boolean", config:['search_path=public, private'] },
-  { signature:"is_active_admin(uuid)", name:"is_active_admin", source:"7958e69b9911b3cc774cc66cffb85910", definition:"db24f3770a2c800a1463ef4d60e11755", language:"sql", returns:"boolean", config:['search_path=public, private'] },
   { signature:"get_my_learning_insights()", name:"get_my_learning_insights", source:"24779c6a5ee657296bde88530468e30a", definition:"c4c68545cf81a9057547f30f8b21f039", language:"plpgsql", returns:"jsonb", config:['search_path=public, private, pg_catalog'] },
 ];
 
@@ -70,8 +69,10 @@ assert.ok(canIssuer >= 0 && canIssuer < canSubject && canSubject < canProfile,
 assert.match(canChange, /WHEN NOT private\.current_user_is_better_auth\(\) THEN FALSE/i);
 assert.match(canChange, /interval '7 days'/i);
 
-// Existing Stage 3 replacement keeps Admin status dependent on Better Auth
-// identity_origin, and rejects legacy issuers before public.user_roles access.
+// Tranche 24 already accepted is_active_admin(uuid); recheck its issuer-first
+// replacement here as a control without adding it to this tranche's count.
+const tranche24 = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md");
+assert.ok(tranche24.includes("is_active_admin(uuid)"), "Tranche 24 prior acceptance for is_active_admin must remain explicit");
 const isAdmin = extractFunction(secdefDraft, "is_active_admin");
 assert.ok(isAdmin);
 assert.match(isAdmin, /WHEN NOT private\.current_user_is_better_auth\(\) OR p_uid IS NULL THEN FALSE/i);
@@ -137,4 +138,4 @@ assert.match(gate, /148\/202 exact signatures individually reviewed \(54 remain\
 assert.match(prWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Test Stage 7 profile\/Admin helper issuer review/);
-console.log("Stage 7 Tranche 33 profile/Admin helper issuer review contract passed.");
+console.log("Stage 7 Tranche 33 two-new-signature review contract passed; Tranche 24 Admin helper rechecked without recount.");
