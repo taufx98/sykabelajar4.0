@@ -145,10 +145,11 @@ END;
 $anon_boundary$;
 RESET ROLE;
 
--- An authenticated buyer sees only their own order rows, while the explicitly
--- public aggregate includes the paid/completed quantity of both buyers.
+-- An authenticated Better Auth buyer sees only their own order rows, while the
+-- explicitly public aggregate includes paid/completed quantities from both buyers.
+-- Include the production Better Auth issuer required by Stage 3 restrictive RLS.
 SET LOCAL ROLE authenticated;
-SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"f3300000-0000-4330-8330-000000000001","role":"authenticated"}',true);
+SELECT pg_catalog.set_config('request.jwt.claims','{"sub":"f3300000-0000-4330-8330-000000000001","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',true);
 SELECT pg_catalog.set_config('request.jwt.claim.sub','f3300000-0000-4330-8330-000000000001',true);
 SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
 DO $authenticated_boundary$
