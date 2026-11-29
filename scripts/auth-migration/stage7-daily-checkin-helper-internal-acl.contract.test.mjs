@@ -103,6 +103,10 @@ for (const marker of [
   "authenticated",
   "service_role",
   "STAGE7_DAILY_CHECKIN_HELPER_SOURCE_OR_METADATA_DRIFT",
+  "acl.grantee = 0",
+  "v_authenticated_acl <> 1",
+  "v_service_acl <> 1",
+  "v_owner_acl <> 1",
 ]) assert.ok(draft.includes(marker), "Internal ACL draft marker missing: " + marker);
 
 for (const marker of [
@@ -112,14 +116,21 @@ for (const marker of [
   "STAGE7_DAILY_CHECKIN_PUBLIC_WRAPPER_PROJECTION_TOO_BROAD",
   "STAGE7_DAILY_CHECKIN_HELPER_ANON_EXECUTE_ALLOWED",
   "STAGE7_DAILY_CHECKIN_HELPER_SERVICE_DIRECT_EXECUTE_ALLOWED",
+  "STAGE7_DAILY_CHECKIN_HELPER_FIXTURE_UUID_COLLISION",
   "get_daily_checkin_streak_rewards",
   "ROLLBACK;",
 ]) assert.ok(regression.includes(marker), "Internal ACL regression marker missing: " + marker);
 
-for (const marker of [
-  "Apply Stage 7 daily-checkin helper internal-only ACL to disposable restore only",
-  "Run Stage 7 daily-checkin helper internal ACL acceptance on disposable restore only",
-]) assert.ok(baselineWorkflow.includes(marker));
+const helperApplyAt = baselineWorkflow.indexOf("Apply Stage 7 daily-checkin helper internal-only ACL to disposable restore only");
+const paymentApplyAt = baselineWorkflow.indexOf("Apply Stage 7 owner-scoped payment issuer guards to disposable restore only");
+const helperRegressionAt = baselineWorkflow.indexOf("Run Stage 7 daily-checkin helper internal ACL acceptance on disposable restore only");
+const stage3RegressionAt = baselineWorkflow.indexOf("Run Stage 3 trusted-issuer RLS acceptance on disposable restore");
+assert.ok(helperApplyAt > 0 && helperApplyAt < paymentApplyAt);
+assert.ok(helperRegressionAt > stage3RegressionAt);
+assert.ok(baselineWorkflow.includes("STAGE7_DAILY_CHECKIN_HELPER_INTERNAL_ACL_POSTCONDITION_FAILED") === false,
+  "Baseline mounts the SQL draft; its postcondition is asserted by the mounted script, not literal workflow YAML.");
+assert.ok(baselineWorkflow.includes("Apply Stage 7 daily-checkin helper internal-only ACL to disposable restore only"));
+assert.ok(baselineWorkflow.includes("Run Stage 7 daily-checkin helper internal ACL acceptance on disposable restore only"));
 assert.ok(prWorkflow.includes("stage7-daily-checkin-helper-internal-acl.contract.test.mjs"));
 
 for (const marker of [
