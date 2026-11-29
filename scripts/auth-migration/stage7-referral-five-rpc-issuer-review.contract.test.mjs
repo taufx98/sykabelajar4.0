@@ -66,7 +66,6 @@ for (const target of targets) {
   assert.ok(entry, "immutable inventory missing " + target.signature);
   assert.equal(entry.source_md5, target.source);
   assert.equal(entry.owner, "postgres");
-  assert.equal(entry.security_definer, undefined);
   assert.equal(entry.language, target.language);
   assert.equal(entry.returns, target.returns);
   assert.deepEqual(entry.config, ['search_path=""']);
@@ -96,12 +95,15 @@ for (const target of targets) {
   const issuerAt = definition.indexOf("private.current_user_is_better_auth()");
   assert.ok(issuerAt >= 0, "Better Auth issuer check missing " + target.signature);
   assert.match(definition, /BETTER_AUTH_ISSUER_REQUIRED/);
+  const protectedRead = target.name.startsWith("get_my_referrals")
+    ? "from public.referral_events"
+    : target.name === "get_my_referral_tier_awards"
+      ? "from private.referral_tier_awards"
+      : "from private.referral_program_settings";
   assert.ok(
     issuerAt < definition.toLowerCase().indexOf("auth.uid()") &&
-    issuerAt < definition.toLowerCase().indexOf("from public.referral_events") &&
-    issuerAt < definition.toLowerCase().indexOf("from private.referral_tier_awards") &&
-    issuerAt < definition.toLowerCase().indexOf("from private.referral_program_settings"),
-    "Issuer check must precede every actor or referral/config lookup: " + target.signature,
+    issuerAt < definition.toLowerCase().indexOf(protectedRead),
+    "Issuer check must precede actor and protected referral/config reads: " + target.signature,
   );
   assert.match(definition, /SECURITY DEFINER/i);
   assert.match(definition, /SET search_path TO ''/i);
@@ -142,8 +144,10 @@ assert.match(regression, /STAGE3_BETTER_AUTH_USER_RPC_REJECTED/);
 assert.match(regression, /v_count <> 68/);
 assert.match(regression, /ROLLBACK;/);
 for (const target of targets) {
-  const occurrences = [...regression.matchAll(new RegExp("public\\." + target.name + "\\\\(\\\\)", "g"))];
-  assert.ok(regression.includes("'public." + target.signature + "'"), "Missing exact signature in the generic user-RPC regression");
+  const signatureMarker = "'public." + target.signature + "'";
+  const signatureOccurrences = regression.split(signatureMarker).length - 1;
+  assert.ok(signatureOccurrences >= 2,
+    "Legacy-denial and Better Auth acceptance loops must both include " + target.signature);
 }
 
 const priorManualReports = [
