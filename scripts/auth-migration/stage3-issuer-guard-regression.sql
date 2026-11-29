@@ -6344,6 +6344,12 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE35_FOLLOW_FIXTURE_MISSING';
   END IF;
+  IF (SELECT status FROM public.follows
+      WHERE follower_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+        AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid)
+      IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE35_INCOMING_FOLLOW_FIXTURE_DRIFT';
+  END IF;
   IF (SELECT is_public FROM public.profiles
       WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid) IS DISTINCT FROM FALSE
      OR (SELECT is_public FROM public.profiles
@@ -6366,6 +6372,13 @@ UPDATE public.follows
 SET status = 'pending'
 WHERE follower_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
   AND following_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid;
+
+-- Make incoming D -> B pending so B can accept it after testing that
+-- remove_follow(D) did not delete another user's incoming edge.
+UPDATE public.follows
+SET status = 'pending'
+WHERE follower_id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid
+  AND following_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid;
 
 INSERT INTO public.referral_events (
   referrer_user_id, referred_user_id, reward_amount, status, verified_at
