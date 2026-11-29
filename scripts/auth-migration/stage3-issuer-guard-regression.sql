@@ -2127,6 +2127,9 @@ BEGIN
   IF public.is_active_admin('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid) THEN
     RAISE EXCEPTION 'STAGE3_LEGACY_ISSUER_IS_ACTIVE_ADMIN_ALLOWED';
   END IF;
+  IF public.can_change_display_name('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid) THEN
+    RAISE EXCEPTION 'STAGE3_LEGACY_CAN_CHANGE_DISPLAY_NAME_ALLOWED';
+  END IF;
 
   -- Matching a private profile UUID does not make a legacy Supabase Auth
   -- session its Better Auth owner.
@@ -3220,6 +3223,9 @@ BEGIN
   END IF;
   IF NOT public.is_active_admin('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid) THEN
     RAISE EXCEPTION 'STAGE3_BETTER_AUTH_IS_ACTIVE_ADMIN_DENIED';
+  END IF;
+  IF NOT public.can_change_display_name('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid) THEN
+    RAISE EXCEPTION 'STAGE3_BETTER_AUTH_CAN_CHANGE_DISPLAY_NAME_DENIED';
   END IF;
 
   -- A non-Admin Better Auth student with the matching active role may buy
