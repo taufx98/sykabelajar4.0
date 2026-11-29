@@ -146,17 +146,41 @@ for (const marker of [
   "ROLLBACK;",
 ]) assert.ok(regression.includes(marker), "existing rollback regression missing " + marker);
 
-assert.match(tranche28Contract, /const previousReports = \[/);
-assert.match(tranche28Contract, /previousReports\.filter/);
-for (const newerReport of [
-  read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md"),
-  read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-30-2026-11-29.md"),
-  read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-31-2026-11-29.md"),
-]) {
+const priorManualReports = [
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-01-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-02-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-03-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-04-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-05-2026-11-23.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHES-06-10-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-11-2026-11-24.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-12-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-13-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-14-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-15-2026-11-25.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-16-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-17-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-18-2026-11-27.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-19-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-20-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-21-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-22-2026-11-28.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-23-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-24-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-25-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-26-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-27-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-30-2026-11-29.md",
+  "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-31-2026-11-29.md",
+].map(read);
+
+for (const previousReport of priorManualReports) {
   for (const target of targets) {
-    assert.ok(!newerReport.includes(target.signature), "Duplicate accepted signature in Tranche 29–31: " + target.signature);
+    assert.ok(!previousReport.includes(target.signature), "Duplicate prior-tranche acceptance: " + target.signature);
   }
 }
+
 
 assert.match(prWorkflow, /stage7-individual-linear-exam-rpc-manual-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-individual-linear-exam-rpc-manual-review\.contract\.test\.mjs/);
