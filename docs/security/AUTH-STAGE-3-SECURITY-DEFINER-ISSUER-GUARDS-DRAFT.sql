@@ -896,9 +896,9 @@ BEGIN
      OR v_language IS DISTINCT FROM 'sql'
      OR v_result IS DISTINCT FROM 'boolean'
      OR v_acl IS DISTINCT FROM ARRAY[
-       'authenticated=X/postgres',
-       'postgres=X/postgres',
-       'service_role=X/postgres'
+       'authenticated=EXECUTE/postgres',
+       'postgres=EXECUTE/postgres',
+       'service_role=EXECUTE/postgres'
      ]::text[] THEN
     RAISE EXCEPTION
       'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash_mismatch=%,owner_mismatch=%,security_definer_mismatch=%,config_mismatch=%,language_mismatch=%,result_mismatch=%,acl_mismatch=%;actual_hash=%,owner=%,security_definer=%,config=%,language=%,result=%,acl=%',
@@ -909,9 +909,9 @@ BEGIN
       v_language IS DISTINCT FROM 'sql',
       v_result IS DISTINCT FROM 'boolean',
       v_acl IS DISTINCT FROM ARRAY[
-        'authenticated=X/postgres',
-        'postgres=X/postgres',
-        'service_role=X/postgres'
+        'authenticated=EXECUTE/postgres',
+        'postgres=EXECUTE/postgres',
+        'service_role=EXECUTE/postgres'
       ]::text[],
       v_hash, v_owner, v_security_definer, v_config, v_language, v_result,
       v_acl;
