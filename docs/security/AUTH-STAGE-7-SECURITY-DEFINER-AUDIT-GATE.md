@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 147/202 exact signatures individually reviewed (55 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 152/202 exact signatures individually reviewed (50 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -412,3 +412,21 @@ The detailed review is recorded in [Tranche 33](AUTH-STAGE-7-SECURITY-DEFINER-RE
 ### Tranche 33 deduplication correction
 
 The Tranche 33 report rechecked `is_active_admin(uuid)`, but the exact signature was already accepted in Tranche 24. It is therefore excluded from the Tranche 33 increment. The two new signatures are `can_change_display_name(uuid)` and `get_my_learning_insights()`. Cumulative accepted review is **147/202 (72.8%); 55 remain**.
+
+
+## Tranche 34 status — 29 November 2026
+
+Tranche 34 adds five unique authenticated referral-program SECURITY DEFINER signatures:
+- `get_my_referrals()` — source/definition MD5 `7684e1013a9b09c8ff10c86f7f863bb7` / `ac0b67db5104af70633e310c4f439d5a`.
+- `get_my_referrals_v2()` — `9195e22e63b6ba3a609148c370cf8b92` / `e0d2919bf75ca087b82e2f872c2b49cd`.
+- `get_my_referral_tier_awards()` — `abf2c91bfa3e3ad91e38d3c65ce65fc8` / `93b42ea9137e5d28d8df642715236e79`.
+- `get_referral_program_settings()` — `c88865880ced8c12530535bb9c06c276` / `1b7831dbea296595e64d6ed488e1e855`.
+- `get_referral_program_settings_v2()` — `44056ae36f72740e513eca22fcf3897f` / `723642c879df797789c608c0c8c8732d`.
+
+All five remain postgres-owned SECURITY DEFINER functions with empty `search_path`, authenticated/service_role/postgres EXECUTE, and no anon/PUBLIC EXECUTE. Their Stage 3 replacements all perform `private.current_user_is_better_auth()` before `auth.uid()` and the relevant referral/config table reads. The referral-list functions constrain rows to the current referrer and mask fields for pending referrals; tier awards constrain to the current referrer; settings functions return the singleton program configuration only to authenticated Better Auth callers.
+
+The backing `private.referral_tier_awards` and `private.referral_program_settings` tables have RLS enabled and no direct API SELECT grants; `public.referral_events` has RLS enabled with a self-read policy. The existing rollback-only generic 68-user-RPC regression contains all five exact signatures in both legacy-issuer denial and valid Better Auth acceptance loops.
+
+Protected Auth Production Schema Baseline [#46231317792](https://github.com/taufx98/sykabelajar4.0/actions/runs/46231317792) passed **86/86 steps**. Step 54 ran the Stage 3 trusted-issuer RLS acceptance, including the unchanged 68-function referral RPC array, on the schema-only PostgreSQL 17.6 disposable restore. This is the last known passing baseline for these five unchanged user-RPC replacements. Tranche 34 adds a static per-signature review contract and preserves the existing rollback acceptance.
+
+The detailed review is recorded in [Tranche 34](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-34-2026-11-29.md). Cumulative accepted unique manual review is **152/202 (75.2%); 50 remain**. The immutable inventory is unchanged; the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.

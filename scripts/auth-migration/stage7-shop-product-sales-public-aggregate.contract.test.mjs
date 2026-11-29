@@ -84,7 +84,7 @@ assert.match(report, /Tranche 30/);
 assert.match(report, /4f2e3209727507e0c8f892617e48061b/);
 assert.match(report, /4e64b0211308f92a4a8b11b3ce060112/);
 assert.match(report, /137\/202/);
-assert.match(gate, /147\/202 exact signatures individually reviewed \(55 remain\)/);
+assert.match(gate, /152\/202 exact signatures individually reviewed \(50 remain\)/);
 assert.match(prWorkflow, /stage7-shop-product-sales-public-aggregate\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-shop-product-sales-public-aggregate\.regression\.sql/);
 assert.match(baselineWorkflow, /Test Stage 7 Shop public sales aggregate boundary/);
