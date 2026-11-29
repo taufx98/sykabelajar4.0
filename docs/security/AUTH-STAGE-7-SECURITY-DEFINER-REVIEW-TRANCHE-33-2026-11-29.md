@@ -2,7 +2,7 @@
 
 Date: 29 November 2026  
 Project: Production DB2 `mvdczyitbkxkldjughor` (PostgreSQL 17.6)  
-Scope: three authenticated profile/identity helper RPCs  
+Scope: two new authenticated profile/identity RPCs plus one previously accepted Admin-helper recheck  
 Decision: **accepted with a draft-only issuer guard fix for display-name eligibility; Production remains NO-GO**
 
 ## Exact signatures and read-only Production evidence
@@ -17,7 +17,7 @@ SELECT-only Production catalog inspection confirmed all exact source and functio
 
 All three have exact effective EXECUTE for `authenticated`, `service_role`, and `postgres`; `anon` and `PUBLIC` do not have EXECUTE. No signature, owner, search path, return type or grant is changed in the draft.
 
-All three signatures were checked against Tranches 01–32 and were not previously accepted in the manual-review count.
+`is_active_admin(uuid)` was previously accepted in Tranche 24 and is not counted again here. `can_change_display_name(uuid)` and `get_my_learning_insights()` were checked against Tranches 01–32 and were not previously accepted.
 
 ## Findings and guard decisions
 
@@ -50,7 +50,8 @@ No test uses Production account or application rows; no Production DDL/DML is ru
 ## Count and remaining gate
 
 Previous accepted unique manual review: **145/202** (Tranche 32).  
-New unique signatures accepted in this tranche: **3**.  
-**Cumulative accepted unique manual review: 148/202 exact signatures (73.3%); 54 remain.**
+New unique signatures accepted in this tranche: **2**.  
+Previously accepted Tranche 24 signature rechecked, not recounted: `is_active_admin(uuid)`.  
+**Cumulative accepted unique manual review: 147/202 exact signatures (72.8%); 55 remain.**
 
 The immutable 202-function inventory is unchanged. The all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
