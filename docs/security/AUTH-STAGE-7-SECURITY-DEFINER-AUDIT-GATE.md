@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 28 November 2026; 106/202 exact signatures individually reviewed (96 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 136/202 exact signatures individually reviewed (66 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -331,3 +331,14 @@ Tranche 27 accepts six distinct collective linear-exam participant-token RPCs:
 - `resolve_collective_linear_exam_timeout(uuid,text)`
 
 These intentionally retain their anon/authenticated/service_role EXECUTE boundary; authorization is enforced by the bearer token's current parent-session/credential and participant-to-attempt binding, not a Better Auth issuer guard. Baseline #46191331301 passed **80/80** on commit `9588f5b990c6bd0b9a2af75040d76676bcda4403`, including invalid-token, valid-token, cross-participant IDOR, parent-session revoke/expiry and portal lifecycle tests (steps 55–57, 61, 67). All fixtures rolled back. Cumulative accepted unique manual review: **135/202 exact signatures (66.8%); 67 remain**. Production DB2 remains **NO-GO**. No Production DDL/DML, ACL, role, policy, account, application-data, Worker, DNS or secret change occurred.
+
+
+## Tranche 28 verification — 29 November 2026
+
+PR [#373](https://github.com/taufx98/sykabelajar4.0/pull/373) repaired the individual linear-exam private-helper owner-boundary contract after Stage 3 replacement; PR [#374](https://github.com/taufx98/sykabelajar4.0/pull/374) ensured changes to its regression and contract files trigger the protected baseline workflow. Protected Auth Production Schema Baseline [#46214037157](https://github.com/taufx98/sykabelajar4.0/actions/runs/46214037157) passed **80/80 steps** on commit `9517c8c0b53cb2d2a65abc3be128aac4f78cec55`, including the individual linear-exam owner-boundary acceptance on the disposable restore (step 51). This strengthens Stage 7 coverage but adds no new signature to the 202 authenticated-executable SECURITY DEFINER denominator.
+
+## Tranche 29 status — 29 November 2026
+
+Tranche 29 adds one unique authenticated Shop review RPC, `save_my_commerce_product_review(uuid,smallint,text)`. Its read-only Production source and function-definition fingerprints are `058ad19a173958ce742414f62ad9371c` and `37497dfb4282989e3cbbcee3852d92ae`; owner, SECURITY DEFINER flag, PL/pgSQL language, empty search_path and effective ACL match the immutable 21 November inventory. The source binds the purchase to `auth.uid()`, verifies PAID/COMPLETED order ownership and upserts only the actor's `(user_id, product_id)` review. The Stage 3 replacement inserts the Better Auth issuer guard before the protected purchase lookup and write. The exact signature is in the 68-function legacy-issuer regression.
+
+The detailed source and ACL review is recorded in [Tranche 29](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md). Cumulative accepted unique manual review is **136/202 (67.3%); 66 remain**. This tranche does not claim a new dedicated two-buyer purchase fixture; its ownership/purchase proof is source-reviewed and the existing disposable regression verifies legacy-issuer rejection. Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.
