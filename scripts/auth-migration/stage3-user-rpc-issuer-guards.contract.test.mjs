@@ -175,7 +175,9 @@ for (const fingerprint of [
     "Tranche 35 review report must record exact Production source fingerprint: " + fingerprint);
 }
 assert.match(tranche35Report, /Accepted cumulative count remains 152\/202/);
-assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?exit 125/);
+assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?88\/88 steps/);
+assert.match(tranche35Report, /Baseline #422[\s\S]*?anon=EXECUTE\/postgres[\s\S]*?Production ACL/);
+assert.match(tranche35Report, /corrective branch adds the function to the metadata set[\s\S]*?60 to 61 functions/);
 assert.ok(issuer.includes("'public.ensure_referral_code()'"),
   "ensure_referral_code must be included in the personal-RPC owner/ACL postflight");
 const personalMetadataStart = baselineMetadata.indexOf("personal_rpc_issuer_function_meta AS (");
