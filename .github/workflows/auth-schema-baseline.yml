@@ -85,6 +85,8 @@ on:
       - "supabase/functions/payment-gateway-create/**"
       - "supabase/functions/payment-gateway-reconcile/**"
       - "supabase/functions/payment-gateway-webhook/**"
+      - "scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.regression.sql"
+      - "scripts/auth-migration/stage7-individual-linear-exam-owner-boundary.contract.test.mjs"
       - ".github/workflows/auth-schema-baseline.yml"
   workflow_dispatch:
 
