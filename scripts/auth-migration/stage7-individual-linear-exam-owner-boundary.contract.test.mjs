@@ -136,11 +136,13 @@ for (const target of targets) {
   );
 }
 
-const privateAccessHelper = extractFunction(
-  individualExamMigration,
-  "assert_individual_linear_exam_access",
-  "private"
+const privateHelperStart = individualExamMigration.indexOf(
+  "create or replace function private.assert_individual_linear_exam_access("
 );
+const privateHelperEnd = individualExamMigration.indexOf("$;", privateHelperStart);
+const privateAccessHelper = privateHelperStart >= 0 && privateHelperEnd > privateHelperStart
+  ? individualExamMigration.slice(privateHelperStart, privateHelperEnd + 3)
+  : "";
 assert.ok(privateAccessHelper, "Private individual-attempt access helper missing");
 assert.match(privateAccessHelper, /v_attempt\.is_preview/i);
 assert.match(privateAccessHelper, /v_attempt\.preview_owner_id is distinct from v_uid/i);
