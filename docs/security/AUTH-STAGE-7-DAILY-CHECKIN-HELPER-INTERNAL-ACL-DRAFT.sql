@@ -31,6 +31,9 @@ DECLARE
   v_owner text;
   v_search_path text;
   v_acl_count integer;
+  v_owner_acl integer;
+  v_authenticated_acl integer;
+  v_service_acl integer;
   v_unexpected_acl integer;
 BEGIN
   IF (SELECT count(*) FROM stage7_daily_checkin_reward_helper_before) <> 1 THEN
@@ -62,29 +65,47 @@ BEGIN
     RAISE EXCEPTION 'STAGE7_DAILY_CHECKIN_HELPER_SOURCE_OR_METADATA_DRIFT';
   END IF;
 
-  SELECT count(*) INTO v_acl_count
-  FROM pg_catalog.pg_proc p
-  CROSS JOIN LATERAL pg_catalog.aclexplode(
-    coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
-  ) acl
-  WHERE p.oid = v_oid;
-
-  SELECT count(*) INTO v_unexpected_acl
+  SELECT
+    count(*),
+    count(*) FILTER (
+      WHERE grantee.rolname = 'postgres'
+        AND grantor.rolname = 'postgres'
+        AND acl.privilege_type = 'EXECUTE'
+        AND NOT acl.is_grantable
+    ),
+    count(*) FILTER (
+      WHERE grantee.rolname = 'authenticated'
+        AND grantor.rolname = 'postgres'
+        AND acl.privilege_type = 'EXECUTE'
+        AND NOT acl.is_grantable
+    ),
+    count(*) FILTER (
+      WHERE grantee.rolname = 'service_role'
+        AND grantor.rolname = 'postgres'
+        AND acl.privilege_type = 'EXECUTE'
+        AND NOT acl.is_grantable
+    ),
+    count(*) FILTER (
+      WHERE acl.grantee = 0
+         OR grantee.rolname IS NULL
+         OR grantee.rolname NOT IN ('postgres', 'authenticated', 'service_role')
+         OR grantor.rolname IS DISTINCT FROM 'postgres'
+         OR acl.privilege_type IS DISTINCT FROM 'EXECUTE'
+         OR acl.is_grantable
+    )
+  INTO v_acl_count, v_owner_acl, v_authenticated_acl, v_service_acl, v_unexpected_acl
   FROM pg_catalog.pg_proc p
   CROSS JOIN LATERAL pg_catalog.aclexplode(
     coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
   ) acl
   LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid = acl.grantee
   LEFT JOIN pg_catalog.pg_roles grantor ON grantor.oid = acl.grantor
-  WHERE p.oid = v_oid
-    AND (
-      grantee.rolname NOT IN ('postgres', 'authenticated', 'service_role')
-      OR grantor.rolname IS DISTINCT FROM 'postgres'
-      OR acl.privilege_type IS DISTINCT FROM 'EXECUTE'
-      OR acl.is_grantable
-    );
+  WHERE p.oid = v_oid;
 
   IF v_acl_count <> 3
+     OR v_owner_acl <> 1
+     OR v_authenticated_acl <> 1
+     OR v_service_acl <> 1
      OR v_unexpected_acl <> 0
      OR NOT pg_catalog.has_function_privilege('authenticated', v_oid, 'EXECUTE')
      OR NOT pg_catalog.has_function_privilege('service_role', v_oid, 'EXECUTE')
