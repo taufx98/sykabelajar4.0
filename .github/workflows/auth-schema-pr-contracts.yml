@@ -64,6 +64,9 @@ jobs:
       - name: Verify Stage 7 profile/Admin helper issuer review
         run: node scripts/auth-migration/stage7-profile-admin-helper-issuer-review.contract.test.mjs
 
+      - name: Verify Stage 7 referral five-RPC issuer review
+        run: node scripts/auth-migration/stage7-referral-five-rpc-issuer-review.contract.test.mjs
+
       - name: Verify Stage 7 profile connections, badge, and UI issuer guard contracts
         run: node --test services/auth-worker/tests/stage7-profile-connections-issuer-guard-contract.test.mjs
 
