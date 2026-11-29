@@ -2407,4 +2407,19 @@ for (const marker of [
   "Verify valid collective portal password, listing, opening and revocation on disposable restore only",
 ]) assert.ok(tranche27BaselineWorkflow.includes(marker));
 
+const displayNamePreflight = draft.match(
+  /DO \\$stage7_can_change_display_name_fingerprint_preflight\\$[\\s\\S]*?\\$stage7_can_change_display_name_fingerprint_preflight\\$;/i,
+)?.[0] ?? "";
+assert.ok(displayNamePreflight, "missing can_change_display_name Production fingerprint preflight");
+for (const aclEntry of [
+  "authenticated=EXECUTE/postgres",
+  "postgres=EXECUTE/postgres",
+  "service_role=EXECUTE/postgres",
+]) {
+  assert.ok(displayNamePreflight.includes(aclEntry),
+    "aclexplode privilege names must use EXECUTE in the pinned ACL: " + aclEntry);
+}
+assert.doesNotMatch(displayNamePreflight, /(?:authenticated|postgres|service_role)=X\\/postgres/,
+  "aclexplode returns EXECUTE, not the compact pg_proc ACL letter X");
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
