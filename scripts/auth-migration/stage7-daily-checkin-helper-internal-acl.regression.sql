@@ -21,6 +21,18 @@ BEGIN
 END;
 $stage7_daily_checkin_helper_catalog$;
 
+-- Refuse a reused fixture UUID rather than mutating an earlier test identity.
+DO $stage7_daily_checkin_helper_fixture_preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM private.app_users
+    WHERE id = 'f2600000-0000-4260-8260-000000000026'::uuid
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_DAILY_CHECKIN_HELPER_FIXTURE_UUID_COLLISION';
+  END IF;
+END;
+$stage7_daily_checkin_helper_fixture_preflight$;
+
 -- Use a fresh synthetic Better Auth identity; all writes roll back below.
 INSERT INTO private.app_users (id, identity_origin)
 VALUES ('f2600000-0000-4260-8260-000000000026'::uuid, 'better_auth')
