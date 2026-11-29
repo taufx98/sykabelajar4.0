@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 136/202 exact signatures individually reviewed (66 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 137/202 exact signatures individually reviewed (65 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -342,3 +342,12 @@ PR [#373](https://github.com/taufx98/sykabelajar4.0/pull/373) repaired the indiv
 Tranche 29 adds one unique authenticated Shop review RPC, `save_my_commerce_product_review(uuid,smallint,text)`. Its read-only Production source and function-definition fingerprints are `058ad19a173958ce742414f62ad9371c` and `37497dfb4282989e3cbbcee3852d92ae`; owner, SECURITY DEFINER flag, PL/pgSQL language, empty search_path and effective ACL match the immutable 21 November inventory. The source binds the purchase to `auth.uid()`, verifies PAID/COMPLETED order ownership and upserts only the actor's `(user_id, product_id)` review. The Stage 3 replacement inserts the Better Auth issuer guard before the protected purchase lookup and write. The exact signature is in the 68-function legacy-issuer regression.
 
 The detailed source and ACL review is recorded in [Tranche 29](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md). Cumulative accepted unique manual review is **136/202 (67.3%); 66 remain**. This tranche does not claim a new dedicated two-buyer purchase fixture; its ownership/purchase proof is source-reviewed and the existing disposable regression verifies legacy-issuer rejection. Production DB2 remains **NO-GO**. No Production DDL/DML, grant, policy, role, account, application-data, Worker, DNS or secret change was made.
+
+
+## Tranche 30 status — 29 November 2026
+
+Tranche 30 adds one unique public Shop aggregate signature: `list_public_commerce_product_sales_counts()`. Its read-only Production fingerprints are `4f2e3209727507e0c8f892617e48061b` for `pg_proc.prosrc` and `4e64b0211308f92a4a8b11b3ce060112` for `pg_get_functiondef`. The live owner, SQL language, SECURITY DEFINER flag, empty `search_path`, return projection and exact ACL (anon/authenticated/service_role/postgres; no PUBLIC) match the immutable inventory.
+
+The function is intentionally public: it returns only active `product_id` and total `sales_count` for matching product-type rows in PAID/COMPLETED orders. It never returns order IDs or buyer data. Its Shop client displays that public aggregate. Underlying `orders` and `order_items` remain RLS-protected from anon direct reads; the SECURITY DEFINER function's explicit filters are the public disclosure boundary. A new rollback-only disposable regression tests two buyers, paid/completed inclusion, pending/cancelled/inactive/type-mismatch exclusion, anon denial of raw order rows and authenticated owner-only raw reads while the aggregate intentionally combines both buyers.
+
+The detailed review is recorded in [Tranche 30](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-30-2026-11-29.md). Cumulative accepted unique manual review is **137/202 (67.8%); 65 remain**. The immutable triage inventory is unchanged and the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
