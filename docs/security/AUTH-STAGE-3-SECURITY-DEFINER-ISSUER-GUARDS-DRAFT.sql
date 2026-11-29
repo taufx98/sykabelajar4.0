@@ -848,10 +848,7 @@ DECLARE
   v_config text[];
   v_language text;
   v_result text;
-  v_public_execute boolean;
-  v_anon_execute boolean;
-  v_authenticated_execute boolean;
-  v_service_role_execute boolean;
+  v_acl text[];
 BEGIN
   v_oid := pg_catalog.to_regprocedure('public.can_change_display_name(uuid)')::oid;
   IF v_oid IS NULL THEN
@@ -864,37 +861,49 @@ BEGIN
          p.proconfig,
          l.lanname,
          pg_catalog.pg_get_function_result(p.oid),
-         EXISTS (
-           SELECT 1
+         COALESCE((
+           SELECT array_agg(
+             CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+                  ELSE grantee_role.rolname END
+               || '=' || acl.privilege_type || '/' || grantor_role.rolname
+             ORDER BY
+               CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+                    ELSE grantee_role.rolname END,
+               acl.privilege_type,
+               grantor_role.rolname
+           )
            FROM pg_catalog.aclexplode(
              COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
            ) acl
-           WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
-         ),
-         pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE'),
-         pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE'),
-         pg_catalog.has_function_privilege('service_role', p.oid, 'EXECUTE')
+           LEFT JOIN pg_catalog.pg_roles grantee_role
+             ON grantee_role.oid = acl.grantee
+           JOIN pg_catalog.pg_roles grantor_role
+             ON grantor_role.oid = acl.grantor
+         ), ARRAY[]::text[])
     INTO v_hash, v_owner, v_security_definer, v_config, v_language,
-         v_result, v_public_execute, v_anon_execute,
-         v_authenticated_execute, v_service_role_execute
+         v_result, v_acl
   FROM pg_catalog.pg_proc p
   JOIN pg_catalog.pg_language l ON l.oid = p.prolang
   WHERE p.oid = v_oid;
 
+  -- Compare direct ACL entries, not has_function_privilege(): effective
+  -- permissions can include inherited role memberships that differ between
+  -- Production and the local disposable Supabase role graph.
   IF v_hash IS DISTINCT FROM '0722fcd97ab1c9ead048fa5fe15b37b9'
      OR v_owner IS DISTINCT FROM 'postgres'
      OR v_security_definer IS DISTINCT FROM TRUE
      OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
      OR v_language IS DISTINCT FROM 'sql'
      OR v_result IS DISTINCT FROM 'boolean'
-     OR v_public_execute
-     OR v_anon_execute
-     OR NOT v_authenticated_execute
-     OR NOT v_service_role_execute THEN
+     OR v_acl IS DISTINCT FROM ARRAY[
+       'authenticated=X/postgres',
+       'postgres=X/postgres',
+       'service_role=X/postgres'
+     ]::text[] THEN
     RAISE EXCEPTION
-      'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash=%,owner=%,security_definer=%,config=%,language=%,result=%,public_execute=%,anon_execute=%,authenticated_execute=%,service_role_execute=%',
+      'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash=%,owner=%,security_definer=%,config=%,language=%,result=%,acl=%',
       v_hash, v_owner, v_security_definer, v_config, v_language, v_result,
-      v_public_execute, v_anon_execute, v_authenticated_execute, v_service_role_execute;
+      v_acl;
   END IF;
 END;
 $stage7_can_change_display_name_fingerprint_preflight$;
