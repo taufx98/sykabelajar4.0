@@ -70,6 +70,7 @@ assert.doesNotMatch(regression, /INSERT INTO auth\.users/i);
 assert.match(regression, /SET LOCAL ROLE anon/i);
 assert.match(regression, /STAGE7_PUBLIC_SHOP_SALES_AGGREGATE_WRONG_PROJECTION/);
 assert.match(regression, /STAGE7_ANON_CAN_READ_RAW_ORDER_DATA/);
+assert.match(regression, /iss":"https:\/\/auth-prod\.sykabelajar\.my\.id\/api\/auth/i);
 assert.match(regression, /SET LOCAL ROLE authenticated/i);
 assert.match(regression, /STAGE7_AUTHENTICATED_ORDER_RLS_SCOPE_FAILED/);
 assert.match(regression, /STAGE7_AUTHENTICATED_PUBLIC_AGGREGATE_MISSING_OTHER_BUYER/);
