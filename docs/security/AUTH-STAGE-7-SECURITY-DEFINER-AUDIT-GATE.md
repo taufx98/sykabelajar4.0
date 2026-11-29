@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 137/202 exact signatures individually reviewed (65 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 29 November 2026; 139/202 exact signatures individually reviewed (63 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -351,3 +351,16 @@ Tranche 30 adds one unique public Shop aggregate signature: `list_public_commerc
 The function is intentionally public: it returns only active `product_id` and total `sales_count` for matching product-type rows in PAID/COMPLETED orders. It never returns order IDs or buyer data. Its Shop client displays that public aggregate. Underlying `orders` and `order_items` remain RLS-protected from anon direct reads; the SECURITY DEFINER function's explicit filters are the public disclosure boundary. A new rollback-only disposable regression tests two buyers, paid/completed inclusion, pending/cancelled/inactive/type-mismatch exclusion, anon denial of raw order rows and authenticated owner-only raw reads while the aggregate intentionally combines both buyers.
 
 The detailed review is recorded in [Tranche 30](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-30-2026-11-29.md). Cumulative accepted unique manual review is **137/202 (67.8%); 65 remain**. The immutable triage inventory is unchanged and the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+## Tranche 31 status — 29 November 2026
+
+Tranche 31 adds two unique public Shop promo-banner SECURITY DEFINER signatures:
+- `list_active_shop_promo_banners()` — Production source/definition MD5 `a22d15036d8655ed84cc23abb1a74e72` / `bbab5a1ac6e792fa0b31182d7a34f59f`.
+- `record_shop_promo_banner_event(uuid,text,text)` — Production source/definition MD5 `fb7c8de14a63c25bcdcb101cf704a122` / `3e1f86e175b34125b5dfcbfa7cd21bee`.
+
+Both remain postgres-owned, SECURITY DEFINER, empty-search-path functions with explicit anon/authenticated/service_role EXECUTE and no PUBLIC EXECUTE. The listing returns only active-banner display fields. The event route accepts only VIEW/CLICK, validates a caller-supplied 16–80 character visitor key, inserts only for an active banner, deduplicates on `(banner_id,event_type,visitor_key)`, and updates only view/click counters. The visitor key is not an authenticated identity and can be minted by clients, so the counters are advisory storefront analytics only.
+
+The underlying banner and event tables have RLS enabled, no anon/authenticated table grants, and no direct policies. Existing rollback-only SQL acceptance [#46226225036](https://github.com/taufx98/sykabelajar4.0/actions/runs/46226225036) passed step 56 (contract) and step 57 (runtime acceptance) on the disposable restore. That run later failed on the separate Shop sales aggregate step 58; Tranche 31 does not misstate the overall workflow as green. Both exact signatures were checked against Tranches 01–30 and were not previously accepted.
+
+The detailed review is recorded in [Tranche 31](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-31-2026-11-29.md). Cumulative accepted unique manual review is **139/202 (68.8%); 63 remain**. The immutable inventory is unchanged and the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.

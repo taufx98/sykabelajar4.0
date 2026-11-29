@@ -90,6 +90,8 @@ on:
       - "scripts/auth-migration/stage7-shop-product-review-owner-boundary.contract.test.mjs"
       - "scripts/auth-migration/stage7-shop-product-sales-public-aggregate.contract.test.mjs"
       - "scripts/auth-migration/stage7-shop-product-sales-public-aggregate.regression.sql"
+      - "scripts/auth-migration/stage7-public-shop-banner-rpc-security-definer.contract.test.mjs"
+      - "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-31-2026-11-29.md"
       - "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-30-2026-11-29.md"
       - "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md"
       - ".github/workflows/auth-schema-baseline.yml"
@@ -248,6 +250,10 @@ jobs:
       - name: Test Stage 7 Shop public sales aggregate boundary
         if: steps.credentials.outputs.available == 'true'
         run: node scripts/auth-migration/stage7-shop-product-sales-public-aggregate.contract.test.mjs
+
+      - name: Test Stage 7 public Shop promo-banner SECURITY DEFINER classification
+        if: steps.credentials.outputs.available == 'true'
+        run: node scripts/auth-migration/stage7-public-shop-banner-rpc-security-definer.contract.test.mjs
 
       - name: Test Stage 7 owner-scoped payment RPC issuer guard contract
         if: steps.credentials.outputs.available == 'true'
