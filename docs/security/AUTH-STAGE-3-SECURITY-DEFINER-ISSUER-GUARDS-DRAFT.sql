@@ -891,7 +891,10 @@ BEGIN
      OR v_anon_execute
      OR NOT v_authenticated_execute
      OR NOT v_service_role_execute THEN
-    RAISE EXCEPTION 'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT';
+    RAISE EXCEPTION
+      'STAGE7_CAN_CHANGE_DISPLAY_NAME_FINGERPRINT_OR_ACL_DRIFT:hash=%,owner=%,security_definer=%,config=%,language=%,result=%,public_execute=%,anon_execute=%,authenticated_execute=%,service_role_execute=%',
+      v_hash, v_owner, v_security_definer, v_config, v_language, v_result,
+      v_public_execute, v_anon_execute, v_authenticated_execute, v_service_role_execute;
   END IF;
 END;
 $stage7_can_change_display_name_fingerprint_preflight$;
