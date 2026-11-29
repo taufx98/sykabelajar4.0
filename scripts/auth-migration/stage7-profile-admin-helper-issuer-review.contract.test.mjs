@@ -57,11 +57,11 @@ const canPreflight = secdefDraft.match(
   /DO \$stage7_can_change_display_name_fingerprint_preflight\$[\s\S]*?\$stage7_can_change_display_name_fingerprint_preflight\$;/i,
 )?.[0] ?? "";
 assert.ok(canPreflight, "missing exact Production fingerprint/ACL preflight for can_change_display_name");
-assert.match(aclGenerator, /\["public\.can_change_display_name", "public\.can_change_display_name\\(uuid\\)"\]/);
-assert.match(aclGenerator, /all 60 reviewed auth identity/);
-assert.match(baselineMetadata, /'can_change_display_name'/);
-assert.match(aclGeneratorTest, /REVOKE ALL PRIVILEGES ON FUNCTION public\\.can_change_display_name/);
-assert.match(aclGeneratorTest, /GRANT EXECUTE ON FUNCTION public\\.can_change_display_name/);
+assert.ok(aclGenerator.includes('["public.can_change_display_name", "public.can_change_display_name(uuid)"]'));
+assert.ok(aclGenerator.includes("all 60 reviewed auth identity"));
+assert.ok(baselineMetadata.includes("'can_change_display_name'"));
+assert.ok(aclGeneratorTest.includes("REVOKE ALL PRIVILEGES ON FUNCTION public.can_change_display_name(uuid)"));
+assert.ok(aclGeneratorTest.includes("GRANT EXECUTE ON FUNCTION public.can_change_display_name(uuid)"));
 
 assert.match(canPreflight, /0722fcd97ab1c9ead048fa5fe15b37b9/);
 assert.match(canPreflight, /search_path=public, private/);
