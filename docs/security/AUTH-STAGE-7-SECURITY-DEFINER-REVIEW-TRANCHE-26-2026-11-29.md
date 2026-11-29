@@ -30,7 +30,7 @@ Repository caller search found exactly two SQL call sites, both internal wrapper
 
 The application `DailyTasksPage.tsx` calls only `get_daily_checkin_streak_rewards`, not the raw helper. The Stage 3 replacement for that wrapper first requires the Better Auth issuer/identity, restricts the requested date to today in Jakarta, and returns only `day_number`, `reward_type`, `reward_amount`, `coin_amount` and `sparkle` for days 1–7. It deliberately does not expose the raw event descriptions, icons, frame or global settings. The Admin page reads the three configuration tables directly under their Admin-only RLS policies.
 
-No direct browser RPC or service Worker caller for `resolve_daily_checkin_reward` was found. Neither wrapper needs a separate EXECUTE grant to this helper: PostgreSQL invokes it inside their postgres-owned SECURITY DEFINER context.
+A read-only Production catalog scan found exactly two stored-function source references to the helper, both callers are `SECURITY DEFINER`, and zero trigger-definition references. No direct browser RPC or service Worker caller for `resolve_daily_checkin_reward` was found. Neither wrapper needs a separate EXECUTE grant to this helper: PostgreSQL invokes it inside their postgres-owned SECURITY DEFINER context.
 
 ## Disposable-only ACL correction
 
