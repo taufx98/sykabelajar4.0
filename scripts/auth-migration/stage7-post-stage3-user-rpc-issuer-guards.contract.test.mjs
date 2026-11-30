@@ -28,6 +28,96 @@ const targets = [
   { signature: "mark_my_shop_vouchers_seen()", productionMd5: "0761d56bbfee9ad3932ed5ba06e90dba", postStage3Md5: "c315de321fcd77bf43474254aa9509ee", searchPath: "search_path=\"\"" },
 ];
 
+const tranche37Targets = [
+  {
+    signature: "check_registration_eligibility(uuid,text)",
+    productionMd5: "7349b86c555079f55d6dc560e4dde55a",
+    definitionMd5: "908ea59eb3d78f774c9eef79f6d0a729",
+    anchor: "CREATE OR REPLACE FUNCTION public.check_registration_eligibility(",
+    searchPath: "SET search_path TO 'public'",
+  },
+  {
+    signature: "get_organizer_payment_config()",
+    productionMd5: "2464eaafdd9fcd534886a2336161b608",
+    definitionMd5: "3ad292b0288832e81800a7a76006eb99",
+    anchor: "CREATE OR REPLACE FUNCTION public.get_organizer_payment_config(",
+    searchPath: "SET search_path TO 'public', 'private'",
+  },
+  {
+    signature: "list_claimable_organizer_vouchers()",
+    productionMd5: "319c92afd67f36e7ba574fbe8f592aa4",
+    definitionMd5: "961380d59195411262b062088a0e6be1",
+    anchor: "CREATE OR REPLACE FUNCTION public.list_claimable_organizer_vouchers(",
+    searchPath: "SET search_path TO 'public', 'private'",
+  },
+  {
+    signature: "validate_organizer_voucher(text,text,text)",
+    productionMd5: "a1f9ce863fa59858022cfa4a2fcebfe8",
+    definitionMd5: "b60bd63227c4f950c2c31ba31aa50532",
+    anchor: "CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(\n  p_code text,",
+    searchPath: "SET search_path TO 'public', 'private'",
+  },
+  {
+    signature: "validate_organizer_voucher(text)",
+    productionMd5: "e84c0154c453c3a61932847bf9921a2d",
+    definitionMd5: "3717e0851ce9195ff32fa26a1b4f0fa2",
+    anchor: "CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text)",
+    searchPath: "SET search_path TO 'public', 'private'",
+  },
+];
+
+function extractTranche37Body(target) {
+  const start = draft.indexOf(target.anchor);
+  assert.ok(start >= 0, "Missing Tranche 37 definition: " + target.signature);
+  const bodyStart = draft.indexOf("AS $function$", start);
+  const bodyEnd = draft.indexOf("$function$;", bodyStart);
+  assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, "Tranche 37 function delimiter missing: " + target.signature);
+  return draft.slice(bodyStart + "AS $function$".length, bodyEnd);
+}
+
+for (const target of tranche37Targets) {
+  assert.ok(draft.includes(target.signature), "Missing exact Tranche 37 signature: " + target.signature);
+  assert.ok(draft.includes(target.productionMd5), "Missing exact Production source MD5: " + target.signature);
+  assert.ok(draft.includes(target.definitionMd5), "Missing exact Production definition MD5: " + target.signature);
+  const body = extractTranche37Body(target);
+  assert.ok(body.includes(target.searchPath), "Tranche 37 search_path changed: " + target.signature);
+  const issuerAt = body.indexOf("private.current_user_is_better_auth()");
+  const uidAt = body.indexOf("auth.uid()");
+  assert.ok(issuerAt >= 0, "Tranche 37 issuer guard missing: " + target.signature);
+  assert.ok(body.includes("BETTER_AUTH_ISSUER_REQUIRED"), "Tranche 37 fail-closed error missing: " + target.signature);
+  assert.ok(uidAt < 0 || issuerAt < uidAt, "Tranche 37 issuer must precede auth.uid(): " + target.signature);
+}
+
+const eligibilityBody = extractTranche37Body(tranche37Targets[0]);
+assert.match(eligibilityBody, /sync_competition_registration_status/);
+assert.match(eligibilityBody, /REGISTRATION_OPEN/);
+assert.match(eligibilityBody, /ALREADY_REGISTERED/);
+assert.match(eligibilityBody, /competition_reserved_participant_count/);
+assert.match(eligibilityBody, /competition_effective_participant_limit/);
+
+const paymentConfigBody = extractTranche37Body(tranche37Targets[1]);
+assert.match(paymentConfigBody, /organizer_payment_config/);
+assert.match(paymentConfigBody, /MANUAL_TRANSFER/);
+assert.match(paymentConfigBody, /midtrans/);
+
+const claimableBody = extractTranche37Body(tranche37Targets[2]);
+assert.match(claimableBody, /owner_user_id/);
+assert.match(claimableBody, /organizer_members/);
+assert.match(claimableBody, /is_active=true/);
+assert.match(claimableBody, /organizer_vouchers/);
+assert.match(claimableBody, /CLAIMED/);
+
+const validatePlanBody = extractTranche37Body(tranche37Targets[3]);
+assert.match(validatePlanBody, /target_plan_codes/);
+assert.match(validatePlanBody, /target_billing_periods/);
+assert.match(validatePlanBody, /FREE_PLAN/);
+assert.match(validatePlanBody, /Voucher tidak ditemukan/);
+
+const validateCodeBody = extractTranche37Body(tranche37Targets[4]);
+assert.match(validateCodeBody, /\^SYKA\[A-Z0-9\]\{11\}\$/);
+assert.match(validateCodeBody, /used_count/);
+assert.match(validateCodeBody, /AUTH_REQUIRED/);
+
 function extractFunctionBody(source, signature) {
   const name = signature.slice(0, signature.indexOf("("));
   const start = source.toLowerCase().indexOf("create or replace function public." + name.toLowerCase() + "(");
@@ -71,7 +161,7 @@ for (const marker of [
 
 assert.match(draft, /private\.current_user_is_better_auth\(\)/);
 assert.doesNotMatch(draft, /DO \$stage7_post_stage3_user_rpc_patch\$/,
-  "Stage 3 already installs all eight issuer guards; Stage 7 must verify exact bodies and must not inject duplicate guards.");
+  "Stage 3 installs issuer guards for the eight pre-existing RPCs; Tranche 37 adds five separately fingerprinted definitions in this Stage 7 draft.");
 assert.ok(draft.includes("md5(v_source) IS DISTINCT FROM v_expected.source_md5"),
   "Postflight must preserve each exact post-Stage-3 function body.");
 
@@ -97,14 +187,21 @@ assert.doesNotMatch(draft, /b\.signature\s*=/,
   "Trigger preflight must not depend on search_path-sensitive regprocedure display text.");
 
 
-assert.equal(draft.split("REVOKE ALL PRIVILEGES ON FUNCTION public.").length - 1, 8,
-  "Reconstruct only eight reviewed user RPC ACLs in the disposable restore.");
-assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 8);
+assert.equal(draft.split("REVOKE ALL PRIVILEGES ON FUNCTION public.").length - 1, 13,
+  "Reconstruct only thirteen reviewed user RPC ACLs in the disposable restore.");
+assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 13);
 assert.ok(draft.includes("FROM PUBLIC, anon, authenticated, service_role;"));
 assert.ok(draft.includes("TO authenticated, service_role;"));
 assert.ok(draft.includes("STAGE7_POST_STAGE3_RPC_ACL_RESTORE_POSTCONDITION_FAILED"));
 assert.doesNotMatch(draft, /ALTER TABLE|TRUNCATE|DELETE FROM|INSERT INTO|UPDATE public[.]/i,
   "Draft may not mutate application tables or data.");
+
+for (const target of tranche37Targets) {
+  assert.ok(runtime.includes(target.signature.split("(")[0]),
+    "Runtime regression missing Tranche 37 RPC: " + target.signature);
+}
+assert.equal((runtime.match(/SELECT (?:public\.)?(?:check_registration_eligibility|get_organizer_payment_config|list_claimable_organizer_vouchers|validate_organizer_voucher)/g) ?? []).length >= 5, true,
+  "Runtime regression must exercise every Tranche 37 issuer-protected route.");
 
 for (const signature of targets.map((x) => x.signature)) {
   assert.ok(runtime.includes(signature.split("(")[0]), "Runtime regression missing: " + signature);
