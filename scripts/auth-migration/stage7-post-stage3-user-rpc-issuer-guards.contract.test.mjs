@@ -78,6 +78,8 @@ function extractTranche37Definition(target) {
   };
 }
 
+const extractTranche37Body = (target) => extractTranche37Definition(target).body;
+
 for (const target of tranche37Targets) {
   assert.ok(draft.includes(target.signature), "Missing exact Tranche 37 signature: " + target.signature);
   assert.ok(draft.includes(target.productionMd5), "Missing exact Production source MD5: " + target.signature);
