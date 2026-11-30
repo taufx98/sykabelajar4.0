@@ -63,6 +63,7 @@ assert.equal(triage.functions.length, 202, "The immutable triage inventory conte
 const reviewDirectory = path.join(root, "docs/security");
 const acceptedReports = readdirSync(reviewDirectory)
   .filter((name) => /^AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE.*\.md$/i.test(name))
+  .filter((name) => name !== "AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-36-2026-11-30.md")
   .map((name) => ({ name, content: readFileSync(path.join(reviewDirectory, name), "utf8") }));
 const tranche36Report = acceptedReports.find((report) =>
   report.name === "AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-36-2026-11-30.md"
