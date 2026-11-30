@@ -192,6 +192,36 @@ BEGIN
 END;
 $stage7_post_stage3_user_rpc_preflight$;
 
+DO $stage7_tranche37_definition_preflight$
+DECLARE
+  v_expected record;
+  v_actual_md5 text;
+  v_oid oid;
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('check_registration_eligibility(uuid,text)', '908ea59eb3d78f774c9eef79f6d0a729'),
+      ('get_organizer_payment_config()', '3ad292b0288832e81800a7a76006eb99'),
+      ('list_claimable_organizer_vouchers()', '961380d59195411262b062088a0e6be1'),
+      ('validate_organizer_voucher(text,text,text)', 'b60bd63227c4f950c2c31ba31aa50532'),
+      ('validate_organizer_voucher(text)', '3717e0851ce9195ff32fa26a1b4f0fa2')
+    ) AS expected(signature, definition_md5)
+  LOOP
+    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
+    IF v_oid IS NULL THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_TARGET_MISSING:%',v_expected.signature;
+    END IF;
+    SELECT md5(pg_catalog.pg_get_functiondef(p.oid))
+    INTO v_actual_md5
+    FROM pg_catalog.pg_proc p
+    WHERE p.oid=v_oid;
+    IF v_actual_md5 IS DISTINCT FROM v_expected.definition_md5 THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_FINGERPRINT_DRIFT:%:actual=%:expected=%',
+        v_expected.signature,v_actual_md5,v_expected.definition_md5;
+    END IF;
+  END LOOP;
+END;
+$stage7_tranche37_definition_preflight$;
 
 -- Tranche 37: five user-bound RPCs not rewritten by Stage 3.
 CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
