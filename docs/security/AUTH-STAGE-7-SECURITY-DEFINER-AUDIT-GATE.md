@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 29 November 2026; 152/202 exact signatures individually reviewed (50 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 30 November 2026; 157/202 exact signatures individually reviewed (45 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -430,3 +430,25 @@ The backing `private.referral_tier_awards` and `private.referral_program_setting
 Protected Auth Production Schema Baseline [#46231317792](https://github.com/taufx98/sykabelajar4.0/actions/runs/46231317792) passed **86/86 steps**. Step 54 ran the Stage 3 trusted-issuer RLS acceptance, including the unchanged 68-function referral RPC array, on the schema-only PostgreSQL 17.6 disposable restore. This is the last known passing baseline for these five unchanged user-RPC replacements. Tranche 34 adds a static per-signature review contract and preserves the existing rollback acceptance.
 
 The detailed review is recorded in [Tranche 34](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-34-2026-11-29.md). Cumulative accepted unique manual review is **152/202 (75.2%); 50 remain**. The immutable inventory is unchanged; the all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+
+
+## Tranche 35 status — 30 November 2026
+
+Tranche 35 accepts five new authenticated-executable SECURITY DEFINER signatures after exact source/definition fingerprint, owner, language, result type, `search_path`, ACL and ownership-boundary review:
+
+- `create_follow_request(uuid)`
+- `remove_follow(uuid)`
+- `respond_follow_request(uuid,boolean)`
+- `ensure_referral_code()`
+- `get_my_verified_referrals()`
+
+The first four replacements now evaluate the trusted Better Auth issuer before `auth.uid()`; their owner-scoped operations preserve outgoing-follow and recipient-only response boundaries. `get_my_verified_referrals()` no longer keeps its legacy PUBLIC/anon grant in the disposable Stage 3 replacement and returns only the current Better Auth referrer's verified referrals.
+
+The disposable rollback-only regression covers private/public follow creation, idempotency, recipient-only accept/reject, deletion of only the caller's outgoing edge, referral-code idempotency, and cross-referrer result isolation. The legacy last-login projection remains NULL.
+
+PR #391 merged the issuer-first replacements and regression; PR #392 added fail-closed fingerprint diagnostics; PR #393 fixed exact disposable ACL restoration by including `ensure_referral_code()` in the metadata snapshot and 61-function ACL reconstruction; PR #394 corrected the disposable fixture and restored the profile-anon test counter.
+
+Protected Auth Production Schema Baseline [#46245417226](https://github.com/taufx98/sykabelajar4.0/actions/runs/46245417226) passed **88/88 steps** on commit `79926fecbdd65198c25bb2d6558b979bcf4edb48`. Step 56, `Run Stage 3 trusted-issuer RLS acceptance on disposable restore`, passed together with Stage 3 apply steps 47–48 and all later Stage 7, RLS, portal, rollback and payment/Cloudinary checks.
+
+**Cumulative accepted unique manual review: 157/202 exact signatures (77.7%); 45 remain.** The immutable inventory/triage snapshots remain unchanged. The all-202 activation/classification manifest remains blocked and Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS or secrets changed.
+

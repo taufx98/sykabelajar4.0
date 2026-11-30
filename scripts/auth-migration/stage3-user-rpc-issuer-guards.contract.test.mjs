@@ -174,7 +174,7 @@ for (const fingerprint of [
   assert.ok(tranche35Report.includes(fingerprint),
     "Tranche 35 review report must record exact Production source fingerprint: " + fingerprint);
 }
-assert.match(tranche35Report, /Accepted cumulative count remains 152\/202/);
+assert.ok(tranche35Report.includes("Cumulative accepted unique manual review: 157/202 exact signatures (77.7%); 45 remain"));
 assert.match(tranche35Report, /Protected Auth Production Schema Baseline #420[\s\S]*?88\/88 steps/);
 assert.match(tranche35Report, /Baseline #422[\s\S]*?anon=EXECUTE\/postgres[\s\S]*?Production ACL/);
 assert.match(tranche35Report, /corrective branch adds the function to the metadata set[\s\S]*?60 to 61 functions/);
