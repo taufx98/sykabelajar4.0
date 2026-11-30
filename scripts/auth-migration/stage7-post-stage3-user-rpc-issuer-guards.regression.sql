@@ -15,7 +15,12 @@ DECLARE
     'SELECT public.create_shop_product_order_with_vouchers(''77777777-7777-4777-8777-777777777809''::uuid,0,''081234567890'',''BANK_TRANSFER'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,ARRAY[]::uuid[])',
     'SELECT * FROM public.list_my_shop_vouchers()',
     'SELECT * FROM public.list_shop_checkout_vouchers(''77777777-7777-4777-8777-777777777810''::uuid,0,0,0)',
-    'SELECT public.mark_my_shop_vouchers_seen()'
+    'SELECT public.mark_my_shop_vouchers_seen()',
+    'SELECT public.check_registration_eligibility(''77777777-7777-4777-8777-777777777899''::uuid, ''10'')',
+    'SELECT public.get_organizer_payment_config()',
+    'SELECT * FROM public.list_claimable_organizer_vouchers()',
+    'SELECT * FROM public.validate_organizer_voucher(''STAGE7-MISSING-VOUCHER'', ''PRO'', ''MONTHLY'')',
+    'SELECT * FROM public.validate_organizer_voucher(''INVALID'')'
   ];
   v_expected_better_auth_errors text[] := ARRAY[
     'AD_BANNER_REQUEST_NOT_FOUND',
@@ -25,6 +30,11 @@ DECLARE
     'INVALID_QUANTITY',
     NULL,
     'INVALID_QUANTITY',
+    NULL,
+    'COMPETITION_NOT_FOUND',
+    NULL,
+    NULL,
+    NULL,
     NULL
   ];
   v_index integer := 0;
