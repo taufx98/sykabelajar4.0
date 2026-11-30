@@ -7814,4 +7814,148 @@ AS $function$
 $function$;
 
 
+
+DO $stage7_tranche37_eligibility_preflight$
+DECLARE v_meta record;
+BEGIN
+  SELECT pg_catalog.md5(p.prosrc) AS source_md5,
+         pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) AS definition_md5,
+         owner_role.rolname AS owner_name,
+         p.prosecdef AS security_definer,
+         lang.lanname AS language_name,
+         pg_catalog.pg_get_function_result(p.oid) AS return_type,
+         p.proconfig AS function_config,
+         p.proacl::text AS acl_text
+    INTO v_meta
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+  JOIN pg_catalog.pg_roles owner_role ON owner_role.oid=p.proowner
+  JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang
+  WHERE p.oid=pg_catalog.to_regprocedure('public.check_registration_eligibility(uuid,text)')
+    AND n.nspname='public';
+
+  IF NOT FOUND
+     OR v_meta.source_md5 IS DISTINCT FROM '7349b86c555079f55d6dc560e4dde55a'
+     OR v_meta.definition_md5 IS DISTINCT FROM '908ea59eb3d78f774c9eef79f6d0a729'
+     OR v_meta.owner_name IS DISTINCT FROM 'postgres'
+     OR v_meta.security_definer IS DISTINCT FROM true
+     OR v_meta.language_name IS DISTINCT FROM 'plpgsql'
+     OR v_meta.return_type IS DISTINCT FROM 'jsonb'
+     OR v_meta.function_config IS DISTINCT FROM ARRAY['search_path=public']::text[]
+     OR v_meta.acl_text IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN
+    RAISE EXCEPTION
+      'STAGE7_TRANCHE37_ELIGIBILITY_PRODUCTION_FINGERPRINT_OR_METADATA_DRIFT:source=%:definition=%:owner=%:secdef=%:language=%:result=%:config=%:acl=%',
+      v_meta.source_md5,v_meta.definition_md5,v_meta.owner_name,
+      v_meta.security_definer,v_meta.language_name,v_meta.return_type,
+      v_meta.function_config,v_meta.acl_text;
+  END IF;
+END;
+$stage7_tranche37_eligibility_preflight$;
+
+CREATE OR REPLACE FUNCTION public.check_registration_eligibility(
+  p_competition_id uuid,
+  p_grade text DEFAULT NULL::text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  c public.competitions;
+  r public.registration_rules;
+  current_count integer := 0;
+  v_effective_maximum integer;
+  u uuid;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+
+  u := auth.uid();
+  IF u IS NULL THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'LOGIN_REQUIRED');
+  END IF;
+
+  PERFORM public.sync_competition_registration_status(p_competition_id);
+
+  SELECT * INTO c FROM public.competitions WHERE id=p_competition_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'COMPETITION_NOT_FOUND');
+  END IF;
+  IF c.status <> 'REGISTRATION_OPEN' THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'REGISTRATION_NOT_OPEN');
+  END IF;
+  IF c.registration_starts_at IS NOT NULL AND now() < c.registration_starts_at THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'REGISTRATION_NOT_OPEN');
+  END IF;
+  IF c.registration_ends_at IS NOT NULL AND now() > c.registration_ends_at THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'REGISTRATION_CLOSED');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.registrations
+    WHERE competition_id=p_competition_id AND user_id=u AND status<>'CANCELLED'
+  ) THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'ALREADY_REGISTERED');
+  END IF;
+
+  SELECT * INTO r FROM public.registration_rules WHERE competition_id=p_competition_id;
+  IF coalesce(cardinality(r.allowed_grades),0)>0 THEN
+    IF p_grade IS NULL OR NOT EXISTS (
+      SELECT 1 FROM unnest(r.allowed_grades) allowed(grade_code)
+      WHERE private.normalize_registration_grade(allowed.grade_code)
+        = private.normalize_registration_grade(p_grade)
+    ) THEN
+      RETURN jsonb_build_object(
+        'eligible',false,'reason','ELIGIBILITY_FAILED',
+        'allowed_grades',to_jsonb(r.allowed_grades)
+      );
+    END IF;
+  END IF;
+
+  current_count := private.competition_reserved_participant_count(p_competition_id);
+  IF private.current_user_is_admin() THEN
+    v_effective_maximum := r.max_participants;
+  ELSE
+    v_effective_maximum := private.competition_effective_participant_limit(p_competition_id);
+  END IF;
+  IF v_effective_maximum IS NOT NULL AND current_count>=v_effective_maximum THEN
+    RETURN jsonb_build_object('eligible',false,'reason','PARTICIPANT_LIMIT_REACHED');
+  END IF;
+  RETURN jsonb_build_object('eligible',true,'reason',NULL);
+END;
+$function$;
+
+DO $stage7_tranche37_eligibility_postflight$
+DECLARE v_meta record;
+BEGIN
+  SELECT owner_role.rolname AS owner_name,
+         p.prosecdef AS security_definer,
+         lang.lanname AS language_name,
+         pg_catalog.pg_get_function_result(p.oid) AS return_type,
+         p.proconfig AS function_config,
+         p.proacl::text AS acl_text
+    INTO v_meta
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+  JOIN pg_catalog.pg_roles owner_role ON owner_role.oid=p.proowner
+  JOIN pg_catalog.pg_language lang ON lang.oid=p.prolang
+  WHERE p.oid=pg_catalog.to_regprocedure('public.check_registration_eligibility(uuid,text)')
+    AND n.nspname='public';
+  IF NOT FOUND
+     OR v_meta.owner_name IS DISTINCT FROM 'postgres'
+     OR v_meta.security_definer IS DISTINCT FROM true
+     OR v_meta.language_name IS DISTINCT FROM 'plpgsql'
+     OR v_meta.return_type IS DISTINCT FROM 'jsonb'
+     OR v_meta.function_config IS DISTINCT FROM ARRAY['search_path=public']::text[]
+     OR v_meta.acl_text IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN
+    RAISE EXCEPTION
+      'STAGE7_TRANCHE37_ELIGIBILITY_POSTFLIGHT_METADATA_OR_ACL_DRIFT:owner=%:secdef=%:language=%:result=%:config=%:acl=%',
+      v_meta.owner_name,v_meta.security_definer,v_meta.language_name,
+      v_meta.return_type,v_meta.function_config,v_meta.acl_text;
+  END IF;
+END;
+$stage7_tranche37_eligibility_postflight$;
+
 COMMIT;
