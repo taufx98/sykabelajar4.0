@@ -206,6 +206,8 @@ assert.ok(
   "Admin access-code validation must close before the foreign-organizer serial fixture.",
 );
 
+assert.equal((regression.match(/^\s*ROLLBACK;\s*$/gm) ?? []).length, 1,
+  "Regression SQL must contain one outer ROLLBACK terminator and no duplicated trailing statements.");
 assert.ok(regression.trimEnd().endsWith("ROLLBACK;"),
   "All Stage 7 Tranche 36 fixtures must remain inside the outer rollback-only transaction.");
 
