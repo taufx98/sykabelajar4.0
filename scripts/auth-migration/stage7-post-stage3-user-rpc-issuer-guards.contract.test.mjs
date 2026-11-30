@@ -206,7 +206,7 @@ assert.doesNotMatch(draft, /b\.signature\s*=/,
 
 assert.equal(draft.split("REVOKE ALL PRIVILEGES ON FUNCTION public.").length - 1, 9,
   "Reconstruct only nine reviewed user RPC ACLs in the disposable restore.");
-assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 13);
+assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 9);
 assert.ok(draft.includes("FROM PUBLIC, anon, authenticated, service_role;"));
 assert.ok(draft.includes("TO authenticated, service_role;"));
 assert.ok(draft.includes("STAGE7_POST_STAGE3_RPC_ACL_RESTORE_POSTCONDITION_FAILED"));
