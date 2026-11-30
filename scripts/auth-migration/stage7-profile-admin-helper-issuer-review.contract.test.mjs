@@ -152,7 +152,7 @@ for (const previousReport of priorManualReports) {
   }
 }
 
-assert.match(gate, /152\/202 exact signatures individually reviewed \(50 remain\)/);
+assert.ok(gate.includes("157/202 exact signatures individually reviewed (45 remain)"));
 assert.match(prWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Test Stage 7 profile\/Admin helper issuer review/);
