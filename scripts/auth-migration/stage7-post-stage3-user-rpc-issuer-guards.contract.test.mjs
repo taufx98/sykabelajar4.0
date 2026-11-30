@@ -66,21 +66,24 @@ const tranche37Targets = [
   },
 ];
 
-function extractTranche37Body(target) {
+function extractTranche37Definition(target) {
   const start = draft.indexOf(target.anchor);
   assert.ok(start >= 0, "Missing Tranche 37 definition: " + target.signature);
   const bodyStart = draft.indexOf("AS $function$", start);
   const bodyEnd = draft.indexOf("$function$;", bodyStart);
   assert.ok(bodyStart >= 0 && bodyEnd > bodyStart, "Tranche 37 function delimiter missing: " + target.signature);
-  return draft.slice(bodyStart + "AS $function$".length, bodyEnd);
+  return {
+    definition: draft.slice(start, bodyEnd + "$function$;".length),
+    body: draft.slice(bodyStart + "AS $function$".length, bodyEnd),
+  };
 }
 
 for (const target of tranche37Targets) {
   assert.ok(draft.includes(target.signature), "Missing exact Tranche 37 signature: " + target.signature);
   assert.ok(draft.includes(target.productionMd5), "Missing exact Production source MD5: " + target.signature);
   assert.ok(draft.includes(target.definitionMd5), "Missing exact Production definition MD5: " + target.signature);
-  const body = extractTranche37Body(target);
-  assert.ok(body.includes(target.searchPath), "Tranche 37 search_path changed: " + target.signature);
+  const { definition, body } = extractTranche37Definition(target);
+  assert.ok(definition.includes(target.searchPath), "Tranche 37 search_path changed: " + target.signature);
   const issuerAt = body.indexOf("private.current_user_is_better_auth()");
   const uidAt = body.indexOf("auth.uid()");
   assert.ok(issuerAt >= 0, "Tranche 37 issuer guard missing: " + target.signature);
