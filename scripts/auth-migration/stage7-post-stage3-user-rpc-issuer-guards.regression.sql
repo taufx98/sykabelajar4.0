@@ -31,7 +31,7 @@ DECLARE
     NULL,
     'INVALID_QUANTITY',
     NULL,
-    NULL,
+    'COMPETITION_NOT_FOUND',
     NULL,
     NULL,
     NULL,
