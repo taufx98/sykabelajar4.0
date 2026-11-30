@@ -1,7 +1,7 @@
 -- Stage 7 post-Stage-3 user-bound RPC issuer hardening.
--- Stage 3's user-RPC issuer draft runs before this file and replaces these
--- eight definitions. This preflight therefore pins each exact post-Stage-3
--- body; the original Production body hashes remain in the contract test.
+-- Stage 3's user-RPC issuer draft runs before this file and replaces eight
+-- existing definitions. This file additionally installs five Tranche 37
+-- issuer-first replacements after pinning their exact Production fingerprints.
 -- This file is only mounted into the isolated PostgreSQL 17.6 schema restore.
 -- Never execute this draft against a Production database.
 
