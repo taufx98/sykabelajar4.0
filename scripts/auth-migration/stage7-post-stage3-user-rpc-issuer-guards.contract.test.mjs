@@ -200,8 +200,14 @@ for (const target of tranche37Targets) {
   assert.ok(runtime.includes(target.signature.split("(")[0]),
     "Runtime regression missing Tranche 37 RPC: " + target.signature);
 }
-assert.equal((runtime.match(/SELECT (?:public\.)?(?:check_registration_eligibility|get_organizer_payment_config|list_claimable_organizer_vouchers|validate_organizer_voucher)/g) ?? []).length >= 5, true,
-  "Runtime regression must exercise every Tranche 37 issuer-protected route.");
+for (const call of [
+  "SELECT public.check_registration_eligibility(",
+  "SELECT public.get_organizer_payment_config()",
+  "SELECT * FROM public.list_claimable_organizer_vouchers()",
+  "SELECT * FROM public.validate_organizer_voucher(",
+]) {
+  assert.ok(runtime.includes(call), "Runtime regression missing Tranche 37 call: " + call);
+}
 
 for (const signature of targets.map((x) => x.signature)) {
   assert.ok(runtime.includes(signature.split("(")[0]), "Runtime regression missing: " + signature);
