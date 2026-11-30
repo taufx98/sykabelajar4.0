@@ -6,7 +6,7 @@ Tranche 36 adds six unique organizer competition and serial SECURITY DEFINER sig
 |---|---|---|---|
 | `create_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text,text)` | `602772e251e3c627f544a4ef0fa01c01` | `5a51a37aae2f7598574e80fc0f6e43dc` | `public, private` |
 | `save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)` | `f6d0123a8e48e8e48bdcecdcccbd6660` | `83aa3589737ad9df382ad8c313c24806` | `public, private` |
-| `transition_competition(uuid,public.competition_status,text)` | `07906f81bc8e7877c9bc6dc122671504` | `3f965b121c645ebee613b4e6967d5135` | `public, private` |
+| `transition_competition(uuid,competition_status,text)` | `07906f81bc8e7877c9bc6dc122671504` | `3f965b121c645ebee613b4e6967d5135` | `public, private` |
 | `generate_organizer_serials(uuid,integer)` | `dc3a028026f50cc15dae2031bd9f3e8b` | `0df4f741b787282adaeccd594b89f2b5` | `public, private` |
 | `revoke_organizer_serial(uuid)` | `51e70f8049bf8e562925bcb1178df7fb` | `4ef44db3ee3af1b2e5ca0af217c1e1e3` | `public, private` |
 | `rotate_organizer_access_code(uuid)` | `91187cc8afefb4ec656e93e464c0987a` | `d695f3e028223e5a399f1dad94595388` | empty (`""`) |
