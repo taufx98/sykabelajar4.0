@@ -29,7 +29,12 @@ WHERE p.oid IN (
   pg_catalog.to_regprocedure('create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])'),
   pg_catalog.to_regprocedure('list_my_shop_vouchers()'),
   pg_catalog.to_regprocedure('list_shop_checkout_vouchers(uuid,integer,numeric,numeric)'),
-  pg_catalog.to_regprocedure('mark_my_shop_vouchers_seen()')
+  pg_catalog.to_regprocedure('mark_my_shop_vouchers_seen()'),
+  pg_catalog.to_regprocedure('check_registration_eligibility(uuid,text)'),
+  pg_catalog.to_regprocedure('get_organizer_payment_config()'),
+  pg_catalog.to_regprocedure('list_claimable_organizer_vouchers()'),
+  pg_catalog.to_regprocedure('validate_organizer_voucher(text,text,text)'),
+  pg_catalog.to_regprocedure('validate_organizer_voucher(text)')
 );
 
 CREATE TEMP TABLE stage7_voucher_trigger_before ON COMMIT DROP AS
@@ -55,7 +60,7 @@ DECLARE
   v_search_path text;
   v_source_md5 text;
 BEGIN
-  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 8 THEN
+  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 13 THEN
     RAISE EXCEPTION 'STAGE7_POST_STAGE3_RPC_COUNT_MISMATCH';
   END IF;
 
@@ -68,7 +73,12 @@ BEGIN
       ('create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])', 'ea2fdde9078f369313a6a7a6928223f5', 'search_path=""'),
       ('list_my_shop_vouchers()', '44f8d1c2a5765720dd5c68c69b26ed36', 'search_path=""'),
       ('list_shop_checkout_vouchers(uuid,integer,numeric,numeric)', '9b9fa2aafc79cde0ea5e16b81cebce62', 'search_path=""'),
-      ('mark_my_shop_vouchers_seen()', 'c315de321fcd77bf43474254aa9509ee', 'search_path=""')
+      ('mark_my_shop_vouchers_seen()', 'c315de321fcd77bf43474254aa9509ee', 'search_path=""'),
+      ('check_registration_eligibility(uuid,text)', '7349b86c555079f55d6dc560e4dde55a', 'search_path=public'),
+      ('get_organizer_payment_config()', '2464eaafdd9fcd534886a2336161b608', 'search_path=public, private'),
+      ('list_claimable_organizer_vouchers()', '319c92afd67f36e7ba574fbe8f592aa4', 'search_path=public, private'),
+      ('validate_organizer_voucher(text,text,text)', 'a1f9ce863fa59858022cfa4a2fcebfe8', 'search_path=public, private'),
+      ('validate_organizer_voucher(text)', 'e84c0154c453c3a61932847bf9921a2d', 'search_path=public, private')
     ) AS expected(signature, source_md5, search_path_config)
   LOOP
     v_oid := pg_catalog.to_regprocedure(v_expected.signature);
@@ -182,49 +192,195 @@ BEGIN
 END;
 $stage7_post_stage3_user_rpc_preflight$;
 
+
+-- Tranche 37: five user-bound RPCs not rewritten by Stage 3.
+CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+DECLARE
+  c public.competitions; r public.registration_rules; current_count integer := 0;
+  v_effective_maximum integer; u uuid;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
+  u := auth.uid();
+  IF u IS NULL THEN RETURN jsonb_build_object('eligible',false,'reason','LOGIN_REQUIRED'); END IF;
+  PERFORM public.sync_competition_registration_status(p_competition_id);
+  SELECT * INTO c FROM public.competitions WHERE id=p_competition_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('eligible',false,'reason','COMPETITION_NOT_FOUND'); END IF;
+  IF c.status <> 'REGISTRATION_OPEN' THEN RETURN jsonb_build_object('eligible',false,'reason','REGISTRATION_NOT_OPEN'); END IF;
+  IF c.registration_starts_at IS NOT NULL AND now()<c.registration_starts_at THEN
+    RETURN jsonb_build_object('eligible',false,'reason','REGISTRATION_NOT_OPEN');
+  END IF;
+  IF c.registration_ends_at IS NOT NULL AND now()>c.registration_ends_at THEN
+    RETURN jsonb_build_object('eligible',false,'reason','REGISTRATION_CLOSED');
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.registrations WHERE competition_id=p_competition_id
+    AND user_id=u AND status<>'CANCELLED') THEN
+    RETURN jsonb_build_object('eligible',false,'reason','ALREADY_REGISTERED');
+  END IF;
+  SELECT * INTO r FROM public.registration_rules WHERE competition_id=p_competition_id;
+  IF coalesce(cardinality(r.allowed_grades),0)>0 THEN
+    IF p_grade IS NULL OR NOT EXISTS (
+      SELECT 1 FROM unnest(r.allowed_grades) allowed(grade_code)
+      WHERE private.normalize_registration_grade(allowed.grade_code)=private.normalize_registration_grade(p_grade)
+    ) THEN
+      RETURN jsonb_build_object('eligible',false,'reason','ELIGIBILITY_FAILED','allowed_grades',to_jsonb(r.allowed_grades));
+    END IF;
+  END IF;
+  current_count:=private.competition_reserved_participant_count(p_competition_id);
+  IF private.current_user_is_admin() THEN v_effective_maximum:=r.max_participants;
+  ELSE v_effective_maximum:=private.competition_effective_participant_limit(p_competition_id); END IF;
+  IF v_effective_maximum IS NOT NULL AND current_count>=v_effective_maximum THEN
+    RETURN jsonb_build_object('eligible',false,'reason','PARTICIPANT_LIMIT_REACHED');
+  END IF;
+  RETURN jsonb_build_object('eligible',true,'reason',NULL);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.get_organizer_payment_config()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
+AS $function$
+DECLARE v jsonb; v_uid uuid;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
+  v_uid:=auth.uid();
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  SELECT value INTO v FROM public.global_settings WHERE key='organizer_payment_config';
+  RETURN coalesce(v,jsonb_build_object('mode','MANUAL_TRANSFER',
+    'manual',jsonb_build_object('bank_name','','account_number','','account_name','','instructions',''),
+    'midtrans',jsonb_build_object('environment','sandbox','client_key','')));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.list_claimable_organizer_vouchers()
+RETURNS TABLE(id uuid,code text,title text,description text,benefit_type text,discount_percent numeric,
+  free_plan_code text,free_duration_days integer,target_plan_codes text[],target_billing_periods text[],
+  starts_at timestamptz,ends_at timestamptz,max_uses integer,claim_count integer,used_count integer,claimed boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
+AS $function$
+DECLARE v_org uuid; v_uid uuid;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
+  v_uid:=auth.uid();
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  SELECT o.id INTO v_org FROM public.organizers o
+  WHERE o.owner_user_id=v_uid OR EXISTS(SELECT 1 FROM public.organizer_members m
+    WHERE m.organizer_id=o.id AND m.user_id=v_uid AND m.is_active=true)
+  ORDER BY o.created_at LIMIT 1;
+  IF v_org IS NULL THEN RETURN; END IF;
+  RETURN QUERY SELECT v.id,v.code,v.title,v.description,v.benefit_type,v.discount_percent,
+    v.free_plan_code,v.free_duration_days,v.target_plan_codes,v.target_billing_periods,
+    v.starts_at,v.ends_at,v.max_uses,v.claim_count,v.used_count,
+    EXISTS(SELECT 1 FROM public.organizer_voucher_claims c WHERE c.voucher_id=v.id
+      AND c.organizer_id=v_org AND c.status IN ('CLAIMED','USED'))
+  FROM public.organizer_vouchers v
+  WHERE v.is_active=true AND (v.starts_at IS NULL OR v.starts_at<=now())
+    AND (v.ends_at IS NULL OR v.ends_at>=now())
+    AND (v.claim_count<v.max_uses OR EXISTS(SELECT 1 FROM public.organizer_voucher_claims c2
+      WHERE c2.voucher_id=v.id AND c2.organizer_id=v_org AND c2.status='CLAIMED'));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(
+  p_code text,p_plan_code text DEFAULT NULL::text,p_billing_period text DEFAULT NULL::text
+)
+RETURNS TABLE(is_valid boolean,discount_percent numeric,benefit_type text,free_plan_code text,
+  free_duration_days integer,voucher_id uuid,message text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
+AS $function$
+DECLARE v public.organizer_vouchers; v_plan text:=upper(trim(p_plan_code)); v_period text:=upper(trim(p_billing_period));
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
+  IF auth.uid() IS NULL THEN
+    RETURN QUERY SELECT false,0::numeric,NULL::text,NULL::text,NULL::integer,NULL::uuid,'Login diperlukan.'; RETURN;
+  END IF;
+  SELECT ov.* INTO v FROM public.organizer_vouchers ov WHERE ov.code=upper(trim(p_code));
+  IF v.id IS NULL THEN
+    RETURN QUERY SELECT false,0::numeric,NULL::text,NULL::text,NULL::integer,NULL::uuid,'Voucher tidak ditemukan.'; RETURN;
+  END IF;
+  IF NOT v.is_active OR (v.starts_at IS NOT NULL AND v.starts_at>now())
+     OR (v.ends_at IS NOT NULL AND v.ends_at<now()) THEN
+    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher sedang tidak berlaku.'; RETURN;
+  END IF;
+  IF v.used_count>=v.max_uses THEN
+    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher sudah habis digunakan.'; RETURN;
+  END IF;
+  IF coalesce(array_length(v.target_plan_codes,1),0)>0 AND (v_plan IS NULL OR NOT v_plan=ANY(v.target_plan_codes)) THEN
+    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
+      format('Voucher hanya bisa digunakan untuk paket %s.',array_to_string(v.target_plan_codes,' atau ')); RETURN;
+  END IF;
+  IF coalesce(array_length(v.target_billing_periods,1),0)>0 AND p_billing_period IS NOT NULL
+     AND NOT v_period=ANY(v.target_billing_periods) THEN
+    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
+      format('Voucher hanya bisa digunakan untuk periode %s.',array_to_string(v.target_billing_periods,' atau ')); RETURN;
+  END IF;
+  IF v.benefit_type='FREE_PLAN' AND v.free_plan_code IS NOT NULL AND v_plan IS NOT NULL
+     AND upper(v.free_plan_code)<>v_plan THEN
+    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
+      format('Voucher hanya bisa digunakan untuk paket %s.',upper(v.free_plan_code)); RETURN;
+  END IF;
+  RETURN QUERY SELECT true,v.discount_percent,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher bisa digunakan.';
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text)
+RETURNS TABLE(is_valid boolean,discount_percent numeric,message text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
+AS $function$
+DECLARE v_voucher public.organizer_vouchers; v_code text:=upper(trim(coalesce(p_code,'')));
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  IF v_code='' THEN RETURN QUERY SELECT false,0::numeric,'Kode voucher wajib diisi.'::text; RETURN; END IF;
+  IF v_code !~ '^SYKA[A-Z0-9]{11}$' THEN RETURN QUERY SELECT false,0::numeric,'Format voucher tidak valid.'::text; RETURN; END IF;
+  SELECT * INTO v_voucher FROM public.organizer_vouchers WHERE code=v_code;
+  IF NOT FOUND OR NOT v_voucher.is_active THEN
+    RETURN QUERY SELECT false,0::numeric,'Voucher tidak ditemukan atau sudah tidak aktif.'::text; RETURN;
+  END IF;
+  IF v_voucher.used_count>=v_voucher.max_uses THEN
+    RETURN QUERY SELECT false,0::numeric,'Voucher sudah digunakan.'::text; RETURN;
+  END IF;
+  RETURN QUERY SELECT true,v_voucher.discount_percent,'Voucher valid.'::text;
+END;
+$function$;
+
+UPDATE stage7_post_stage3_user_rpc_before b
+SET source_md5=md5(p.prosrc)
+FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE p.oid=b.oid AND n.nspname='public'
+  AND p.proname=ANY(ARRAY['check_registration_eligibility','get_organizer_payment_config',
+    'list_claimable_organizer_vouchers','validate_organizer_voucher']);
+
 -- Schema-only export omits grants for these functions because they are
 -- outside the original Stage 3 ACL allowlist. A read-only Production catalog
 -- check verified: postgres owner + EXECUTE for authenticated/service_role;
 -- no PUBLIC or anon EXECUTE. Rebuild that exact boundary on disposable restore.
-REVOKE ALL PRIVILEGES ON FUNCTION public.create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[])
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[])
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[])
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[])
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.list_my_shop_vouchers()
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_my_shop_vouchers()
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.list_shop_checkout_vouchers(uuid,integer,numeric,numeric)
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_shop_checkout_vouchers(uuid,integer,numeric,numeric)
-  TO authenticated, service_role;
-
-REVOKE ALL PRIVILEGES ON FUNCTION public.mark_my_shop_vouchers_seen()
-  FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.mark_my_shop_vouchers_seen()
-  TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[]) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[]) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[]) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_my_shop_vouchers() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_my_shop_vouchers() TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_shop_checkout_vouchers(uuid,integer,numeric,numeric) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_shop_checkout_vouchers(uuid,integer,numeric,numeric) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.mark_my_shop_vouchers_seen() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.mark_my_shop_vouchers_seen() TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.check_registration_eligibility(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.check_registration_eligibility(uuid,text) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_organizer_payment_config() TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_claimable_organizer_vouchers() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_claimable_organizer_vouchers() TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.validate_organizer_voucher(text,text,text) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.validate_organizer_voucher(text) TO authenticated, service_role;
 
 UPDATE stage7_post_stage3_user_rpc_before b
 SET proacl = p.proacl
