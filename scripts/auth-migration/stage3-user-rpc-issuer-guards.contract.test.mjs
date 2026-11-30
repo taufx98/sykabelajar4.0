@@ -237,6 +237,11 @@ const stage3FingerprintPreflight = supplemental.slice(
 );
 assert.ok(stage3FingerprintPreflight.length > 0,
   "Stage 3 must preflight exact Production snapshots for these four RPC replacements.");
+assert.match(stage3FingerprintPreflight, /aclexplode\(p\.proacl\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_bad_entries/);
+assert.match(stage3FingerprintPreflight, /NOT IN \('postgres','authenticated','service_role'\)/);
+assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
+
 for (const target of tranche37Stage3Targets) {
   assert.ok(stage3FingerprintPreflight.includes(target.signature));
   assert.ok(stage3FingerprintPreflight.includes(target.sourceMd5));
