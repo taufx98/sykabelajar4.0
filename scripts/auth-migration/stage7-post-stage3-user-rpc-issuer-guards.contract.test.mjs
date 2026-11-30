@@ -41,28 +41,28 @@ const tranche37Targets = [
     productionMd5: "2464eaafdd9fcd534886a2336161b608",
     definitionMd5: "3ad292b0288832e81800a7a76006eb99",
     anchor: "CREATE OR REPLACE FUNCTION public.get_organizer_payment_config(",
-    searchPath: "SET search_path TO 'public', 'private'",
+    searchPath: "SET search_path TO 'public','private'",
   },
   {
     signature: "list_claimable_organizer_vouchers()",
     productionMd5: "319c92afd67f36e7ba574fbe8f592aa4",
     definitionMd5: "961380d59195411262b062088a0e6be1",
     anchor: "CREATE OR REPLACE FUNCTION public.list_claimable_organizer_vouchers(",
-    searchPath: "SET search_path TO 'public', 'private'",
+    searchPath: "SET search_path TO 'public','private'",
   },
   {
     signature: "validate_organizer_voucher(text,text,text)",
     productionMd5: "a1f9ce863fa59858022cfa4a2fcebfe8",
     definitionMd5: "b60bd63227c4f950c2c31ba31aa50532",
     anchor: "CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(\n  p_code text,",
-    searchPath: "SET search_path TO 'public', 'private'",
+    searchPath: "SET search_path TO 'public','private'",
   },
   {
     signature: "validate_organizer_voucher(text)",
     productionMd5: "e84c0154c453c3a61932847bf9921a2d",
     definitionMd5: "3717e0851ce9195ff32fa26a1b4f0fa2",
     anchor: "CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text)",
-    searchPath: "SET search_path TO 'public', 'private'",
+    searchPath: "SET search_path TO 'public','private'",
   },
 ];
 
