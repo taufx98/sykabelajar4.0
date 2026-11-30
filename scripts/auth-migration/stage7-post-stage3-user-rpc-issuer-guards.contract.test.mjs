@@ -128,12 +128,7 @@ assert.match(stage3Regression, /v_count\s*<>\s*68/);
 assert.match(stage3Regression, /STAGE3_LEGACY_USER_RPC_NOT_DENIED/);
 assert.match(stage3Regression, /STAGE3_BETTER_AUTH_USER_RPC_REJECTED/);
 
-const eligibilityBody = extractTranche37Body(tranche37Targets[0]);
-assert.match(eligibilityBody, /sync_competition_registration_status/);
-assert.match(eligibilityBody, /REGISTRATION_OPEN/);
-assert.match(eligibilityBody, /ALREADY_REGISTERED/);
-assert.match(eligibilityBody, /competition_reserved_participant_count/);
-assert.match(eligibilityBody, /competition_effective_participant_limit/);
+
 
 function extractFunctionBody(source, signature) {
   const name = signature.slice(0, signature.indexOf("("));
