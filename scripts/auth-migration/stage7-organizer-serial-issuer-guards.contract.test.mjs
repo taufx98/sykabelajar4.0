@@ -199,25 +199,9 @@ for (const marker of [
 ]) {
   assert.ok(regression.includes(marker), "Missing disposable runtime regression marker: " + marker);
 }
-assert.ok(regression.includes("OR v_admin_owner_access_code !~ '^[a-f0-9]{10}
-
-assert.ok(
-  baselineWorkflow.includes("Test Stage 7 organizer competition and serial issuer guard contract"),
-  "Protected baseline must run the Tranche 36 static contract.",
-);
-assert.ok(
-  baselineWorkflow.includes("Apply Stage 7 organizer competition and serial issuer guards to disposable restore only"),
-  "Protected baseline must apply the Tranche 36 draft only to the disposable restore.",
-);
-assert.ok(
-  prWorkflow.includes("Verify Stage 7 organizer competition and serial issuer guards"),
-  "PR contracts must run the Tranche 36 static contract.",
-);
-
-console.log("Stage 7 organizer competition and serial issuer-guard contract passed: six exact fingerprints, owner/Admin scope, row-lock ordering, hash-only invitation storage and rollback coverage.");
- THEN"),
+assert.ok(regression.includes("OR v_admin_owner_access_code !~ '^[a-f0-9]{10}$' THEN"),
   "Admin access-code runtime assertion must be a complete PL/pgSQL condition.");
-assert.ok(regression.includes("END IF;\n\n  SELECT generated.id INTO v_foreign_serial_id"),
+assert.ok(regression.includes("END IF;\\n\\n  SELECT generated.id INTO v_foreign_serial_id"),
   "Admin access-code validation must close before the foreign-organizer serial fixture.");
 
 assert.ok(regression.trimEnd().endsWith("ROLLBACK;"),
