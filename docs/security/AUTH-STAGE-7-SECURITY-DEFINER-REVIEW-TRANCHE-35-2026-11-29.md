@@ -3,7 +3,7 @@
 Date: 29 November 2026  
 Project: Production DB2 `mvdczyitbkxkldjughor` (PostgreSQL 17.6)  
 Scope: four social/referral mutation RPCs and one verified-referral read RPC  
-Decision: **source review completed; disposable protected-baseline acceptance pending; Production remains NO-GO**
+Decision: **source review and disposable protected-baseline acceptance passed; Production remains NO-GO**
 
 ## Exact signatures and read-only Production evidence
 
@@ -63,12 +63,12 @@ The static contracts additionally pin all four exact Production fingerprints and
 
 Baseline #421 then exposed the Tranche 35 preflight gap. Baseline #422 added per-field diagnostics and proved that all `ensure_referral_code()` fields matched Production except the restored direct ACL: the disposable restore had `anon=EXECUTE/postgres`, while the Production ACL has only `authenticated`, `postgres` and `service_role`. Source and definition MD5, owner, SECURITY DEFINER, language, result type and `search_path` all matched exactly.
 
-Root cause: `ensure_referral_code()` was included in the Stage 3 SECURITY DEFINER postflight but omitted from the Stage 3 Production metadata snapshot and the exact function ACL restore allowlist. The corrective branch adds the function to the metadata set and increments the exact disposable ACL reconstruction from 60 to 61 functions, preserving the Production grant set. Protected baseline #423 must pass before the five signatures in this report can be counted as accepted.
+Root cause: `ensure_referral_code()` was included in the Stage 3 SECURITY DEFINER postflight but omitted from the Stage 3 Production metadata snapshot and the exact function ACL restore allowlist. The corrective branch adds the function to the metadata set and increments the exact disposable ACL reconstruction from 60 to 61 functions, preserving the Production grant set. Protected Auth Production Schema Baseline [#46245417226](https://github.com/taufx98/sykabelajar4.0/actions/runs/46245417226) passed **88/88 steps** on commit `79926fecbdd65198c25bb2d6558b979bcf4edb48`. Steps 47 and 48 applied the trusted-issuer and SECURITY DEFINER drafts to the disposable restore; step 56 completed the Stage 3 trusted-issuer RLS acceptance including the Tranche 35 follow/referral regression. The subsequent Stage 7 individual owner, certificate, RLS, portal, rollback, and payment/Cloudinary checks also passed. The earlier #421–#423 failures were resolved without changing Production.
 
 ## Count and remaining gate
 
 Previous accepted unique manual review: **152/202** (Tranche 34).  
 New unique signatures source-reviewed in this tranche: **5**.  
-**Accepted cumulative count remains 152/202 (75.2%); 50 remain** until the protected disposable baseline and Tranche 35 runtime controls complete successfully.
+**Cumulative accepted unique manual review: 157/202 exact signatures (77.7%); 45 remain.** Tranche 35 adds five new signatures after the protected disposable runtime acceptance passed.
 
-The detailed review is pending acceptance. The canonical all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. All Production inspections in this tranche were SELECT-only. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS, or secrets changed.
+The detailed review and protected disposable runtime acceptance are complete. The canonical all-202 activation/classification manifest remains blocked. Production DB2 remains **NO-GO**. All Production inspections in this tranche were SELECT-only. No Production DDL/DML, grants, policies, roles, accounts, application data, Worker, DNS, or secrets changed.
