@@ -22,6 +22,71 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '120s';
 
+DO $stage3_tranche37_source_preflight$
+DECLARE
+  v_expected record;
+  v_oid oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_search_path text;
+  v_language text;
+  v_acl_entries integer;
+  v_acl_bad_entries integer;
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('get_organizer_payment_config()', '2464eaafdd9fcd534886a2336161b608', '3ad292b0288832e81800a7a76006eb99', 'search_path=public, private'),
+      ('list_claimable_organizer_vouchers()', '319c92afd67f36e7ba574fbe8f592aa4', '961380d59195411262b062088a0e6be1', 'search_path=public, private'),
+      ('validate_organizer_voucher(text,text,text)', 'a1f9ce863fa59858022cfa4a2fcebfe8', 'b60bd63227c4f950c2c31ba31aa50532', 'search_path=public, private'),
+      ('validate_organizer_voucher(text)', 'e84c0154c453c3a61932847bf9921a2d', '3717e0851ce9195ff32fa26a1b4f0fa2', 'search_path=public, private')
+    ) AS expected(signature, source_md5, definition_md5, search_path)
+  LOOP
+    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
+    IF v_oid IS NULL THEN
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_TARGET_MISSING:%',v_expected.signature;
+    END IF;
+
+    SELECT md5(p.prosrc),
+           md5(pg_catalog.pg_get_functiondef(p.oid)),
+           pg_catalog.pg_get_userbyid(p.proowner),
+           p.prosecdef,
+           coalesce(array_to_string(p.proconfig, ', '),''),
+           l.lanname,
+           cardinality(p.proacl),
+           (SELECT count(*) FILTER (
+             WHERE acl.grantee = 0
+                OR pg_catalog.pg_get_userbyid(acl.grantee) NOT IN ('postgres','authenticated','service_role')
+                OR pg_catalog.pg_get_userbyid(acl.grantor) <> 'postgres'
+                OR acl.privilege_type <> 'EXECUTE'
+                OR acl.is_grantable
+           )
+            FROM pg_catalog.aclexplode(p.proacl) acl)
+      INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+    WHERE p.oid=v_oid;
+
+    IF v_source_md5 IS DISTINCT FROM v_expected.source_md5
+       OR v_definition_md5 IS DISTINCT FROM v_expected.definition_md5
+       OR v_owner IS DISTINCT FROM 'postgres'
+       OR v_security_definer IS DISTINCT FROM TRUE
+       OR v_search_path IS DISTINCT FROM v_expected.search_path
+       OR v_language IS DISTINCT FROM 'plpgsql'
+       OR v_acl_entries IS DISTINCT FROM 3
+       OR coalesce(v_acl_bad_entries,1) <> 0
+       OR NOT pg_catalog.has_function_privilege('authenticated',v_oid,'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role',v_oid,'EXECUTE')
+       OR pg_catalog.has_function_privilege('anon',v_oid,'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('postgres',v_oid,'EXECUTE') THEN
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_bad_entries=%',
+        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries;
+    END IF;
+  END LOOP;
+END;
+$stage3_tranche37_source_preflight$;
+
 DO $user_rpc_preflight$
 DECLARE
   v_count integer;

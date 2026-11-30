@@ -1,6 +1,6 @@
 -- Stage 7 post-Stage-3 user-bound RPC issuer hardening.
 -- Stage 3's user-RPC issuer draft runs before this file and replaces eight
--- existing definitions. This file additionally installs five Tranche 37
+-- existing definitions. This file additionally installs one Tranche 37
 -- issuer-first replacements after pinning their exact Production fingerprints.
 -- This file is only mounted into the isolated PostgreSQL 17.6 schema restore.
 -- Never execute this draft against a Production database.
@@ -60,7 +60,7 @@ DECLARE
   v_search_path text;
   v_source_md5 text;
 BEGIN
-  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 13 THEN
+  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 9 THEN
     RAISE EXCEPTION 'STAGE7_POST_STAGE3_RPC_COUNT_MISMATCH';
   END IF;
 
@@ -75,10 +75,6 @@ BEGIN
       ('list_shop_checkout_vouchers(uuid,integer,numeric,numeric)', '9b9fa2aafc79cde0ea5e16b81cebce62', 'search_path=""'),
       ('mark_my_shop_vouchers_seen()', 'c315de321fcd77bf43474254aa9509ee', 'search_path=""'),
       ('check_registration_eligibility(uuid,text)', '7349b86c555079f55d6dc560e4dde55a', 'search_path=public'),
-      ('get_organizer_payment_config()', '2464eaafdd9fcd534886a2336161b608', 'search_path=public, private'),
-      ('list_claimable_organizer_vouchers()', '319c92afd67f36e7ba574fbe8f592aa4', 'search_path=public, private'),
-      ('validate_organizer_voucher(text,text,text)', 'a1f9ce863fa59858022cfa4a2fcebfe8', 'search_path=public, private'),
-      ('validate_organizer_voucher(text)', 'e84c0154c453c3a61932847bf9921a2d', 'search_path=public, private')
     ) AS expected(signature, source_md5, search_path_config)
   LOOP
     v_oid := pg_catalog.to_regprocedure(v_expected.signature);
@@ -193,37 +189,19 @@ END;
 $stage7_post_stage3_user_rpc_preflight$;
 
 DO $stage7_tranche37_definition_preflight$
-DECLARE
-  v_expected record;
-  v_actual_md5 text;
-  v_oid oid;
+DECLARE v_actual_md5 text; v_oid oid;
 BEGIN
-  FOR v_expected IN
-    SELECT * FROM (VALUES
-      ('check_registration_eligibility(uuid,text)', '908ea59eb3d78f774c9eef79f6d0a729'),
-      ('get_organizer_payment_config()', '3ad292b0288832e81800a7a76006eb99'),
-      ('list_claimable_organizer_vouchers()', '961380d59195411262b062088a0e6be1'),
-      ('validate_organizer_voucher(text,text,text)', 'b60bd63227c4f950c2c31ba31aa50532'),
-      ('validate_organizer_voucher(text)', '3717e0851ce9195ff32fa26a1b4f0fa2')
-    ) AS expected(signature, definition_md5)
-  LOOP
-    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
-    IF v_oid IS NULL THEN
-      RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_TARGET_MISSING:%',v_expected.signature;
-    END IF;
-    SELECT md5(pg_catalog.pg_get_functiondef(p.oid))
-    INTO v_actual_md5
-    FROM pg_catalog.pg_proc p
-    WHERE p.oid=v_oid;
-    IF v_actual_md5 IS DISTINCT FROM v_expected.definition_md5 THEN
-      RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_FINGERPRINT_DRIFT:%:actual=%:expected=%',
-        v_expected.signature,v_actual_md5,v_expected.definition_md5;
-    END IF;
-  END LOOP;
+  v_oid := pg_catalog.to_regprocedure('check_registration_eligibility(uuid,text)');
+  IF v_oid IS NULL THEN RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_TARGET_MISSING:check_registration_eligibility(uuid,text)'; END IF;
+  SELECT md5(pg_catalog.pg_get_functiondef(p.oid)) INTO v_actual_md5 FROM pg_catalog.pg_proc p WHERE p.oid=v_oid;
+  IF v_actual_md5 IS DISTINCT FROM '908ea59eb3d78f774c9eef79f6d0a729' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE37_DEFINITION_FINGERPRINT_DRIFT:check_registration_eligibility(uuid,text):actual=%:expected=%',
+      v_actual_md5,'908ea59eb3d78f774c9eef79f6d0a729';
+  END IF;
 END;
-$stage7_tranche37_definition_preflight$;
+$stage7_tranche37_definition_preflight$
 
--- Tranche 37: five user-bound RPCs not rewritten by Stage 3.
+-- Tranche 37: one user-bound RPC not rewritten by Stage 3.
 CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
 AS $function$
@@ -267,119 +245,11 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.get_organizer_payment_config()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
-AS $function$
-DECLARE v jsonb; v_uid uuid;
-BEGIN
-  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
-  v_uid:=auth.uid();
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
-  SELECT value INTO v FROM public.global_settings WHERE key='organizer_payment_config';
-  RETURN coalesce(v,jsonb_build_object('mode','MANUAL_TRANSFER',
-    'manual',jsonb_build_object('bank_name','','account_number','','account_name','','instructions',''),
-    'midtrans',jsonb_build_object('environment','sandbox','client_key','')));
-END;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.list_claimable_organizer_vouchers()
-RETURNS TABLE(id uuid,code text,title text,description text,benefit_type text,discount_percent numeric,
-  free_plan_code text,free_duration_days integer,target_plan_codes text[],target_billing_periods text[],
-  starts_at timestamptz,ends_at timestamptz,max_uses integer,claim_count integer,used_count integer,claimed boolean)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
-AS $function$
-DECLARE v_org uuid; v_uid uuid;
-BEGIN
-  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
-  v_uid:=auth.uid();
-  IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
-  SELECT o.id INTO v_org FROM public.organizers o
-  WHERE o.owner_user_id=v_uid OR EXISTS(SELECT 1 FROM public.organizer_members m
-    WHERE m.organizer_id=o.id AND m.user_id=v_uid AND m.is_active=true)
-  ORDER BY o.created_at LIMIT 1;
-  IF v_org IS NULL THEN RETURN; END IF;
-  RETURN QUERY SELECT v.id,v.code,v.title,v.description,v.benefit_type,v.discount_percent,
-    v.free_plan_code,v.free_duration_days,v.target_plan_codes,v.target_billing_periods,
-    v.starts_at,v.ends_at,v.max_uses,v.claim_count,v.used_count,
-    EXISTS(SELECT 1 FROM public.organizer_voucher_claims c WHERE c.voucher_id=v.id
-      AND c.organizer_id=v_org AND c.status IN ('CLAIMED','USED'))
-  FROM public.organizer_vouchers v
-  WHERE v.is_active=true AND (v.starts_at IS NULL OR v.starts_at<=now())
-    AND (v.ends_at IS NULL OR v.ends_at>=now())
-    AND (v.claim_count<v.max_uses OR EXISTS(SELECT 1 FROM public.organizer_voucher_claims c2
-      WHERE c2.voucher_id=v.id AND c2.organizer_id=v_org AND c2.status='CLAIMED'));
-END;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(
-  p_code text,p_plan_code text DEFAULT NULL::text,p_billing_period text DEFAULT NULL::text
-)
-RETURNS TABLE(is_valid boolean,discount_percent numeric,benefit_type text,free_plan_code text,
-  free_duration_days integer,voucher_id uuid,message text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
-AS $function$
-DECLARE v public.organizer_vouchers; v_plan text:=upper(trim(p_plan_code)); v_period text:=upper(trim(p_billing_period));
-BEGIN
-  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
-  IF auth.uid() IS NULL THEN
-    RETURN QUERY SELECT false,0::numeric,NULL::text,NULL::text,NULL::integer,NULL::uuid,'Login diperlukan.'; RETURN;
-  END IF;
-  SELECT ov.* INTO v FROM public.organizer_vouchers ov WHERE ov.code=upper(trim(p_code));
-  IF v.id IS NULL THEN
-    RETURN QUERY SELECT false,0::numeric,NULL::text,NULL::text,NULL::integer,NULL::uuid,'Voucher tidak ditemukan.'; RETURN;
-  END IF;
-  IF NOT v.is_active OR (v.starts_at IS NOT NULL AND v.starts_at>now())
-     OR (v.ends_at IS NOT NULL AND v.ends_at<now()) THEN
-    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher sedang tidak berlaku.'; RETURN;
-  END IF;
-  IF v.used_count>=v.max_uses THEN
-    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher sudah habis digunakan.'; RETURN;
-  END IF;
-  IF coalesce(array_length(v.target_plan_codes,1),0)>0 AND (v_plan IS NULL OR NOT v_plan=ANY(v.target_plan_codes)) THEN
-    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
-      format('Voucher hanya bisa digunakan untuk paket %s.',array_to_string(v.target_plan_codes,' atau ')); RETURN;
-  END IF;
-  IF coalesce(array_length(v.target_billing_periods,1),0)>0 AND p_billing_period IS NOT NULL
-     AND NOT v_period=ANY(v.target_billing_periods) THEN
-    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
-      format('Voucher hanya bisa digunakan untuk periode %s.',array_to_string(v.target_billing_periods,' atau ')); RETURN;
-  END IF;
-  IF v.benefit_type='FREE_PLAN' AND v.free_plan_code IS NOT NULL AND v_plan IS NOT NULL
-     AND upper(v.free_plan_code)<>v_plan THEN
-    RETURN QUERY SELECT false,0::numeric,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,
-      format('Voucher hanya bisa digunakan untuk paket %s.',upper(v.free_plan_code)); RETURN;
-  END IF;
-  RETURN QUERY SELECT true,v.discount_percent,v.benefit_type,v.free_plan_code,v.free_duration_days,v.id,'Voucher bisa digunakan.';
-END;
-$function$;
-
-CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text)
-RETURNS TABLE(is_valid boolean,discount_percent numeric,message text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private'
-AS $function$
-DECLARE v_voucher public.organizer_vouchers; v_code text:=upper(trim(coalesce(p_code,'')));
-BEGIN
-  IF NOT private.current_user_is_better_auth() THEN RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED'; END IF;
-  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
-  IF v_code='' THEN RETURN QUERY SELECT false,0::numeric,'Kode voucher wajib diisi.'::text; RETURN; END IF;
-  IF v_code !~ '^SYKA[A-Z0-9]{11}$' THEN RETURN QUERY SELECT false,0::numeric,'Format voucher tidak valid.'::text; RETURN; END IF;
-  SELECT * INTO v_voucher FROM public.organizer_vouchers WHERE code=v_code;
-  IF NOT FOUND OR NOT v_voucher.is_active THEN
-    RETURN QUERY SELECT false,0::numeric,'Voucher tidak ditemukan atau sudah tidak aktif.'::text; RETURN;
-  END IF;
-  IF v_voucher.used_count>=v_voucher.max_uses THEN
-    RETURN QUERY SELECT false,0::numeric,'Voucher sudah digunakan.'::text; RETURN;
-  END IF;
-  RETURN QUERY SELECT true,v_voucher.discount_percent,'Voucher valid.'::text;
-END;
-$function$;
-
 UPDATE stage7_post_stage3_user_rpc_before b
 SET source_md5=md5(p.prosrc)
-FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-WHERE p.oid=b.oid AND n.nspname='public'
-  AND p.proname=ANY(ARRAY['check_registration_eligibility','get_organizer_payment_config',
-    'list_claimable_organizer_vouchers','validate_organizer_voucher']);
+FROM pg_catalog.pg_proc p
+WHERE p.oid=b.oid
+  AND p.oid=pg_catalog.to_regprocedure('check_registration_eligibility(uuid,text)');
 
 -- Schema-only export omits grants for these functions because they are
 -- outside the original Stage 3 ACL allowlist. A read-only Production catalog
@@ -403,14 +273,6 @@ REVOKE ALL PRIVILEGES ON FUNCTION public.mark_my_shop_vouchers_seen() FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.mark_my_shop_vouchers_seen() TO authenticated, service_role;
 REVOKE ALL PRIVILEGES ON FUNCTION public.check_registration_eligibility(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.check_registration_eligibility(uuid,text) TO authenticated, service_role;
-REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_organizer_payment_config() TO authenticated, service_role;
-REVOKE ALL PRIVILEGES ON FUNCTION public.list_claimable_organizer_vouchers() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.list_claimable_organizer_vouchers() TO authenticated, service_role;
-REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.validate_organizer_voucher(text,text,text) TO authenticated, service_role;
-REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.validate_organizer_voucher(text) TO authenticated, service_role;
 
 UPDATE stage7_post_stage3_user_rpc_before b
 SET proacl = p.proacl

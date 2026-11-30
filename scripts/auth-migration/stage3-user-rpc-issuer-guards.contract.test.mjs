@@ -225,4 +225,43 @@ for (const marker of [
 }
 
 
+const tranche37Stage3Targets = [
+  {signature:"get_organizer_payment_config()",anchor:"CREATE OR REPLACE FUNCTION public.get_organizer_payment_config()",sourceMd5:"2464eaafdd9fcd534886a2336161b608",definitionMd5:"3ad292b0288832e81800a7a76006eb99"},
+  {signature:"list_claimable_organizer_vouchers()",anchor:"CREATE OR REPLACE FUNCTION public.list_claimable_organizer_vouchers()",sourceMd5:"319c92afd67f36e7ba574fbe8f592aa4",definitionMd5:"961380d59195411262b062088a0e6be1"},
+  {signature:"validate_organizer_voucher(text,text,text)",anchor:"CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text, p_plan_code text DEFAULT NULL::text, p_billing_period text DEFAULT NULL::text)",sourceMd5:"a1f9ce863fa59858022cfa4a2fcebfe8",definitionMd5:"b60bd63227c4f950c2c31ba31aa50532"},
+  {signature:"validate_organizer_voucher(text)",anchor:"CREATE OR REPLACE FUNCTION public.validate_organizer_voucher(p_code text)",sourceMd5:"e84c0154c453c3a61932847bf9921a2d",definitionMd5:"3717e0851ce9195ff32fa26a1b4f0fa2"},
+];
+const stage3FingerprintPreflight = supplemental.slice(
+  supplemental.indexOf("DO $stage3_tranche37_source_preflight$"),
+  supplemental.indexOf("$stage3_tranche37_source_preflight$;") + "$stage3_tranche37_source_preflight$;".length,
+);
+assert.ok(stage3FingerprintPreflight.length > 0,
+  "Stage 3 must preflight exact Production snapshots for these four RPC replacements.");
+assert.match(stage3FingerprintPreflight, /aclexplode\(p\.proacl\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_bad_entries/);
+assert.match(stage3FingerprintPreflight, /NOT IN \('postgres','authenticated','service_role'\)/);
+assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
+
+for (const target of tranche37Stage3Targets) {
+  assert.ok(stage3FingerprintPreflight.includes(target.signature));
+  assert.ok(stage3FingerprintPreflight.includes(target.sourceMd5));
+  assert.ok(stage3FingerprintPreflight.includes(target.definitionMd5));
+  const start = supplemental.indexOf(target.anchor);
+  assert.ok(start >= 0, "Stage 3 replacement missing: " + target.signature);
+  const bodyStart = supplemental.indexOf("AS $function$", start);
+  const bodyEnd = supplemental.indexOf("$function$;", bodyStart);
+  assert.ok(bodyStart >= 0 && bodyEnd > bodyStart);
+  const definition = supplemental.slice(start, bodyEnd);
+  const issuerAt = definition.indexOf("private.current_user_is_better_auth()");
+  const uidAt = definition.indexOf("auth.uid()");
+  assert.ok(issuerAt >= 0 && (uidAt < 0 || issuerAt < uidAt),
+    "Stage 3 issuer must precede auth.uid(): " + target.signature);
+  assert.match(definition, /BETTER_AUTH_ISSUER_REQUIRED/);
+  assert.ok(regression.includes("'public." + target.signature + "'"),
+    "Stage 3 runtime matrix missing: " + target.signature);
+}
+assert.match(regression, /v_count\s*<>\s*68/);
+assert.match(regression, /STAGE3_LEGACY_USER_RPC_NOT_DENIED/);
+assert.match(regression, /STAGE3_BETTER_AUTH_USER_RPC_REJECTED/);
+
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
