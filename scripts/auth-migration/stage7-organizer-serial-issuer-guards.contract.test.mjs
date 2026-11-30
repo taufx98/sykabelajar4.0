@@ -164,11 +164,14 @@ assert.match(draft, /stage7_tranche36_organizer_serial_fingerprint_preflight/);
 assert.match(draft, /stage7_tranche36_organizer_serial_postflight/);
 assert.match(draft, /v_acl_count <> 3/);
 assert.match(draft, /v_acl_count = 4/);
-assert.match(draft, /v_public_execute_count = 1/);
+assert.match(draft, /v_public_execute_count \+ v_anon_direct_execute_count = 1/);
 assert.match(draft, /acl\.grantee = 0/);
-assert.match(draft, /REVOKE EXECUTE ON FUNCTION [\s\S]*?FROM PUBLIC;/);
+assert.match(draft, /grantee\.rolname = 'anon'/);
+assert.match(draft, /REVOKE EXECUTE ON FUNCTION [\s\S]*?FROM PUBLIC, anon;/);
 assert.equal((draft.match(/REVOKE EXECUTE ON FUNCTION public\./g) ?? []).length, 6,
-  "Only the six reviewed functions may have the disposable PUBLIC grant normalized.");
+  "Only the six reviewed functions may have disposable browser EXECUTE grants normalized.");
+assert.equal((draft.match(/FROM PUBLIC, anon;/g) ?? []).length, 6,
+  "Both browser principals are revoked on exactly the six reviewed functions.");
 assert.match(draft, /has_function_privilege\('anon'/);
 assert.match(draft, /has_function_privilege\('authenticated'/);
 assert.match(draft, /has_function_privilege\('service_role'/);
