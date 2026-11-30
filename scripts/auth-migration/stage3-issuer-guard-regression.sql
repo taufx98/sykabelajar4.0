@@ -6840,7 +6840,11 @@ BEGIN
     '77777777-7777-4777-8777-777777777791'::uuid
   );
   IF v_admin_owner_access_code IS NULL
-     OR v_admin_owner_access_code !~ '^[a-f0-9]{10}
+     OR v_admin_owner_access_code !~ '^[a-f0-9]{10}$' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_ACCESS_CODE_FORMAT_INVALID';
+  END IF;
+
+  SELECT generated.id INTO v_foreign_serial_id
   FROM public.generate_organizer_serials(
     '77777777-7777-4777-8777-777777777795'::uuid,1
   ) AS generated;
