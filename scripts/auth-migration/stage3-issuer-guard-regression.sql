@@ -6581,13 +6581,10 @@ BEGIN
 END;
 $stage7_tranche36_fixture_preflight$;
 
-INSERT INTO public.plan_entitlements (plan_code, capability, limit_value, config)
+INSERT INTO public.plan_entitlements AS pe (plan_code, capability, limit_value, config)
 VALUES ('FREE', 'certificate_serials', 10, '{}'::jsonb)
 ON CONFLICT (plan_code, capability) DO UPDATE
-SET limit_value = GREATEST(
-  COALESCE(public.plan_entitlements.limit_value,0),
-  EXCLUDED.limit_value
-);
+SET limit_value = GREATEST(COALESCE(pe.limit_value,0), EXCLUDED.limit_value);
 
 INSERT INTO public.organizer_plans (
   organizer_id, plan_code, starts_at, ends_at, is_active
