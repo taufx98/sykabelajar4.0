@@ -6562,7 +6562,7 @@ BEGIN
       AND plan_code='FREE' AND is_active=TRUE
   ) OR EXISTS (
     SELECT 1 FROM public.competitions
-    WHERE slug='stage7-tranche36-organizer-competition'
+    WHERE slug IN ('stage7-tranche36-organizer-competition','stage7-tranche36-admin-competition')
   ) OR EXISTS (
     SELECT 1 FROM public.organizer_serials
     WHERE organizer_id IN (
@@ -6612,6 +6612,12 @@ DECLARE
   v_foreign_serial_id uuid;
   v_owner_access_code text;
   v_admin_access_code text;
+  v_admin_competition public.competitions;
+  v_admin_saved public.competitions;
+  v_admin_transitioned public.competitions;
+  v_admin_serial_id uuid;
+  v_admin_revoked public.organizer_serials;
+  v_admin_owner_access_code text;
 BEGIN
   -- Legacy Supabase Auth is rejected before protected lookups or writes.
   PERFORM set_config(
@@ -6771,6 +6777,207 @@ BEGIN
     TRUE
   );
   PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
+
+  -- Admin bbbb does not own organizer 791. Prove the explicit Admin path
+  -- remains authorized for competition, serial, revoke and invite operations.
+  v_admin_competition := public.create_organizer_competition(
+    '77777777-7777-4777-8777-777777777791'::uuid,
+    'Stage 7 Tranche 36 Admin Competition',
+    'stage7-tranche36-admin-competition',
+    'Stage 7 Test','Admin-created disposable competition',
+    'Rollback-only Admin bypass control',
+    NULL,NULL,'PRIVATE',
+    now(),now()+interval '1 day',
+    now()+interval '2 days',now()+interval '3 days',NULL,
+    ARRAY[]::text[],ARRAY[]::text[],ARRAY[]::text[],ARRAY[]::text[],
+    'external',NULL,NULL,NULL
+  );
+  IF v_admin_competition.id IS NULL
+     OR v_admin_competition.organizer_id IS DISTINCT FROM '77777777-7777-4777-8777-777777777791'::uuid
+     OR v_admin_competition.status IS DISTINCT FROM 'DRAFT'::public.competition_status THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_CREATE_FAILED:%',row_to_json(v_admin_competition);
+  END IF;
+
+  v_admin_saved := public.save_organizer_competition(
+    v_admin_competition.id,'Stage 7 Tranche 36 Admin Competition Updated',
+    'stage7-tranche36-admin-competition','Stage 7 Test',
+    'Updated by Admin','Rollback-only Admin update',
+    NULL,NULL,'PRIVATE',
+    now(),now()+interval '1 day',
+    now()+interval '2 days',now()+interval '3 days',NULL,
+    ARRAY[]::text[],ARRAY[]::text[],ARRAY[]::text[],ARRAY[]::text[],
+    'external',NULL,NULL
+  );
+  IF v_admin_saved.id IS DISTINCT FROM v_admin_competition.id
+     OR v_admin_saved.title IS DISTINCT FROM 'Stage 7 Tranche 36 Admin Competition Updated' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_SAVE_FAILED:%',row_to_json(v_admin_saved);
+  END IF;
+
+  v_admin_transitioned := public.transition_competition(
+    v_admin_competition.id,'SUSPENDED'::public.competition_status,
+    'Stage 7 Tranche 36 Admin transition'
+  );
+  IF v_admin_transitioned.id IS DISTINCT FROM v_admin_competition.id
+     OR v_admin_transitioned.status IS DISTINCT FROM 'SUSPENDED'::public.competition_status THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_TRANSITION_FAILED:%',row_to_json(v_admin_transitioned);
+  END IF;
+
+  SELECT generated.id INTO v_admin_serial_id
+  FROM public.generate_organizer_serials(
+    '77777777-7777-4777-8777-777777777791'::uuid,1
+  ) AS generated;
+  IF v_admin_serial_id IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_SERIAL_GENERATION_FAILED';
+  END IF;
+
+  v_admin_revoked := public.revoke_organizer_serial(v_admin_serial_id);
+  IF v_admin_revoked.id IS DISTINCT FROM v_admin_serial_id
+     OR v_admin_revoked.status IS DISTINCT FROM 'REVOKED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_SERIAL_REVOKE_FAILED:%',row_to_json(v_admin_revoked);
+  END IF;
+
+  v_admin_owner_access_code := public.rotate_organizer_access_code(
+    '77777777-7777-4777-8777-777777777791'::uuid
+  );
+  IF v_admin_owner_access_code IS NULL
+     OR v_admin_owner_access_code !~ '^[a-f0-9]{10}
+  FROM public.generate_organizer_serials(
+    '77777777-7777-4777-8777-777777777795'::uuid,1
+  ) AS generated;
+  IF v_foreign_serial_id IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_SERIAL_GENERATION_FAILED';
+  END IF;
+
+  v_admin_access_code := public.rotate_organizer_access_code(
+    '77777777-7777-4777-8777-777777777795'::uuid
+  );
+  IF v_admin_access_code IS NULL OR v_admin_access_code !~ '^[a-f0-9]{10}$' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_ACCESS_CODE_FORMAT_INVALID';
+  END IF;
+  PERFORM set_config('stage7.tranche36.admin_access_code',v_admin_access_code,TRUE);
+  PERFORM set_config('stage7.tranche36.admin_organizer_id',
+    '77777777-7777-4777-8777-777777777795',TRUE);
+  PERFORM set_config('stage7.tranche36.foreign_serial_id',v_foreign_serial_id::text,TRUE);
+
+  -- Owner A cannot manage B's real serial or invite credential.
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub','dddddddd-dddd-4ddd-8ddd-dddddddddddd',TRUE);
+
+  v_labels := ARRAY['cross_organizer_revoke','cross_organizer_rotate','cross_organizer_generate'];
+  v_calls := ARRAY[
+    format($q$SELECT public.revoke_organizer_serial(%L::uuid)$q$,v_foreign_serial_id),
+    $q$SELECT public.rotate_organizer_access_code(
+      '77777777-7777-4777-8777-777777777795'::uuid)$q$,
+    $q$SELECT * FROM public.generate_organizer_serials(
+      '77777777-7777-4777-8777-777777777795'::uuid,1)$q$
+  ];
+  FOR v_i IN 1..array_length(v_calls,1) LOOP
+    v_error := NULL;
+    BEGIN
+      EXECUTE v_calls[v_i];
+    EXCEPTION WHEN OTHERS THEN v_error := SQLERRM;
+    END;
+    IF v_error IS DISTINCT FROM 'ACCESS_DENIED' THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE36_%_NOT_DENIED:%',
+        upper(v_labels[v_i]),coalesce(v_error,'NO_ERROR');
+    END IF;
+  END LOOP;
+
+  v_revoked := public.revoke_organizer_serial(v_owner_serial_id);
+  IF v_revoked.id IS DISTINCT FROM v_owner_serial_id
+     OR v_revoked.status IS DISTINCT FROM 'REVOKED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_OWNER_SERIAL_REVOKE_FAILED:%',row_to_json(v_revoked);
+  END IF;
+
+  v_owner_access_code := public.rotate_organizer_access_code(
+    '77777777-7777-4777-8777-777777777791'::uuid
+  );
+  IF v_owner_access_code IS NULL OR v_owner_access_code !~ '^[a-f0-9]{10}$' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_OWNER_ACCESS_CODE_FORMAT_INVALID';
+  END IF;
+  PERFORM set_config('stage7.tranche36.owner_access_code',v_owner_access_code,TRUE);
+  PERFORM set_config('stage7.tranche36.owner_organizer_id',
+    '77777777-7777-4777-8777-777777777791',TRUE);
+
+  IF EXISTS (
+    SELECT 1 FROM public.competitions
+    WHERE slug='stage7-tranche36-outsider-must-not-insert'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_OUTSIDER_CREATE_LEFT_ROW';
+  END IF;
+END;
+$stage7_tranche36_organizer_serial_acceptance$;
+
+RESET ROLE;
+
+DO $stage7_tranche36_invite_hash_and_serial_postflight$
+DECLARE
+  v_owner_code text := current_setting('stage7.tranche36.owner_access_code',TRUE);
+  v_admin_code text := current_setting('stage7.tranche36.admin_access_code',TRUE);
+  v_owner_org uuid := nullif(current_setting('stage7.tranche36.owner_organizer_id',TRUE),'')::uuid;
+  v_admin_org uuid := nullif(current_setting('stage7.tranche36.admin_organizer_id',TRUE),'')::uuid;
+  v_owner_serial_id uuid := nullif(current_setting('stage7.tranche36.owner_serial_id',TRUE),'')::uuid;
+  v_foreign_serial_id uuid := nullif(current_setting('stage7.tranche36.foreign_serial_id',TRUE),'')::uuid;
+  v_owner_hash text;
+  v_admin_hash text;
+  v_owner_rotated_by uuid;
+  v_admin_rotated_by uuid;
+  v_owner_public_code text;
+  v_admin_public_code text;
+  v_owner_serial_status text;
+  v_foreign_serial_status text;
+BEGIN
+  IF v_owner_code IS NULL OR v_admin_code IS NULL
+     OR v_owner_org IS NULL OR v_admin_org IS NULL
+     OR v_owner_serial_id IS NULL OR v_foreign_serial_id IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_INVITE_POSTFLIGHT_SETTINGS_MISSING';
+  END IF;
+
+  SELECT code_hash,rotated_by INTO v_owner_hash,v_owner_rotated_by
+  FROM private.organizer_access_codes WHERE organizer_id=v_owner_org;
+  SELECT code_hash,rotated_by INTO v_admin_hash,v_admin_rotated_by
+  FROM private.organizer_access_codes WHERE organizer_id=v_admin_org;
+
+  IF v_owner_hash IS NULL OR v_owner_hash=v_owner_code
+     OR extensions.crypt(v_owner_code,v_owner_hash) IS DISTINCT FROM v_owner_hash
+     OR v_owner_rotated_by IS DISTINCT FROM 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_OWNER_INVITE_NOT_HASH_ONLY';
+  END IF;
+  IF v_admin_hash IS NULL OR v_admin_hash=v_admin_code
+     OR extensions.crypt(v_admin_code,v_admin_hash) IS DISTINCT FROM v_admin_hash
+     OR v_admin_rotated_by IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_INVITE_NOT_HASH_ONLY';
+  END IF;
+
+  SELECT access_code INTO v_owner_public_code FROM public.organizers WHERE id=v_owner_org;
+  SELECT access_code INTO v_admin_public_code FROM public.organizers WHERE id=v_admin_org;
+  IF v_owner_public_code IS DISTINCT FROM 'DEPRECATED'
+     OR v_admin_public_code IS DISTINCT FROM 'DEPRECATED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_LEGACY_PUBLIC_ACCESS_CODE_CHANGED';
+  END IF;
+
+  SELECT os.status INTO v_owner_serial_status
+  FROM public.organizer_serials os
+  WHERE os.id=v_owner_serial_id AND os.organizer_id=v_owner_org;
+  SELECT os.status INTO v_foreign_serial_status
+  FROM public.organizer_serials os
+  WHERE os.id=v_foreign_serial_id AND os.organizer_id=v_admin_org;
+  IF v_owner_serial_status IS DISTINCT FROM 'REVOKED'
+     OR v_foreign_serial_status IS DISTINCT FROM 'AVAILABLE' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_SERIAL_OWNER_BOUNDARY_FAILED:owner=%:foreign=%',
+      v_owner_serial_status,v_foreign_serial_status;
+  END IF;
+END;
+$stage7_tranche36_invite_hash_and_serial_postflight$;
+RESET ROLE;
+ROLLBACK;
+ THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE36_ADMIN_ACCESS_CODE_FORMAT_INVALID';
+  END IF;
 
   SELECT generated.id INTO v_foreign_serial_id
   FROM public.generate_organizer_serials(
