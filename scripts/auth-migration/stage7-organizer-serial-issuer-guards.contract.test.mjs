@@ -13,6 +13,9 @@ const triage = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIA
 const inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
 const baselineWorkflow = read(".github/workflows/auth-schema-baseline.yml");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
+const gate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
+assert.ok(gate.includes("163/202 exact signatures individually reviewed (39 remain)"),
+  "Audit gate must reflect the six newly accepted Tranche 36 signatures.");
 
 const targets = [
   {
@@ -61,6 +64,14 @@ const reviewDirectory = path.join(root, "docs/security");
 const acceptedReports = readdirSync(reviewDirectory)
   .filter((name) => /^AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE.*\.md$/i.test(name))
   .map((name) => ({ name, content: readFileSync(path.join(reviewDirectory, name), "utf8") }));
+const tranche36Report = acceptedReports.find((report) =>
+  report.name === "AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-36-2026-11-30.md"
+);
+assert.ok(tranche36Report, "Accepted Tranche 36 report must be present.");
+assert.ok(tranche36Report.content.includes("90/90 steps"));
+assert.ok(tranche36Report.content.includes("46475666288"));
+assert.ok(tranche36Report.content.includes("46475666726"));
+const priorAcceptedReports = acceptedReports.filter((report) => report !== tranche36Report);
 
 for (const target of targets) {
   const inv = inventory.functions.find((item) => item.signature === target.signature);
@@ -83,11 +94,13 @@ for (const target of targets) {
     "service_role=X/postgres",
   ], "Unexpected Production ACL inventory: " + target.name);
 
-  const duplicate = acceptedReports.find((report) =>
+  const duplicate = priorAcceptedReports.find((report) =>
     report.content.includes("`" + target.signature + "`")
   );
   assert.equal(duplicate, undefined,
-    "Tranche 36 must not increment a signature already accepted in " + duplicate?.name);
+    "Tranche 36 signature was already accepted before this tranche: " + target.signature);
+  assert.ok(tranche36Report.content.includes("`" + target.signature + "`"),
+    "Accepted Tranche 36 report is missing exact signature: " + target.signature);
 
   assert.ok(draft.includes(target.sourceMd5), "Missing source fingerprint preflight: " + target.name);
   assert.ok(draft.includes(target.definitionMd5), "Missing definition fingerprint preflight: " + target.name);
