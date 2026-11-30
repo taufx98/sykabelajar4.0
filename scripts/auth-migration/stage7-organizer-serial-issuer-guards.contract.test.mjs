@@ -201,7 +201,7 @@ for (const marker of [
 }
 assert.ok(regression.includes("OR v_admin_owner_access_code !~ '^[a-f0-9]{10}$' THEN"),
   "Admin access-code runtime assertion must be a complete PL/pgSQL condition.");
-assert.ok(regression.includes("END IF;\\n\\n  SELECT generated.id INTO v_foreign_serial_id"),
+assert.match(regression, /END IF;\\s+SELECT generated\\.id INTO v_foreign_serial_id/,
   "Admin access-code validation must close before the foreign-organizer serial fixture.");
 
 assert.ok(regression.trimEnd().endsWith("ROLLBACK;"),
