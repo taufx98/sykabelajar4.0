@@ -33,6 +33,7 @@ DECLARE
   v_search_path text;
   v_language text;
   v_acl_entries integer;
+  v_acl_bad_entries integer;
 BEGIN
   FOR v_expected IN
     SELECT * FROM (VALUES
@@ -53,8 +54,16 @@ BEGIN
            p.prosecdef,
            coalesce(array_to_string(p.proconfig, ', '),''),
            l.lanname,
-           cardinality(p.proacl)
-      INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries
+           cardinality(p.proacl),
+           (SELECT count(*) FILTER (
+             WHERE acl.grantee = 0
+                OR pg_catalog.pg_get_userbyid(acl.grantee) NOT IN ('postgres','authenticated','service_role')
+                OR pg_catalog.pg_get_userbyid(acl.grantor) <> 'postgres'
+                OR acl.privilege_type <> 'EXECUTE'
+                OR acl.is_grantable
+           )
+            FROM pg_catalog.aclexplode(p.proacl) acl)
+      INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_language l ON l.oid=p.prolang
     WHERE p.oid=v_oid;
@@ -66,12 +75,13 @@ BEGIN
        OR v_search_path IS DISTINCT FROM v_expected.search_path
        OR v_language IS DISTINCT FROM 'plpgsql'
        OR v_acl_entries IS DISTINCT FROM 3
+       OR coalesce(v_acl_bad_entries,1) <> 0
        OR NOT pg_catalog.has_function_privilege('authenticated',v_oid,'EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role',v_oid,'EXECUTE')
        OR pg_catalog.has_function_privilege('anon',v_oid,'EXECUTE')
        OR NOT pg_catalog.has_function_privilege('postgres',v_oid,'EXECUTE') THEN
-      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%',
-        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries;
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_bad_entries=%',
+        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries;
     END IF;
   END LOOP;
 END;
