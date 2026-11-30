@@ -6905,5 +6905,5 @@ BEGIN
   END IF;
 END;
 $stage7_tranche36_invite_hash_and_serial_postflight$;
-
+RESET ROLE;
 ROLLBACK;
