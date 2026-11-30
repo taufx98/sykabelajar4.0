@@ -21,6 +21,7 @@ DECLARE
   v_acl_count integer;
   v_acl_invalid integer;
   v_public_execute_count integer;
+  v_anon_direct_execute_count integer;
 BEGIN
   FOR v_expected IN
     SELECT * FROM (VALUES
@@ -118,8 +119,15 @@ BEGIN
           AND acl.privilege_type = 'EXECUTE'
           AND NOT acl.is_grantable
           AND grantor.rolname = 'postgres'
+      )::integer,
+      count(*) FILTER (
+        WHERE grantee.rolname = 'anon'
+          AND acl.privilege_type = 'EXECUTE'
+          AND NOT acl.is_grantable
+          AND grantor.rolname = 'postgres'
       )::integer
-    INTO v_acl_count, v_acl_invalid, v_public_execute_count
+    INTO v_acl_count, v_acl_invalid, v_public_execute_count,
+         v_anon_direct_execute_count
     FROM pg_catalog.pg_proc p
     CROSS JOIN LATERAL pg_catalog.aclexplode(
       coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
@@ -128,23 +136,26 @@ BEGIN
     JOIN pg_catalog.pg_roles grantor ON grantor.oid = acl.grantor
     WHERE p.oid = v_oid;
 
-    -- The schema-only export restores a default PUBLIC EXECUTE entry for
-    -- non-Auth application RPCs. Accept only that exact one-entry delta;
-    -- direct anon grants or any other ACL drift remain fatal.
+    -- The schema-only restore may add one default browser EXECUTE entry.
+    -- Accept only the exact Production ACL or one postgres-granted,
+    -- non-grantable EXECUTE entry for PUBLIC or anon. Both are revoked below.
     IF NOT (
          (v_acl_count = 3 AND v_acl_invalid = 0
           AND v_public_execute_count = 0
+          AND v_anon_direct_execute_count = 0
           AND NOT pg_catalog.has_function_privilege('anon', v_oid, 'EXECUTE'))
          OR
          (v_acl_count = 4 AND v_acl_invalid = 1
-          AND v_public_execute_count = 1
+          AND v_public_execute_count + v_anon_direct_execute_count = 1
+          AND (v_public_execute_count = 1 OR v_anon_direct_execute_count = 1)
           AND pg_catalog.has_function_privilege('anon', v_oid, 'EXECUTE'))
        )
        OR NOT pg_catalog.has_function_privilege('authenticated', v_oid, 'EXECUTE')
        OR NOT pg_catalog.has_function_privilege('service_role', v_oid, 'EXECUTE') THEN
       RAISE EXCEPTION
-        'STAGE7_TRANCHE36_FUNCTION_ACL_DRIFT:%:count=%:invalid=%:public=%:anon=%:authenticated=%:service_role=%',
+        'STAGE7_TRANCHE36_FUNCTION_ACL_DRIFT:%:count=%:invalid=%:public=%:anon_direct=%:anon_effective=%:authenticated=%:service_role=%',
         v_expected.signature, v_acl_count, v_acl_invalid, v_public_execute_count,
+        v_anon_direct_execute_count,
         pg_catalog.has_function_privilege('anon', v_oid, 'EXECUTE'),
         pg_catalog.has_function_privilege('authenticated', v_oid, 'EXECUTE'),
         pg_catalog.has_function_privilege('service_role', v_oid, 'EXECUTE');
@@ -157,12 +168,12 @@ $stage7_tranche36_organizer_serial_fingerprint_preflight$;
 -- disposable restore adds by default. Production's pinned ACL is exactly
 -- postgres, authenticated and service_role; the postflight below enforces
 -- that final state and rejects anon/PUBLIC access.
-REVOKE EXECUTE ON FUNCTION public.create_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text,text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.transition_competition(uuid,public.competition_status,text) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.generate_organizer_serials(uuid,integer) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.revoke_organizer_serial(uuid) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.rotate_organizer_access_code(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.create_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.transition_competition(uuid,public.competition_status,text) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.generate_organizer_serials(uuid,integer) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.revoke_organizer_serial(uuid) FROM PUBLIC, anon;
+REVOKE EXECUTE ON FUNCTION public.rotate_organizer_access_code(uuid) FROM PUBLIC, anon;
 
 -- Issuer-first competition creation. Organizer/plan checks and writes happen
 -- only after the exact Better Auth issuer and UUID identity are established.
