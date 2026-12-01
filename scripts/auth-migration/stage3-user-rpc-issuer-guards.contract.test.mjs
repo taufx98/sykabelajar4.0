@@ -341,4 +341,68 @@ for (const marker of [
 assert.match(tranche38, /Cumulative accepted count:\*\* remains \*\*163\/202/);
 assert.match(tranche38, /Do \*\*not\*\* increase the cumulative manual-review count from 163\/202/);
 
+
+const tranche39 = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-39-2026-12-01.md");
+const collectiveHistoryPage = read("src/pages/CollectiveHistoryPage.tsx");
+const myDashboard = definitionsFor(supplemental, "list_my_competition_dashboard")[0] ?? "";
+const myParticipantCore = definitionsFor(supplemental, "list_my_participant_core")[0] ?? "";
+const myClaimedCollectiveHistory = definitionsFor(supplemental, "list_my_claimed_collective_history")[0] ?? "";
+const tranche39Targets = [
+  {signature:"list_my_competition_dashboard()",sourceMd5:"935735851888170379f0ab66b07a9d0f",definitionMd5:"5c545ff9ba45ce32f8349a1e74789c32"},
+  {signature:"list_my_participant_core()",sourceMd5:"23f6c90e3b17b5f96e246fca91209ae6",definitionMd5:"7a1f4217601bee77be2583e247afbe5a"},
+  {signature:"list_my_claimed_collective_history()",sourceMd5:"b6001e7c051d62561a02b3f0b254df0a",definitionMd5:"b4a55196fc3100733e242a1d283bef37"},
+];
+for (const target of tranche39Targets) {
+  const entry = triage.functions.find((f) => f.signature === target.signature);
+  assert.ok(entry, "Tranche 39 signature missing from immutable Production triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5,
+    "Tranche 39 Production source fingerprint drift: " + target.signature);
+  assert.ok(tranche39.includes("`" + target.signature + "`"),
+    "Tranche 39 report missing exact signature: " + target.signature);
+  assert.ok(tranche39.includes(target.sourceMd5) && tranche39.includes(target.definitionMd5),
+    "Tranche 39 report must pin both Production fingerprints: " + target.signature);
+  assert.ok(regression.includes("'public." + target.signature + "'"),
+    "Stage 3 runtime issuer matrix missing: " + target.signature);
+}
+
+for (const [name, definition] of [
+  ["list_my_competition_dashboard", myDashboard],
+  ["list_my_participant_core", myParticipantCore],
+]) {
+  assert.ok(definition, "Missing personal RPC replacement: " + name);
+  assert.match(definition, /v_uid uuid;/i,
+    name + " must not resolve auth.uid() in DECLARE before the issuer guard");
+  const issuerPosition = definition.indexOf("private.current_user_is_better_auth()");
+  const uidPosition = definition.indexOf("v_uid := auth.uid()");
+  assert.ok(issuerPosition >= 0 && uidPosition > issuerPosition,
+    name + " must validate issuer before resolving auth.uid()");
+}
+assert.match(myDashboard, /r\.user_id\s*=\s*v_uid/i);
+assert.match(myDashboard, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
+assert.match(myDashboard, /cp\.user_id\s*=\s*v_uid/i);
+assert.match(myDashboard, /a1\.is_preview\s*=\s*false/i);
+assert.match(myDashboard, /a1\.status\s*=\s*'FINALIZED'[\s\S]*?a1\.is_preview\s*=\s*false/i);
+assert.match(myDashboard, /when latest_finalized.id is not null[\s\S]*?c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\)[\s\S]*?then latest_finalized.score/i);
+
+assert.match(myParticipantCore, /private.current_user_is_better_auth()[\s\S]*?v_uid := auth.uid()/i);
+assert.match(myParticipantCore, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
+assert.match(myParticipantCore, /a1\.is_preview\s*=\s*false/i);
+assert.match(myParticipantCore, /c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\) then a.score/i);
+assert.match(myParticipantCore, /cert\.canonical_participant_id\s*=\s*p\.id/i);
+
+assert.ok(myClaimedCollectiveHistory, "Missing claimed collective-history RPC replacement");
+assert.ok(
+  myClaimedCollectiveHistory.indexOf("private.current_user_is_better_auth()") <
+    myClaimedCollectiveHistory.indexOf("auth.uid()"),
+  "Claimed collective history must verify issuer before resolving auth.uid()");
+assert.match(myClaimedCollectiveHistory, /cp\.user_id\s*=\s*auth\.uid\(\)/i);
+assert.match(myClaimedCollectiveHistory, /a1\.is_preview\s*=\s*false/i);
+assert.match(myClaimedCollectiveHistory, /a.status::text = 'FINALIZED'[\s\S]*?c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\)/i);
+assert.match(myClaimedCollectiveHistory, /a.score[\s\S]*?else null::numeric/i);
+assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.verification_code/,
+  "Collective history UI must not display verification links before PUBLISHED");
+
+assert.match(tranche39, /Cumulative accepted count:\*\* remains \*\*163\/202/);
+assert.match(tranche39, /Related function held out[\s\S]*?list_teacher_collective_participants\(uuid\)/i);
+
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
