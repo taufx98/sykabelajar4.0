@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 37, Tranche 38, Tranche 39 and Tranche 40 are pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 1 December 2026; 177/202 exact signatures individually reviewed (25 remain); Tranches 37–40 accepted on their exact protected baseline gates; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -611,3 +611,19 @@ The manual-review count stays at **163/202** until the corrected exact-merge pro
 
 
 Read-only Production catalog verification for this step-72 follow-up confirms the immutable original `prosrc` MD5s as `5f54d0513fb6e67d45844c3ea0a49038` for `provision_collective_registration(uuid)` and `a89af37ac040d26d84748b00ff8a9897` for `regenerate_collective_participant_password(uuid)`. These values match the 21 November triage. The previous portal migration preflight values `1ae119...` and `0f9a8...` were not the immutable Production fingerprints; the contract now separates these true Production values from the exact post-Stage-3 hashes `0707e4468a112a5b817d0105e2619ff7` and `c6a17167092fd6735a6f62d147eea3a7`.
+
+
+## Protected acceptance — Tranches 37–40 — 1 December 2026
+
+The exact-merge protected Auth Production Schema Baseline [#46683203389](https://github.com/taufx98/sykabelajar4.0/actions/runs/46683203389), commit `e8ab67d8bbf3f481b96aa678e9db89b228ed93c8`, passed the tranche-specific acceptance gates:
+
+- Step 51 — applied the remaining Stage 3 Better Auth user-bound SECURITY DEFINER issuer guards on the disposable restore.
+- Step 54 — applied the Stage 7 owner-scoped payment issuer guards on the disposable restore.
+- Step 55 — verified the Stage 7 post-Stage-3 user RPC issuer guards and exact ACL restoration.
+- Step 56 — ran the Stage 7 post-Stage-3 user RPC issuer acceptance regression.
+
+All four steps completed successfully on that exact merge commit. Therefore Tranche 37 (5 signatures), Tranche 38 (5), Tranche 39 (3), and Tranche 40 (1) are accepted: **14 additional exact signatures**, raising cumulative accepted manual review from 163/202 to **177/202 (87.6%); 25 remain**.
+
+The same baseline later failed at step 72 in the separate collective portal password-lookup migration because it expected a pre-Stage-3 source hash and its replacement RPCs reintroduced declaration-time UID resolution. That later failure does not undo the already-passed tranche-specific gates 51 and 54–56. The correction is PR #416, merged as commit `d6bcc2232c7b0a50815cc974935aef1702c88dac`; protected baseline [#46698104232](https://github.com/taufx98/sykabelajar4.0/actions/runs/46698104232) is rerunning against that commit.
+
+The cumulative manual-review count is distinct from the all-202 final activation manifest. The manifest remains `status: blocked` with `reviewedAuthenticatedFunctionCount: 0` until every signature is classified and the full activation evidence is complete. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts, or user data were changed.
