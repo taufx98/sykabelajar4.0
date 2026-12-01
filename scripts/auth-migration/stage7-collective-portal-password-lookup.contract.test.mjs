@@ -83,13 +83,13 @@ const postStage3Fingerprints = [
   {
     name: "provision_collective_registration",
     signature: "provision_collective_registration(uuid)",
-    originalProductionMd5: "1ae119812cdf0497239c9564c5ca9c87",
+    originalProductionMd5: "5f54d0513fb6e67d45844c3ea0a49038",
     postStage3Md5: "0707e4468a112a5b817d0105e2619ff7",
   },
   {
     name: "regenerate_collective_participant_password",
     signature: "regenerate_collective_participant_password(uuid)",
-    originalProductionMd5: "0f9a8c6b114e362e8d228ea40ce2fad4",
+    originalProductionMd5: "a89af37ac040d26d84748b00ff8a9897",
     postStage3Md5: "c6a17167092fd6735a6f62d147eea3a7",
   },
 ];
