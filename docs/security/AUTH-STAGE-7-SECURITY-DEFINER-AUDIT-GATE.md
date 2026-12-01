@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 38 is pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 38 and Tranche 39 are pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -511,3 +511,12 @@ Five additional user-bound SECURITY DEFINER signatures were reviewed against the
 The exact Production source and `pg_get_functiondef` fingerprints, owner, language, return type, `search_path`, and three-role ACL are recorded in [Tranche 38](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-38-2026-12-01.md). A review found that the supplemental Stage 3 replacement for `register_for_competition()` reverted the verified-referrer check to legacy `auth.users.email_confirmed_at` even though the identity-root design stores trusted verification in `private.app_users.email_verified_at` and expressly forbids Better Auth shadow rows in `auth.users`. The draft now checks `identity_origin='better_auth'` and the projected verified-email timestamp. The disposable regression adds positive verified-referrer attribution, negative unverified-referrer behavior, and no-shadow-account assertions.
 
 **This tranche is not yet accepted and does not change the cumulative count.** Keep the accepted count at **163/202** (39 remaining) until the updated branch is merged and the protected Auth Production Schema Baseline passes on that exact merge, including the updated Stage 3 registration/referral regression. Earlier 90/90 baseline #46475666288 predates this tranche and is not evidence for these changes. The canonical all-202 manifest remains blocked; Production DB2 remains **NO-GO**. All Production queries for Tranche 38 were SELECT-only.
+
+
+## Tranche 39 personal-read review — 1 December 2026 (pending acceptance)
+
+Three exact user-owned read RPCs have been reviewed against the immutable Production triage and read-only Production catalog: `list_my_competition_dashboard()`, `list_my_participant_core()`, and `list_my_claimed_collective_history()`. Fingerprints and the complete ownership/result-publication review are recorded in [Tranche 39](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-39-2026-12-01.md). The Stage 3 draft now checks the Better Auth issuer before resolving `auth.uid()` in the first two functions. Static contracts pin the three Production fingerprints, exact owner filters, preview-attempt exclusion, and publication-state score handling. The existing Stage 3 68-function issuer matrix includes all three exact signatures.
+
+`list_teacher_collective_participants(uuid)` is deliberately held out: its manager filter is present, but it lacks the active teacher/Admin role gate and exposes the latest attempt score without excluding preview attempts or waiting for result publication. The live monitoring UI consumes those fields, so the intended monitoring policy must be resolved before any modification or acceptance.
+
+**Tranche 39 is not accepted.** Keep the cumulative accepted count at **163/202** until the protected baseline passes on the exact merge commit. Tranche 38 is also pending that protected post-merge baseline. Production DB2 remains **NO-GO**.
