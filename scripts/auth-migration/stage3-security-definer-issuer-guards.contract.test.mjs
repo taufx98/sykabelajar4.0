@@ -2165,27 +2165,47 @@ for (const target of tranche25Targets) {
 }
 
 const tranche25ClaimAndComplete = tranche25ExtractFunction(tranche25UserDraft, "claim_and_complete_daily_task");
-assert.match(tranche25ClaimAndComplete, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimAndComplete, /u uuid;/i);
+assert.ok(
+  tranche25ClaimAndComplete.indexOf("private.current_user_is_better_auth()") <
+    tranche25ClaimAndComplete.indexOf("u := auth.uid()"),
+  "claim_and_complete_daily_task must resolve caller identity only after the Better Auth issuer guard",
+);
 assert.match(tranche25ClaimAndComplete, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
 assert.match(tranche25ClaimAndComplete, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date/i);
 assert.match(tranche25ClaimAndComplete, /INSERT INTO public\.daily_task_claims\(task_id, user_id, claim_date, status\)\s+VALUES \(p_task_id, u,/i);
 assert.match(tranche25ClaimAndComplete, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
 
 const tranche25Checkin = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_checkin");
-assert.match(tranche25Checkin, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25Checkin, /u uuid;/i);
+assert.ok(
+  tranche25Checkin.indexOf("private.current_user_is_better_auth()") <
+    tranche25Checkin.indexOf("u := auth.uid()"),
+  "claim_daily_checkin must resolve caller identity only after the Better Auth issuer guard",
+);
 assert.match(tranche25Checkin, /p_date IS DISTINCT FROM v_today/i);
 assert.match(tranche25Checkin, /WHERE user_id = u AND checkin_date = p_date/i);
 assert.match(tranche25Checkin, /VALUES \(\s*u,\s*p_date,/i);
 assert.match(tranche25Checkin, /VALUES \(u, 'DAILY_CHECKIN'/i);
 
 const tranche25ClaimTask = tranche25ExtractFunction(tranche25UserDraft, "claim_daily_task");
-assert.match(tranche25ClaimTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25ClaimTask, /u uuid;/i);
+assert.ok(
+  tranche25ClaimTask.indexOf("private.current_user_is_better_auth()") <
+    tranche25ClaimTask.indexOf("u := auth.uid()"),
+  "claim_daily_task must resolve caller identity only after the Better Auth issuer guard",
+);
 assert.match(tranche25ClaimTask, /private\.is_daily_task_eligible\(u, p_task_id, v_claim_date\)/i);
 assert.match(tranche25ClaimTask, /WHERE task_id = p_task_id AND user_id = u/i);
 assert.match(tranche25ClaimTask, /VALUES \(p_task_id, u, v_claim_date, 'CLAIMED'\)/i);
 
 const tranche25CompleteTask = tranche25ExtractFunction(tranche25UserDraft, "complete_daily_task");
-assert.match(tranche25CompleteTask, /u uuid := auth\.uid\(\)/i);
+assert.match(tranche25CompleteTask, /u uuid;/i);
+assert.ok(
+  tranche25CompleteTask.indexOf("private.current_user_is_better_auth()") <
+    tranche25CompleteTask.indexOf("u := auth.uid()"),
+  "complete_daily_task must resolve caller identity only after the Better Auth issuer guard",
+);
 assert.match(tranche25CompleteTask, /WHERE task_id = p_task_id\s+AND user_id = u\s+AND claim_date = v_claim_date\s+FOR UPDATE/i);
 assert.match(tranche25CompleteTask, /VALUES \(u, 'DAILY_TASK_COMPLETED'/i);
 assert.match(tranche25CompleteTask, /already', true/i);
