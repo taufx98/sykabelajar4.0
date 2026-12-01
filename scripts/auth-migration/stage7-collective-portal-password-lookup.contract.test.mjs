@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,8 @@ const read = (p) => readFileSync(path.join(root, p), "utf8");
 const migration = read("supabase/migrations/20261123020000_stage7_harden_collective_portal_password_lookup.sql");
 const regression = read("scripts/auth-migration/stage7-collective-portal-password-lookup-regression.sql");
 const workflow = read(".github/workflows/auth-schema-baseline.yml");
+const stage3UserRpcDraft = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const stage7Triage = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"));
 
 const helper = migration.match(
   /CREATE FUNCTION private\.collective_portal_password_lookup_key\(p_password text\)[\s\S]*?\$function\$;/i,
@@ -44,8 +47,8 @@ assert.match(migration, /STAGE7_PORTAL_LOOKUP_STAGE3_BETTER_AUTH_ISSUER_GUARD_MI
 
 const expectedSourceFingerprints = [
   "e4a007bcd32d3d135ccb48df8636bbd0",
-  "1ae119812cdf0497239c9564c5ca9c87",
-  "0f9a8c6b114e362e8d228ea40ce2fad4",
+  "0707e4468a112a5b817d0105e2619ff7",
+  "c6a17167092fd6735a6f62d147eea3a7",
   "4561302b0ce91bbf252daf1dc2f88553",
 ];
 for (const fingerprint of expectedSourceFingerprints) {
@@ -74,6 +77,40 @@ const functions = [
     lookup: /private\.collective_portal_password_lookup_key\(coalesce\(p_password,''\)\)/,
   },
 ];
+
+
+const postStage3Fingerprints = [
+  {
+    name: "provision_collective_registration",
+    signature: "provision_collective_registration(uuid)",
+    originalProductionMd5: "1ae119812cdf0497239c9564c5ca9c87",
+    postStage3Md5: "0707e4468a112a5b817d0105e2619ff7",
+  },
+  {
+    name: "regenerate_collective_participant_password",
+    signature: "regenerate_collective_participant_password(uuid)",
+    originalProductionMd5: "0f9a8c6b114e362e8d228ea40ce2fad4",
+    postStage3Md5: "c6a17167092fd6735a6f62d147eea3a7",
+  },
+];
+for (const entry of postStage3Fingerprints) {
+  const sourceStart = stage3UserRpcDraft.indexOf(
+    "CREATE OR REPLACE FUNCTION public." + entry.name + "(",
+  );
+  const bodyStart = stage3UserRpcDraft.indexOf("AS $function$", sourceStart);
+  const bodyEnd = stage3UserRpcDraft.indexOf("$function$;", bodyStart);
+  assert.ok(sourceStart >= 0 && bodyStart >= 0 && bodyEnd > bodyStart,
+    "Missing exact Stage 3 replacement body for " + entry.name);
+  const body = stage3UserRpcDraft.slice(bodyStart + "AS $function$".length, bodyEnd);
+  assert.equal(createHash("md5").update(body, "utf8").digest("hex"), entry.postStage3Md5,
+    "Stage 3 post-issuer fingerprint drifted for " + entry.name);
+  assert.ok(migration.includes(entry.postStage3Md5),
+    "Portal migration must preflight the post-Stage-3 body for " + entry.name);
+  const original = stage7Triage.functions.find((fn) => fn.signature === entry.signature);
+  assert.ok(original, "Missing immutable Production inventory signature: " + entry.signature);
+  assert.equal(original.sourceMd5, entry.originalProductionMd5,
+    "Immutable Production source fingerprint changed for " + entry.name);
+}
 
 for (const fn of functions) {
   assert.ok(fn.source, "missing function replacement: " + fn.signature);
@@ -111,6 +148,24 @@ assert.match(functions[1].source, /private\.current_user_is_better_auth\(\)/);
 assert.match(functions[1].source, /BETTER_AUTH_ISSUER_REQUIRED/);
 assert.match(functions[2].source, /private\.current_user_is_better_auth\(\)/);
 assert.match(functions[2].source, /BETTER_AUTH_ISSUER_REQUIRED/);
+
+for (const [name, fn] of [
+  ["provision_collective_registration", functions[1]],
+  ["regenerate_collective_participant_password", functions[2]],
+]) {
+  const beginIndex = fn.source.search(/\\bBEGIN\\b/i);
+  assert.ok(beginIndex >= 0, "missing executable block: " + name);
+  const declaration = fn.source.slice(0, beginIndex);
+  assert.match(declaration, /v_uid uuid;/i,
+    name + " must declare caller UID without an initializer");
+  assert.doesNotMatch(declaration, /auth\\.uid\\s*\\(/i,
+    name + " must not resolve caller identity in DECLARE");
+  const issuerPosition = fn.source.indexOf("private.current_user_is_better_auth()");
+  const identityPosition = fn.source.toLowerCase().indexOf("v_uid := auth.uid()");
+  assert.ok(issuerPosition >= 0 && identityPosition > issuerPosition,
+    name + " must resolve auth.uid() only after Better Auth issuer validation");
+}
+
 assert.match(functions[1].source, /substr\(encode\(gen_random_bytes\(16\),'hex'\),1,22\)/);
 assert.match(functions[2].source, /substr\(encode\(gen_random_bytes\(16\),'hex'\),1,22\)/);
 
