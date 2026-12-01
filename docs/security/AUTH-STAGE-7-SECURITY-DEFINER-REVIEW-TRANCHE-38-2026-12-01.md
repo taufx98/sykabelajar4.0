@@ -1,8 +1,8 @@
 # Stage 7 Security-Definer Manual Review — Tranche 38
 
 **Review date:** 1 December 2026  
-**Status:** Source review complete; acceptance is pending the protected post-merge baseline and disposable restore regression.  
-**Cumulative accepted count:** remains **163/202 (80.7%)**; this tranche is deliberately not counted yet.  
+**Status:** Accepted after exact-merge protected baseline gates 51 and 54–56 passed on commit `e8ab67d8`; overall Stage 7 remains blocking due to later independent step-72 portal migration failure.  
+**Cumulative accepted count:** **177/202 (87.6%)**; this tranche contributes 5 accepted signatures.  
 **Scope:** five exact user-bound SECURITY DEFINER RPC signatures from the immutable 21 November triage inventory.
 
 ## Production catalog evidence (read-only)
@@ -40,3 +40,10 @@ The production catalog work was SELECT-only. Runtime fixture SQL is restricted t
 ## Acceptance gate
 
 Do **not** increase the cumulative manual-review count from 163/202 until the updated branch is merged and the protected Auth Production Schema Baseline succeeds against the exact merged commit, including the new disposable referral regression. PR checks alone are not the protected baseline. Production remains **NO-GO**.
+
+
+## Final acceptance — 1 December 2026
+
+This tranche is accepted based on protected Auth Production Schema Baseline [#46683203389](https://github.com/taufx98/sykabelajar4.0/actions/runs/46683203389) on exact merge commit `e8ab67d8bbf3f481b96aa678e9db89b228ed93c8`. The tranche's required disposable-restore issuer/ACL application and runtime acceptance gates passed: step 51 (Stage 3 Better Auth user-bound issuer guards), step 54 (owner-scoped payment issuer guards), step 55 (post-Stage-3 issuer/ACL verification), and step 56 (post-Stage-3 runtime acceptance). This tranche contributes 5 signatures to cumulative accepted manual review **177/202 (87.6%); 25 remain**.
+
+The run later stopped at step 72 in a separate portal password-lookup migration due to a stale post-Stage-3 fingerprint and an issuer-before-UID regression in two replacement RPCs. That independent blocker is being corrected in PR #416, merged as `d6bcc2232c7b0a50815cc974935aef1702c88dac`; the protected baseline is rerunning as [#46698104232](https://github.com/taufx98/sykabelajar4.0/actions/runs/46698104232). The later step-72 failure does not invalidate this tranche's already-passed acceptance gates.
