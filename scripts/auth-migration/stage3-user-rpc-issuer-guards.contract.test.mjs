@@ -382,7 +382,7 @@ assert.match(myDashboard, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=
 assert.match(myDashboard, /cp\.user_id\s*=\s*v_uid/i);
 assert.match(myDashboard, /a1\.is_preview\s*=\s*false/i);
 assert.match(myDashboard, /a1\.status\s*=\s*'FINALIZED'[\s\S]*?a1\.is_preview\s*=\s*false/i);
-assert.match(myDashboard, /latest_finalized.score[\s\S]*?c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED')/i);
+assert.match(myDashboard, /when latest_finalized.id is not null[\s\S]*?c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\)[\s\S]*?then latest_finalized.score/i);
 
 assert.match(myParticipantCore, /private.current_user_is_better_auth()[\s\S]*?v_uid := auth.uid()/i);
 assert.match(myParticipantCore, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
