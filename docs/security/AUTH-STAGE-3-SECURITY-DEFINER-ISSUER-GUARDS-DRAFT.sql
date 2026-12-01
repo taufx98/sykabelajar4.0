@@ -2240,6 +2240,77 @@ AS $function$
   LIMIT 1;
 $function$;
 
+-- Exact Production fingerprint/metadata/ACL preflight for get_follow_status.
+-- This runs before CREATE OR REPLACE and only on the protected disposable restore.
+DO $get_follow_status_production_preflight$
+DECLARE
+  v_oid oid;
+  v_source_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_search_path text[];
+  v_language text;
+  v_return_type text;
+  v_acl_entries text[];
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.get_follow_status(uuid,uuid)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE3_GET_FOLLOW_STATUS_PRODUCTION_RPC_MISSING';
+  END IF;
+
+  SELECT
+    md5(p.prosrc),
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    p.proconfig,
+    l.lanname,
+    pg_catalog.pg_get_function_result(p.oid),
+    COALESCE((
+      SELECT array_agg(
+        (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+        || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor)
+        || CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+        ORDER BY
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+          a.privilege_type,
+          pg_catalog.pg_get_userbyid(a.grantor)
+      )
+      FROM pg_catalog.aclexplode(
+        COALESCE(p.proacl, pg_catalog.acldefault('f',p.proowner))
+      ) a
+    ), ARRAY[]::text[])
+  INTO
+    v_source_md5,
+    v_owner,
+    v_security_definer,
+    v_search_path,
+    v_language,
+    v_return_type,
+    v_acl_entries
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+  WHERE p.oid=v_oid;
+
+  IF v_source_md5 IS DISTINCT FROM '25e2d0beb48a56189c76476fa8dc5846'
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_search_path IS DISTINCT FROM ARRAY['search_path=public']::text[]
+     OR v_language IS DISTINCT FROM 'plpgsql'
+     OR v_return_type IS DISTINCT FROM 'text'
+     OR v_acl_entries IS DISTINCT FROM ARRAY[
+       'PUBLIC=EXECUTE/postgres',
+       'anon=EXECUTE/postgres',
+       'authenticated=EXECUTE/postgres',
+       'postgres=EXECUTE/postgres',
+       'service_role=EXECUTE/postgres'
+     ]::text[] THEN
+    RAISE EXCEPTION
+      'STAGE3_GET_FOLLOW_STATUS_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:hash=%:owner=%:definer=%:search_path=%:language=%:return=%:acl=%',
+      v_source_md5,v_owner,v_security_definer,v_search_path,v_language,v_return_type,v_acl_entries;
+  END IF;
+END;
+$get_follow_status_production_preflight$;
+
 CREATE OR REPLACE FUNCTION public.get_follow_status(
   p_follower_id uuid,
   p_following_id uuid
@@ -2251,9 +2322,14 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
-  v_uid uuid := (SELECT auth.uid());
+  v_uid uuid;
 BEGIN
-  IF v_uid IS NULL OR NOT private.current_user_is_better_auth() THEN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
 
