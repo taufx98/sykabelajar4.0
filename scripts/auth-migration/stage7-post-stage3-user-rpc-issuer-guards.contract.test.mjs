@@ -20,8 +20,8 @@ const workflow = read(".github/workflows/auth-schema-baseline.yml");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
 
 const targets = [
-  { signature: "create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)", productionMd5: "8efe8ac377bf4eb71698eee52c61d03c", postStage3Md5: "846e2104e70e2ac3cc4c39003f4dc5aa", searchPath: "search_path=public, private, pg_catalog" },
-  { signature: "create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)", productionMd5: "55e3959c23dfc492155807f230ed16e4", postStage3Md5: "b6854e75a8f23404f42179ebfb99a412", searchPath: "search_path=\"\"" },
+  { signature: "create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)", productionMd5: "8efe8ac377bf4eb71698eee52c61d03c", postStage3Md5: "98b2dd967c7fdd822604067d5f6569f2", searchPath: "search_path=public, private, pg_catalog" },
+  { signature: "create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)", productionMd5: "55e3959c23dfc492155807f230ed16e4", postStage3Md5: "6bd26dfc3c2ea74a5aeda234723dbbc4", searchPath: "search_path=\"\"" },
   { signature: "create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[])", productionMd5: "ed717139d1d9ec7053e25064b928bdf8", postStage3Md5: "b6f489a29525d0c893aca3f047ca2795", searchPath: "search_path=\"\"" },
   { signature: "create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[])", productionMd5: "01148b79df5aaa2556c80cbb63a71c68", postStage3Md5: "65fc84c1ca725a2746a66dc67a6299e3", searchPath: "search_path=\"\"" },
   { signature: "create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])", productionMd5: "b3ff32e6f6ba86b371221a987ec9015a", postStage3Md5: "ea2fdde9078f369313a6a7a6928223f5", searchPath: "search_path=\"\"" },
@@ -53,6 +53,14 @@ function extractTranche37Definition(target) {
 }
 
 const extractTranche37Body = (target) => extractTranche37Definition(target).body;
+
+for (const target of targets.slice(0, 2)) {
+  const body = extractFunctionBody(stage3UserRpcDraft, target.signature);
+  const beginAt = body.toLowerCase().indexOf("begin");
+  assert.ok(beginAt >= 0, "Stage 3 body has no BEGIN: " + target.signature);
+  assert.ok(!body.slice(0, beginAt).toLowerCase().includes("auth.uid()"),
+    "Caller identity must not resolve in a PL/pgSQL declaration initializer: " + target.signature);
+}
 
 for (const target of tranche37Targets) {
   assert.ok(draft.includes(target.signature), "Missing exact Tranche 37 signature: " + target.signature);
@@ -152,10 +160,13 @@ for (const target of targets) {
   const digest = createHash("md5").update(body, "utf8").digest("hex");
   assert.equal(digest, target.postStage3Md5,
     "Stage 3 issuer replacement changed after its preflight fingerprint was reviewed: " + target.signature);
-  assert.ok(body.includes("private.current_user_is_better_auth()"),
-    "Stage 3 replacement must already include the Better Auth issuer check: " + target.signature);
+  const issuerAt = body.indexOf("private.current_user_is_better_auth()");
+  const uidAt = body.toLowerCase().indexOf("auth.uid()");
+  assert.ok(issuerAt >= 0, "Stage 3 replacement must already include the Better Auth issuer check: " + target.signature);
   assert.ok(body.includes("'BETTER_AUTH_ISSUER_REQUIRED'"),
     "Stage 3 replacement must fail closed for a legacy issuer: " + target.signature);
+  assert.ok(uidAt >= 0 && issuerAt < uidAt,
+    "Stage 3 issuer guard must execute before auth.uid() resolves identity: " + target.signature);
 }
 
 for (const marker of [
@@ -187,6 +198,11 @@ assert.doesNotMatch(draft, /DO \$stage7_post_stage3_user_rpc_patch\$/,
   "Stage 3 owns four of the five reviewed Tranche 37 RPCs; this Stage 7 draft installs only the remaining eligibility guard.");
 assert.ok(draft.includes("md5(v_source) IS DISTINCT FROM v_expected.source_md5"),
   "Postflight must preserve each exact post-Stage-3 function body.");
+
+assert.ok(draft.includes("pg_catalog.strpos(v_source, 'auth.uid()') = 0"),
+  "Postflight must require auth.uid() in each user-bound RPC.");
+assert.ok(draft.includes("pg_catalog.strpos(v_source, 'auth.uid()') THEN"),
+  "Postflight must compare issuer ordering against identity resolution, not an error-message literal.");
 
 
 assert.ok(draft.includes("v_oid := pg_catalog.to_regprocedure(v_expected.signature);"));
