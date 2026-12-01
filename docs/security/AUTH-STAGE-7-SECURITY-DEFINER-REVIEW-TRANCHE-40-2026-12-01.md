@@ -36,7 +36,7 @@ The Stage 7 post-Stage-3 disposable draft converts the function to PL/pgSQL whil
 4. keeps the original manager predicate exactly: `cp.managed_by_user_id = v_user_id` (Admin role does not broaden the row scope);
 5. associates only non-preview attempts and orders the latest attempt deterministically by created time, attempt number and ID.
 
-The live score remains available only within the manager-scoped teacher workspace. No raw participant password/hash is returned. The Stage 5 official achievement report's publication rules remain unchanged.
+The live score/status remains visible only inside the manager-scoped teacher workspace. No raw participant password/hash is returned. The Stage 5 official achievement report's publication rules remain unchanged.
 
 ## Disposable runtime coverage
 
