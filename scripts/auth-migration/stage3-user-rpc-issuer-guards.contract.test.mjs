@@ -403,6 +403,6 @@ assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.v
   "Collective history UI must not display verification links before PUBLISHED");
 
 assert.match(tranche39, /Cumulative accepted count:\*\* remains \*\*163\/202/);
-assert.match(tranche39, /list_teacher_collective_participants\(uuid\)[\s\S]*?held out/i);
+assert.match(tranche39, /Related function held out[\s\S]*?list_teacher_collective_participants\(uuid\)/i);
 
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
