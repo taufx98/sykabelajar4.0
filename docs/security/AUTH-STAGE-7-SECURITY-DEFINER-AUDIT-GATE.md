@@ -595,3 +595,16 @@ Protected baseline [#46681239294](https://github.com/taufx98/sykabelajar4.0/acti
 The failure was a stale second copy of the `create_collective_certificate_order(uuid)` post-Stage-3 body hash in the temporary pre-guard snapshot count. The first preflight entry already expected `8a58cf551741bd8e37ca7a0f0b099ea3`, matching the corrected Stage 3 draft, but the later temporary-snapshot count still compared against the prior `5c5843aca76cc5431565c848c6d35a7c`. The disposable preflight therefore rejected a valid exact fingerprint despite the earlier contract using the new hash.
 
 The owner-scoped payment draft now uses the same `8a58cf...` fingerprint in both checks, and its static contract explicitly rejects the stale snapshot hash. This is a disposable-restore preflight correction only; original Production source fingerprints, function metadata and ACLs remain pinned and unchanged. Accepted manual review remains **163/202** until the next exact-merge protected baseline passes steps 54–56. Production DB2 remains **NO-GO**; no Production writes were made.
+
+
+## Step 72 follow-up — keep collective portal RPCs issuer-first — 1 December 2026
+
+Protected baseline [#46683203389](https://github.com/taufx98/sykabelajar4.0/actions/runs/46683203389) passed the schema-only export/restore, all 69 FK checks, Stage 3 identity/referral acceptance, Stage 3 issuer application, owner-scoped payment preflight, Stage 7 post-Stage-3 issuer/ACL verification and runtime acceptance (steps 54–56). It then failed at step 72 while applying `20261123020000_stage7_harden_collective_portal_password_lookup.sql`:
+
+`STAGE7_PORTAL_LOOKUP_SOURCE_DEFINITION_DRIFT:public.provision_collective_registration(uuid):0707e4468a112a5b817d0105e2619ff7`.
+
+The earlier Stage 3 issuer-before-UID correction changed the disposable source body for `provision_collective_registration(uuid)` from its immutable Production fingerprint `1ae119812cdf0497239c9564c5ca9c87` to post-Stage-3 fingerprint `0707e4468a112a5b817d0105e2619ff7`. The sibling `regenerate_collective_participant_password(uuid)` has post-Stage-3 fingerprint `c6a17167092fd6735a6f62d147eea3a7`. Both post-Stage-3 hashes were computed from the exact Stage 3 replacement bodies using read-only PostgreSQL `pg_catalog.md5`; the original Production fingerprints remain pinned in the immutable triage inventory and Stage 3 preflight.
+
+The portal password migration also contained a regression: its replacement definitions initialized `v_uid := auth.uid()` in DECLARE before executing `private.current_user_is_better_auth()`. The migration now declares `v_uid` without an initializer and resolves it immediately after the issuer guard in both RPCs. The preflight now expects the exact post-Stage-3 source fingerprints, and the static contract compares those hashes to the Stage 3 draft and asserts no declaration-time UID resolution. No Production SQL is applied by this change; protected baseline will apply it only to the disposable restore.
+
+The manual-review count stays at **163/202** until the corrected exact-merge protected baseline completes the full relevant gates. Production DB2 remains **NO-GO**.
