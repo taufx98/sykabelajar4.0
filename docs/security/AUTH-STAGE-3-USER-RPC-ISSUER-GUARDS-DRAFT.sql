@@ -18,8 +18,9 @@
 -- create_collective_certificate_order and create_product_order.
 -- These two are user-identity operations and must reject legacy Auth sessions.
 --
--- Added functions: 65 (three signatures are already guarded by the preceding Stage 3 issuer draft). No function owner, ACL, SECURITY DEFINER,
--- search_path, return type or identity arguments may change.
+-- Added functions: 65 (three signatures are already guarded by the preceding Stage 3 issuer draft). Production function owner, ACL,
+-- SECURITY DEFINER, search_path, return type and identity arguments remain unchanged. The only ACL normalization below removes a
+-- schema-restore-added PUBLIC default from four Tranche 37 functions before the disposable ACL snapshot.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
