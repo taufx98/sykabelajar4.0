@@ -1,9 +1,9 @@
 # Stage 7 SECURITY DEFINER review — Tranche 41
 
 Date: 1 December 2026  
-Status: **Source/ACL review complete; pending PR CI and exact-merge protected disposable-baseline acceptance.**  
+Status: **Accepted after exact-merge protected baseline #46705006160 passed 90/90 on commit `17d081b707a97a57018f8049b1d126cc23a449e5`.**
 Scope: ten remaining authenticated user-bound Better Auth RPC signatures from the immutable 202-function triage.  
-Cumulative accepted manual review remains **177/202 (87.6%); 25 remain** until this tranche passes its protected baseline gates.
+This tranche adds ten accepted signatures, bringing cumulative accepted manual review to **187/202 (92.6%); 15 remain**.
 
 ## Production source and metadata snapshot
 
@@ -53,3 +53,9 @@ Required before this tranche is accepted:
 4. Protected Auth Production Schema Baseline passes on the exact merge commit, including the Stage 3 SECURITY DEFINER application and runtime issuer/IDOR/ACL regressions.
 
 No Production grants, functions, policies, accounts, or data are changed by this tranche. Protected baseline executes the draft only against the schema-only local disposable restore. Production DB2 remains **NO-GO**.
+
+## Final acceptance — 1 December 2026
+
+Protected Auth Production Schema Baseline [#46705006160](https://github.com/taufx98/sykabelajar4.0/actions/runs/46705006160) completed **90/90 steps** on exact merge commit `17d081b707a97a57018f8049b1d126cc23a449e5`. The Stage 3 SECURITY DEFINER issuer draft and exact Production fingerprint/metadata/ACL preflight for `get_follow_status(uuid,uuid)` passed on the disposable restore at step 49; the Stage 3 trusted-issuer RLS/runtime regression passed at step 58. The remaining issuer, ACL, RLS, rollback, portal, payment-edge and cleanup gates also passed. No Production DDL/DML or grants were applied.
+
+Tranche 41 is accepted: **10 unique signatures**. Cumulative accepted manual review is **187/202 (92.6%); 15 signatures remain**. Production DB2 remains **NO-GO**.
