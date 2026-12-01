@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 1 December 2026; 177/202 exact signatures individually reviewed (25 remain); Tranches 37–40 accepted on their exact protected baseline gates; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 1 December 2026; 187/202 exact signatures individually reviewed (15 remain); Tranches 37–40 accepted on their exact protected baseline gates; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -629,7 +629,7 @@ The same baseline later failed at step 72 in the separate collective portal pass
 The cumulative manual-review count is distinct from the all-202 final activation manifest. The manifest remains `status: blocked` with `reviewedAuthenticatedFunctionCount: 0` until every signature is classified and the full activation evidence is complete. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts, or user data were changed.
 
 
-## Tranche 41 — pending protected acceptance — 1 December 2026
+## Tranche 41 protected acceptance — 1 December 2026
 
 Ten remaining user-bound SECURITY DEFINER signatures have completed source/ACL review against the immutable 21 November triage and read-only Production catalog:
 
@@ -648,6 +648,6 @@ Ten remaining user-bound SECURITY DEFINER signatures have completed source/ACL r
 
 All ten are owned by `postgres` and are `SECURITY DEFINER`. The nine non-public functions have a Better Auth issuer-first replacement in the Stage 3 user-RPC draft and are already covered by the 68-signature legacy-issuer/Better Auth regression. `get_follow_status(uuid,uuid)` is covered by the Stage 3 SECURITY DEFINER draft and its legacy-issuer, positive Better Auth, IDOR, and anon EXECUTE regressions. A newly added preflight now pins its exact original Production source hash, owner, SECDEF attribute, `search_path=public`, return type, language, and full five-entry Production ACL before replacement. Its replacement no longer resolves `auth.uid()` in DECLARE: it validates the Better Auth issuer first, then assigns the caller UID. The existing draft revokes PUBLIC/anon EXECUTE only on the disposable restore.
 
-This tranche remains **pending** until PR CI and the exact-merge protected Auth Production Schema Baseline pass. Current accepted manual review remains **177/202 (87.6%); 25 remain**. If all ten signatures are accepted, the next cumulative count will be 187/202 (92.6%). Production DB2 remains **NO-GO**.
+Protected Auth Production Schema Baseline [#46705006160](https://github.com/taufx98/sykabelajar4.0/actions/runs/46705006160) passed **90/90 steps** on exact merge commit `17d081b707a97a57018f8049b1d126cc23a449e5`. The Stage 3 SECURITY DEFINER issuer draft and exact `get_follow_status(uuid,uuid)` Production source/metadata/ACL preflight passed at step 49; the Stage 3 trusted-issuer RLS/runtime regression passed at step 58. All remaining issuer, ACL, RLS, rollback, portal, payment-edge, and disposable-cleanup gates passed. Tranche 41 contributes ten additional accepted signatures, raising cumulative manual review to **187/202 (92.6%); 15 remain**. Production DB2 remains **NO-GO**.
 
-A ten-signature Tranche 41 source/ACL review is pending protected acceptance: [Tranche 41](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-41-2026-12-01.md). It does not change the accepted count (177/202) until the exact-merge baseline passes.
+The ten-signature [Tranche 41](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-41-2026-12-01.md) review is accepted after protected baseline #46705006160 passed 90/90 on exact merge commit `17d081b7`.
