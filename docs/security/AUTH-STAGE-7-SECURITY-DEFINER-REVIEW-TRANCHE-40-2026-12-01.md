@@ -1,8 +1,8 @@
 # Stage 7 Security-Definer Manual Review — Tranche 40
 
 **Review date:** 1 December 2026  
-**Status:** Source review complete; issuer/role/owner correction and disposable regression prepared; protected baseline acceptance pending.  
-**Cumulative accepted count:** remains **163/202 (80.7%)**. This tranche is not counted yet.  
+**Status:** Accepted after exact-merge protected baseline gates 51 and 54–56 passed on commit `e8ab67d8`; overall Stage 7 remains blocking due to later independent step-72 portal migration failure.  
+**Cumulative accepted count:** **177/202 (87.6%)**; this tranche contributes 1 accepted signature.  
 **Scope:** `list_teacher_collective_participants(uuid)`, a teacher-owned SECURITY DEFINER live-monitor RPC.
 
 ## Production catalog evidence (read-only)
@@ -75,3 +75,10 @@ owner=postgres; security_definer=true; search_path=public, private
 The mismatch is the expected result of applying Stage 3 before Stage 7: Stage 3's generic user-RPC issuer guard changes the source body from the original Production hash `297245260db7874235edbf619414276f` to `311f8d0ec2b55ef2a3fbe49d5f78732b`. The Stage 7 post-Stage-3 preflight now expects the observed post-Stage-3 body hash, then applies the stricter active teacher/Admin and manager-owner boundary. The original Production source and definition hashes remain documented above and are checked by the preceding Stage 3 baseline/source contract; they are not used as the post-Stage-3 expected body hash.
 
 The Tranche 40 runtime acceptance at step 56 did not run yet. Accepted review count remains `163/202`; Tranches 37–40 stay pending until a new protected baseline passes steps 51, 55 and 56.
+
+
+## Final acceptance — 1 December 2026
+
+This tranche is accepted based on protected Auth Production Schema Baseline [#46683203389](https://github.com/taufx98/sykabelajar4.0/actions/runs/46683203389) on exact merge commit `e8ab67d8bbf3f481b96aa678e9db89b228ed93c8`. The tranche's required disposable-restore issuer/ACL application and runtime acceptance gates passed: step 51 (Stage 3 Better Auth user-bound issuer guards), step 54 (owner-scoped payment issuer guards), step 55 (post-Stage-3 issuer/ACL verification), and step 56 (post-Stage-3 runtime acceptance). This tranche contributes 1 signatures to cumulative accepted manual review **177/202 (87.6%); 25 remain**.
+
+The run later stopped at step 72 in a separate portal password-lookup migration due to a stale post-Stage-3 fingerprint and an issuer-before-UID regression in two replacement RPCs. That independent blocker is being corrected in PR #416, merged as `d6bcc2232c7b0a50815cc974935aef1702c88dac`; the protected baseline is rerunning as [#46698104232](https://github.com/taufx98/sykabelajar4.0/actions/runs/46698104232). The later step-72 failure does not invalidate this tranche's already-passed acceptance gates.
