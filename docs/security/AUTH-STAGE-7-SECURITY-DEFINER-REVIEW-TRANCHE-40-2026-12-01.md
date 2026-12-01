@@ -54,8 +54,24 @@ All users, roles, profiles, competitions, rosters, participants, credentials and
 
 ## Protected acceptance gate
 
-The post-Stage-3 SQL now pins both original Production fingerprints before replacement, tracks the exact function metadata and restores only the original three-role ACL on the disposable schema restore. The preflight snapshot includes 14 functions: ten Stage 7 post-Stage-3 functions plus four Stage 3-owned Tranche 37 functions retained for ACL postflight. A pre-existing snapshot-count mismatch was corrected from 9 to the actual 14 catalog entries; the separate Stage 7 replacement/ACL set is ten.
+The Production catalog review pins the original `prosrc` MD5 `297245260db7874235edbf619414276f` and `pg_get_functiondef` MD5 `7bef3c6b500b98dab9db0f84cf3bbffa`. Stage 3's earlier user-RPC issuer guard then intentionally changes the function body; the protected baseline observed the post-Stage-3 `prosrc` MD5 `311f8d0ec2b55ef2a3fbe49d5f78732b`. The Stage 7 post-Stage-3 preflight now pins that latter hash, rather than incorrectly requiring the pre-Stage-3 Production body a second time. Stage 3's own preflight/contract continue to pin the original Production source/definition before applying the first issuer guard. The snapshot includes 14 functions: ten Stage 7 post-Stage-3 functions plus four Stage 3-owned Tranche 37 functions retained for ACL postflight. A pre-existing snapshot count was corrected from 9 to 14; the Stage 7 replacement/ACL set remains ten.
 
 The tranche is **not accepted** until PR CI passes and the protected Auth Production Schema Baseline passes on the exact merged commit, including the disposable role/owner/preview regression. The accepted Stage 7 count remains **163/202** until that protected result is verified. Tranches 37–39 remain pending the same post-merge acceptance requirement.
 
 All Production inspection was SELECT-only. No Production DDL/DML, grants, policies, roles, accounts, user-linked data, Worker deployment, DNS or secret changes were made. Production remains **NO-GO**.
+
+
+## Post-Stage-3 fingerprint ordering correction — 1 December 2026
+
+Protected baseline run [#46608689853](https://github.com/taufx98/sykabelajar4.0/actions/runs/46608689853) passed Stage 3 Tranche 37 step 51 after the disposable anon ACL cleanup. Steps 36–54 passed, including export/restore, all 69 FK checks, identity-root acceptance and preceding Stage 3 issuer drafts. Step 55 then stopped at the Tranche 40 source preflight with:
+
+```text
+STAGE7_POST_STAGE3_RPC_SOURCE_OR_METADATA_DRIFT:list_teacher_collective_participants(uuid)
+actual_md5=311f8d0ec2b55ef2a3fbe49d5f78732b
+expected_md5=297245260db7874235edbf619414276f
+owner=postgres; security_definer=true; search_path=public, private
+```
+
+The mismatch is the expected result of applying Stage 3 before Stage 7: Stage 3's generic user-RPC issuer guard changes the source body from the original Production hash `297245260db7874235edbf619414276f` to `311f8d0ec2b55ef2a3fbe49d5f78732b`. The Stage 7 post-Stage-3 preflight now expects the observed post-Stage-3 body hash, then applies the stricter active teacher/Admin and manager-owner boundary. The original Production source and definition hashes remain documented above and are checked by the preceding Stage 3 baseline/source contract; they are not used as the post-Stage-3 expected body hash.
+
+The Tranche 40 runtime acceptance at step 56 did not run yet. Accepted review count remains `163/202`; Tranches 37–40 stay pending until a new protected baseline passes steps 51, 55 and 56.
