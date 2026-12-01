@@ -174,7 +174,7 @@ for (const marker of [
 
 // Every anonymous PL/pgSQL DO block must terminate as a complete SQL statement.
 // The protected schema-only PostgreSQL restore executes this draft with ON_ERROR_STOP.
-const doBlockTags = [...draft.matchAll(/^\\s*DO\\s+(\\$[A-Za-z0-9_]*\\$)/gim)];
+const doBlockTags = [...draft.matchAll(/^\s*DO\s+(\$[A-Za-z0-9_]*\$)/gim)];
 assert.ok(doBlockTags.length > 0, "Expected SQL DO blocks in the post-Stage-3 draft.");
 for (const match of doBlockTags) {
   const tag = match[1];
