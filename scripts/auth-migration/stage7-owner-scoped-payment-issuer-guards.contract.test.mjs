@@ -75,6 +75,19 @@ assert.equal(aclStatements.length, 6, "Only the three reviewed function ACLs may
 assert.equal(aclStatements.filter((line) => line.startsWith("REVOKE ALL PRIVILEGES ON FUNCTION")).length, 3);
 assert.equal(aclStatements.filter((line) => line.startsWith("GRANT EXECUTE ON FUNCTION")).length, 3);
 assert.match(draft, /IF v_count <> 3 THEN/);
+
+const ownerSnapshotCountBlock = draft.slice(
+  draft.indexOf("SELECT count(*) INTO v_count"),
+  draft.indexOf("IF v_count <> 3 THEN"),
+);
+assert.ok(ownerSnapshotCountBlock.includes(
+  "b.signature = 'create_collective_certificate_order(uuid)'",
+), "Owner-scoped payment's captured snapshot must include the exact certificate-order signature");
+assert.ok(ownerSnapshotCountBlock.includes("b.source_md5 = '8a58cf551741bd8e37ca7a0f0b099ea3'"),
+  "Owner-scoped payment's captured post-Stage-3 snapshot must use the exact issuer-before-UID function body hash");
+assert.equal(ownerSnapshotCountBlock.includes("5c5843aca76cc5431565c848c6d35a7c"), false,
+  "Stale pre-ordering hash must not remain in the post-Stage-3 snapshot count");
+
 assert.match(draft, /STAGE7_CERTIFICATE_ORDER_OWNER_NULL_SAFE_POSTCONDITION_FAILED/);
 assert.match(draft, /STAGE7_CERTIFICATE_PRICE_OR_GATEWAY_READ_PRECEDES_OWNER_GUARD/);
 assert.match(draft, /STAGE7_CERTIFICATE_GATEWAY_OWNER_NULL_SAFE_POSTCONDITION_FAILED/);
