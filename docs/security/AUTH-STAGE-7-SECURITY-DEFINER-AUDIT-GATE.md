@@ -538,3 +538,10 @@ The original definition had a manager filter but no Better Auth issuer check or 
 The post-Stage-3 SQL snapshot now has **14** functions (ten Stage 7 post-Stage-3 RPCs plus four Stage 3-owned Tranche 37 functions retained for ACL postflight); the separately replaced/ACL-restored set is ten. This also corrects a pre-existing count assertion of 9 that did not match the actual catalog snapshot.
 
 **Tranche 40 is not accepted yet.** Keep cumulative accepted manual review at **163/202** until PR CI and the protected Auth Production Schema Baseline pass on the exact merged commit. Tranches 37–39 remain pending the same protected acceptance. Production DB2 remains **NO-GO**.
+
+
+## Protected baseline ACL restore finding — 1 December 2026
+
+The post-PR #405 baseline attempt [#46550939487](https://github.com/taufx98/sykabelajar4.0/actions/runs/46550939487) reached Stage 3 application step 51 and failed the Tranche 37 source/metadata preflight: all five source/metadata fields matched the live Production snapshot, but one of the four functions had one restore-added default PUBLIC EXECUTE ACL entry, giving `acl_count=4` and one unexpected grant. The Production catalog ACL itself remains the exact three-role set.
+
+A follow-up correction in [Tranche 37](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md) now permits only the exact three Production role grants plus at most one non-grantable PUBLIC EXECUTE restore default, removes PUBLIC only inside the disposable restore, and verifies the exact post-normalization three-role ACL before applying the issuer replacements. It does not modify Production privileges. The current accepted count remains **163/202** until a new protected baseline on the corrected merge commit completes all gates.
