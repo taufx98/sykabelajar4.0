@@ -277,8 +277,9 @@ assert.ok(prWorkflow.includes("stage7-post-stage3-user-rpc-issuer-guards.contrac
 
 
 const tranche40Signature = "list_teacher_collective_participants(uuid)";
-const tranche40SourceMd5 = "297245260db7874235edbf619414276f";
-const tranche40DefinitionMd5 = "7bef3c6b500b98dab9db0f84cf3bbffa";
+const tranche40ProductionSourceMd5 = "297245260db7874235edbf619414276f";
+const tranche40ProductionDefinitionMd5 = "7bef3c6b500b98dab9db0f84cf3bbffa";
+const tranche40PostStage3SourceMd5 = "311f8d0ec2b55ef2a3fbe49d5f78732b";
 const tranche40Anchor = "CREATE OR REPLACE FUNCTION public.list_teacher_collective_participants(";
 const tranche40Start = draft.indexOf(tranche40Anchor);
 assert.ok(tranche40Start >= 0, "Missing Tranche 40 teacher monitoring replacement");
@@ -288,14 +289,14 @@ assert.ok(tranche40BodyStart >= 0 && tranche40BodyEnd > tranche40BodyStart,
   "Tranche 40 teacher monitor definition delimiters missing");
 const tranche40Definition = draft.slice(tranche40Start, tranche40BodyEnd + "$function$;".length);
 const tranche40Body = draft.slice(tranche40BodyStart + "AS $function$".length, tranche40BodyEnd);
-assert.ok(draft.includes(tranche40SourceMd5),
-  "Tranche 40 SQL preflight must pin the original Production source fingerprint");
-assert.ok(draft.includes(tranche40DefinitionMd5),
-  "Tranche 40 SQL preflight must pin the original Production definition fingerprint");
+assert.ok(draft.includes(tranche40PostStage3SourceMd5),
+  "Tranche 40 post-Stage-3 preflight must pin the source produced by the preceding Stage 3 issuer guard");
 assert.ok(tranche40Review.includes("`" + tranche40Signature + "`"),
   "Tranche 40 report must name the exact Production signature");
-assert.ok(tranche40Review.includes(tranche40SourceMd5) && tranche40Review.includes(tranche40DefinitionMd5),
-  "Tranche 40 report must pin both Production fingerprints");
+assert.ok(tranche40Review.includes(tranche40ProductionSourceMd5)
+  && tranche40Review.includes(tranche40ProductionDefinitionMd5)
+  && tranche40Review.includes(tranche40PostStage3SourceMd5),
+  "Tranche 40 report must pin both original Production fingerprints and the post-Stage-3 source fingerprint");
 const tranche40ReturnContract = tranche40Definition.slice(0,tranche40Definition.indexOf("LANGUAGE plpgsql"));
 assert.match(tranche40ReturnContract, /RETURNS TABLE \([\s\S]*attempt_status text,[\s\S]*score numeric,[\s\S]*attempt_expires_at timestamp with time zone/i);
 assert.ok(tranche40Definition.includes("LANGUAGE plpgsql"));
@@ -320,7 +321,15 @@ assert.doesNotMatch(tranche40Body, /RESULT_PUBLISHED|ARCHIVED/,
   "Private live monitoring keeps the existing live status/score payload independent of public result publication");
 assert.match(draft, /stage7_post_stage3_user_rpc_before\) <> 14/,
   "Snapshot captures the 10 Stage 7 RPCs and four Stage 3-owned Tranche 37 ACLs");
-assert.match(draft, /list_teacher_collective_participants\(uuid\)[\s\S]*?297245260db7874235edbf619414276f[\s\S]*?search_path=public, private/);
+assert.match(draft, /list_teacher_collective_participants\\(uuid\\)[\\s\\S]*?311f8d0ec2b55ef2a3fbe49d5f78732b[\\s\\S]*?search_path=public, private/);
+assert.doesNotMatch(draft, /STAGE7_TRANCHE40_DEFINITION_FINGERPRINT_DRIFT/,
+  "Stage 7 must not compare the post-Stage-3 function against its pre-Stage-3 Production definition fingerprint");
+const tranche40Stage3Anchor = "CREATE OR REPLACE FUNCTION public.list_teacher_collective_participants(";
+const tranche40Stage3Start = supplemental.indexOf(tranche40Stage3Anchor);
+assert.ok(tranche40Stage3Start >= 0, "The preceding Stage 3 draft must contain the teacher monitor issuer guard");
+const tranche40Stage3End = supplemental.indexOf("$function$;", tranche40Stage3Start);
+const tranche40Stage3Definition = supplemental.slice(tranche40Stage3Start, tranche40Stage3End);
+assert.match(tranche40Stage3Definition, /private\\.current_user_is_better_auth\\(\\)/);
 assert.match(draft, /REVOKE ALL PRIVILEGES ON FUNCTION public\.list_teacher_collective_participants\(uuid\)/);
 assert.match(draft, /GRANT EXECUTE ON FUNCTION public\.list_teacher_collective_participants\(uuid\) TO authenticated, service_role/);
 assert.match(runtime, /'SELECT \* FROM public\.list_teacher_collective_participants\(NULL\)'/);
