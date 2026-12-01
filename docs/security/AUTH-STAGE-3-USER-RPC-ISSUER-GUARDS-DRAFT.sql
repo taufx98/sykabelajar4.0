@@ -1,7 +1,10 @@
 -- DRAFT ONLY — Stage 3 issuer guards for user-bound SECURITY DEFINER RPCs
 -- Applies after the identity-root and shared Better Auth issuer-guard drafts.
 -- This is first exercised against the disposable Production-schema restore.
--- It does not migrate/delete rows and does not change function grants.
+-- It does not migrate/delete rows or change Production grants. In the
+-- disposable schema-only restore only, Tranche 37 preflight permits the exact
+-- three Production grantees with at most one restore-added PUBLIC EXECUTE and
+-- removes that PUBLIC default before the ACL snapshot/postflight.
 --
 -- Every replacement is an exact pg_get_functiondef snapshot from a fresh
 -- read-only Production catalog query. The intended change is a first-statement
