@@ -276,7 +276,7 @@ const tranche38Targets = [
 for (const target of tranche38Targets) {
   const entry = triage.functions.find((f) => f.signature === target.signature);
   assert.ok(entry, "Tranche 38 signature missing from immutable Production triage: " + target.signature);
-  assert.equal(entry.source_md5, target.sourceMd5,
+  assert.equal(entry.sourceMd5, target.sourceMd5,
     "Tranche 38 Production source fingerprint drift: " + target.signature);
   assert.ok(tranche38.includes("`" + target.signature + "`"),
     "Tranche 38 manual review report missing exact signature: " + target.signature);
