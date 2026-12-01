@@ -1393,7 +1393,7 @@ CREATE OR REPLACE FUNCTION public.create_ad_banner_payment_order(p_request_id uu
  SET search_path TO 'public', 'private', 'pg_catalog'
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_request public.ad_banner_requests%rowtype;
   v_method public.organizer_payment_methods%rowtype;
   v_gateway_state public.payment_gateway_state%rowtype;
@@ -1411,6 +1411,7 @@ begin
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
 
+  v_uid := auth.uid();
   if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
   if p_request_id is null or p_payment_method_id is null then raise exception 'PAYMENT_METHOD_REQUIRED'; end if;
   if p_unique_code not between 0 and 999 then raise exception 'INVALID_PAYMENT_CODE'; end if;
@@ -1612,10 +1613,11 @@ CREATE OR REPLACE FUNCTION public.create_collective_registration_order(p_competi
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ declare v_uid uuid:=auth.uid(); v_existing public.collective_registrations%rowtype; v_quote jsonb; v_comp public.competitions%rowtype; v_method public.organizer_payment_methods%rowtype; v_reg public.collective_registrations%rowtype; v_order public.orders%rowtype; v_status public.order_status; v_proof_status text; v_payment_method text; begin
+AS $function$ declare v_uid uuid; v_existing public.collective_registrations%rowtype; v_quote jsonb; v_comp public.competitions%rowtype; v_method public.organizer_payment_methods%rowtype; v_reg public.collective_registrations%rowtype; v_order public.orders%rowtype; v_status public.order_status; v_proof_status text; v_payment_method text; begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+ v_uid := auth.uid();
  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if; if p_idempotency_key is null then raise exception 'IDEMPOTENCY_KEY_REQUIRED'; end if; select * into v_existing from public.collective_registrations where teacher_user_id=v_uid and idempotency_key=p_idempotency_key limit 1; if found then select * into v_order from public.orders where id=v_existing.order_id; return jsonb_build_object('registration_id',v_existing.id,'order_id',v_existing.order_id,'status',v_existing.status,'amount',v_existing.amount,'currency',v_existing.currency,'student_count',v_existing.student_count,'certificate_policy',v_existing.certificate_policy,'order_status',v_order.status,'idempotent',true); end if; perform pg_advisory_xact_lock(hashtextextended(v_uid::text||':'||p_competition_id::text||':collective_registration',0)); select * into v_existing from public.collective_registrations where teacher_user_id=v_uid and idempotency_key=p_idempotency_key limit 1; if found then select * into v_order from public.orders where id=v_existing.order_id; return jsonb_build_object('registration_id',v_existing.id,'order_id',v_existing.order_id,'status',v_existing.status,'amount',v_existing.amount,'currency',v_existing.currency,'student_count',v_existing.student_count,'certificate_policy',v_existing.certificate_policy,'order_status',v_order.status,'idempotent',true); end if; select * into v_comp from public.competitions c where c.id=p_competition_id; if not found then raise exception 'COMPETITION_NOT_FOUND'; end if; v_quote:=public.quote_collective_registration(p_competition_id,p_roster_student_ids,p_certificate_policy); if p_competition_level_id is not null and not exists(select 1 from public.competition_levels cl where cl.id=p_competition_level_id and cl.competition_id=p_competition_id) then raise exception 'INVALID_COMPETITION_LEVEL'; end if; if (v_quote->>'total')::numeric>0 then
   select * into v_method from public.organizer_payment_methods m where m.id=p_payment_method_id and m.is_active=true;
   if not found then raise exception 'PAYMENT_METHOD_REQUIRED'; end if;

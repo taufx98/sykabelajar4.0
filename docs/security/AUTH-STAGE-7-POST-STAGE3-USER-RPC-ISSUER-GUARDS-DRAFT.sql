@@ -68,8 +68,8 @@ BEGIN
 
   FOR v_expected IN
     SELECT * FROM (VALUES
-      ('create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)', '846e2104e70e2ac3cc4c39003f4dc5aa', 'search_path=public, private, pg_catalog'),
-      ('create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)', 'b6854e75a8f23404f42179ebfb99a412', 'search_path=""'),
+      ('create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer)', '98b2dd967c7fdd822604067d5f6569f2', 'search_path=public, private, pg_catalog'),
+      ('create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid)', '6bd26dfc3c2ea74a5aeda234723dbbc4', 'search_path=""'),
       ('create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[])', 'b6f489a29525d0c893aca3f047ca2795', 'search_path=""'),
       ('create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[])', '65fc84c1ca725a2746a66dc67a6299e3', 'search_path=""'),
       ('create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[])', 'ea2fdde9078f369313a6a7a6928223f5', 'search_path=""'),
@@ -479,8 +479,9 @@ BEGIN
     END IF;
 
     IF pg_catalog.strpos(v_source, 'private.current_user_is_better_auth()') = 0
+       OR pg_catalog.strpos(v_source, 'auth.uid()') = 0
        OR pg_catalog.strpos(v_source, 'private.current_user_is_better_auth()')
-          > pg_catalog.strpos(v_source, 'AUTH_REQUIRED') THEN
+          > pg_catalog.strpos(v_source, 'auth.uid()') THEN
       RAISE EXCEPTION 'STAGE7_POST_STAGE3_RPC_ISSUER_GUARD_MISSING:%', v_expected.signature;
     END IF;
 
