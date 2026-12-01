@@ -66,7 +66,7 @@ BEGIN
       ),
       (
         'public.create_collective_certificate_order(uuid)',
-        '5c5843aca76cc5431565c848c6d35a7c'
+        '8a58cf551741bd8e37ca7a0f0b099ea3'
       )
     ) AS expected(signature, source_md5)
   LOOP

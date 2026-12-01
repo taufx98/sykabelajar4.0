@@ -550,12 +550,14 @@ CREATE OR REPLACE FUNCTION public.archive_my_order_history(p_order_id uuid)
  SET search_path TO 'public', 'pg_catalog'
 AS $function$
 DECLARE
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_status text;
 BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'AUTH_REQUIRED';
@@ -590,7 +592,7 @@ CREATE OR REPLACE FUNCTION public.bulk_import_roster_students(p_roster_id uuid, 
  SET search_path TO 'public'
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_count integer := 0;
   r jsonb;
   v_name text;
@@ -602,6 +604,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
   if not exists(select 1 from public.teacher_rosters tr where tr.id=p_roster_id and tr.teacher_user_id=v_uid and tr.is_active=true) then raise exception 'FORBIDDEN'; end if;
@@ -633,7 +637,7 @@ CREATE OR REPLACE FUNCTION public.cancel_my_pending_order(p_order_id uuid)
  SET search_path TO 'public', 'private', 'pg_catalog'
 AS $function$
 DECLARE
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_order public.orders%rowtype;
   v_item public.order_items%rowtype;
   v_intent_status text;
@@ -642,6 +646,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'AUTH_REQUIRED';
@@ -809,7 +815,7 @@ CREATE OR REPLACE FUNCTION public.claim_and_complete_daily_task(p_task_id uuid)
  SET search_path TO 'public', 'private'
 AS $function$
 DECLARE
-  u uuid := auth.uid();
+  u uuid;
   t public.daily_tasks;
   claim public.daily_task_claims;
   v_claim_date date := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
@@ -819,6 +825,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  u := auth.uid();
 
   IF u IS NULL THEN
     RAISE EXCEPTION 'LOGIN_REQUIRED';
@@ -924,7 +932,7 @@ CREATE OR REPLACE FUNCTION public.claim_collective_participant(p_participant_cod
  SET search_path TO 'public', 'private'
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_cp public.collective_participants%rowtype;
   v_ac public.participant_access_credentials%rowtype;
   v_claimed_before boolean;
@@ -932,6 +940,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then
     raise exception 'AUTH_REQUIRED';
@@ -1035,7 +1045,7 @@ CREATE OR REPLACE FUNCTION public.claim_daily_checkin(p_date date DEFAULT ((now(
  SET search_path TO 'public', 'private'
 AS $function$
 DECLARE
-  u uuid := auth.uid();
+  u uuid;
   v_today date := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
   r jsonb;
   existing public.daily_checkins;
@@ -1049,6 +1059,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  u := auth.uid();
 
   IF u IS NULL THEN
     RAISE EXCEPTION 'LOGIN_REQUIRED';
@@ -1163,7 +1175,7 @@ CREATE OR REPLACE FUNCTION public.claim_daily_task(p_task_id uuid)
  SET search_path TO 'public', 'private'
 AS $function$
 DECLARE
-  u uuid := auth.uid();
+  u uuid;
   t public.daily_tasks;
   claim public.daily_task_claims;
   v_claim_count integer := 0;
@@ -1172,6 +1184,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  u := auth.uid();
 
   IF u IS NULL THEN
     RAISE EXCEPTION 'LOGIN_REQUIRED';
@@ -1299,7 +1313,7 @@ CREATE OR REPLACE FUNCTION public.complete_daily_task(p_task_id uuid)
  SET search_path TO 'public', 'private'
 AS $function$
 DECLARE
-  u uuid := auth.uid();
+  u uuid;
   t public.daily_tasks;
   claim public.daily_task_claims;
   v_claim_date date := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
@@ -1308,6 +1322,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  u := auth.uid();
 
   IF u IS NULL THEN
     RAISE EXCEPTION 'LOGIN_REQUIRED';
@@ -1538,7 +1554,7 @@ CREATE OR REPLACE FUNCTION public.create_collective_certificate_order(p_certific
  SET search_path TO 'public', 'private'
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_cert public.collective_certificates%rowtype;
   v_cp public.collective_participants%rowtype;
   v_order public.orders%rowtype;
@@ -1548,6 +1564,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   v_price := public.get_collective_certificate_price();
 
@@ -2169,11 +2187,13 @@ CREATE OR REPLACE FUNCTION public.get_my_canonical_competition_result(p_competit
  SECURITY DEFINER
  SET search_path TO 'public', 'private', 'pg_catalog'
 AS $function$
-declare v_pid uuid; v_user uuid:=auth.uid();
+declare v_pid uuid; v_user uuid;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_user := auth.uid();
 
  if v_user is null then raise exception 'AUTHORIZATION_REQUIRED'; end if;
  select id into v_pid from public.participants where competition_id=p_competition_id and user_id=v_user limit 1;
@@ -2212,7 +2232,7 @@ CREATE OR REPLACE FUNCTION public.get_my_learning_insights()
  SET search_path TO 'public', 'private', 'pg_catalog'
 AS $function$
 declare
-  v_uid uuid:=auth.uid();
+  v_uid uuid;
   v_attempt_count integer:=0;
   v_avg numeric:=0;
   v_best numeric:=0;
@@ -2222,6 +2242,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTHORIZATION_REQUIRED'; end if;
 
@@ -2396,7 +2418,7 @@ CREATE OR REPLACE FUNCTION public.get_organizer_exam_preview_report(p_attempt_id
  SET search_path TO ''
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_attempt public.attempts%rowtype;
   v_runtime public.exam_attempt_runtime%rowtype;
   v_comp public.competitions%rowtype;
@@ -2410,6 +2432,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTHORIZATION_REQUIRED'; end if;
 
@@ -2656,10 +2680,12 @@ CREATE OR REPLACE FUNCTION public.join_organizer(p_slug text, p_access_code text
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'private'
-AS $function$ declare v_uid uuid:=auth.uid(); v_org public.organizers; v_code text:=regexp_replace(coalesce(p_access_code,''),'[^a-fA-F0-9]','','g'); v_role text; begin
+AS $function$ declare v_uid uuid; v_org public.organizers; v_code text:=regexp_replace(coalesce(p_access_code,''),'[^a-fA-F0-9]','','g'); v_role text; begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
  if v_uid is null then raise exception 'UNAUTHORIZED'; end if; select * into v_org from public.organizers o where (lower(o.slug)=lower(trim(p_slug)) or lower(o.name)=lower(trim(p_slug))) and o.status='ACTIVE' limit 1; if not found then raise exception 'ORGANIZER_NOT_FOUND'; end if; if not exists(select 1 from private.organizer_access_codes ac where ac.organizer_id=v_org.id and crypt(v_code,ac.code_hash)=ac.code_hash) then raise exception 'INVALID_ACCESS_CODE'; end if; insert into public.organizer_members(organizer_id,user_id,member_role,is_active,role,status) values(v_org.id,v_uid,'editor',true,'editor','ACTIVE') on conflict(organizer_id,user_id) do update set is_active=true,status='ACTIVE',role=case when public.organizer_members.role='owner' then 'owner' else 'editor' end,member_role=case when public.organizer_members.member_role='owner' then 'owner' else 'editor' end,updated_at=now(); select coalesce(om.role,om.member_role) into v_role from public.organizer_members om where om.organizer_id=v_org.id and om.user_id=v_uid; return query select v_org.id,v_org.name,v_org.slug,v_role; end; $function$;
 
 -- list_claimable_organizer_vouchers()
@@ -3394,11 +3420,13 @@ CREATE OR REPLACE FUNCTION public.provision_collective_registration(p_registrati
  SECURITY DEFINER
  SET search_path TO 'public', 'private', 'extensions'
 AS $function$
-declare v_uid uuid:=auth.uid();v_reg public.collective_registrations%rowtype;r record;v_password text;v_pi uuid;v_portal public.collective_portal_credentials%rowtype;v_pac public.participant_access_credentials%rowtype;
+declare v_uid uuid;v_reg public.collective_registrations%rowtype;r record;v_password text;v_pi uuid;v_portal public.collective_portal_credentials%rowtype;v_pac public.participant_access_credentials%rowtype;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
  if v_uid is null then raise exception 'AUTH_REQUIRED';end if;
  select * into v_reg from public.collective_registrations where id=p_registration_id and teacher_user_id=v_uid for update;
@@ -3436,11 +3464,13 @@ CREATE OR REPLACE FUNCTION public.regenerate_collective_participant_password(p_p
  SECURITY DEFINER
  SET search_path TO 'public', 'private', 'extensions'
 AS $function$
-declare v_uid uuid:=auth.uid(); cp public.collective_participants%rowtype; v_old integer; v_new integer; raw text; pi_id uuid;
+declare v_uid uuid; cp public.collective_participants%rowtype; v_old integer; v_new integer; raw text; pi_id uuid;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
  select * into cp from public.collective_participants where id=p_participant_id and managed_by_user_id=v_uid and status='ACTIVE' for update;
@@ -3468,7 +3498,7 @@ CREATE OR REPLACE FUNCTION public.register_for_competition_with_integrity_and_co
  SET search_path TO ''
 AS $function$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid;
   v_bypass boolean := coalesce(p_edu_coin_bypass, false);
   v_balance_before bigint;
   v_balance_after bigint;
@@ -3478,6 +3508,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_user_id := auth.uid();
 
   if v_user_id is null then
     raise exception 'AUTHORIZATION_REQUIRED';
@@ -3636,7 +3668,7 @@ CREATE OR REPLACE FUNCTION public.register_for_competition(p_competition_id uuid
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_user_id uuid := auth.uid();
+  v_user_id uuid;
   v_registration public.registrations;
   v_referrer_id uuid;
   v_referral_reward_amount integer;
@@ -3645,6 +3677,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_user_id := auth.uid();
 
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'AUTHORIZATION_REQUIRED';
@@ -3793,13 +3827,15 @@ CREATE OR REPLACE FUNCTION public.report_competition_comment(p_comment_id uuid, 
  SET search_path TO ''
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_report_id uuid;
   v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then
     raise exception 'AUTHORIZATION_REQUIRED';
@@ -3901,7 +3937,7 @@ CREATE OR REPLACE FUNCTION public.report_system_error(p_source text, p_error_cod
  SET search_path TO 'public', 'private'
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_source text := lower(trim(coalesce(p_source, 'other')));
   v_severity text := lower(trim(coalesce(p_severity, 'error')));
   v_code text := nullif(left(trim(coalesce(p_error_code, '')), 64), '');
@@ -3915,6 +3951,8 @@ begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
   if v_source not in ('rpc','realtime','edge_function','cloudinary','frontend','network','database','other') then v_source := 'other'; end if;
@@ -4059,12 +4097,14 @@ CREATE OR REPLACE FUNCTION public.save_my_commerce_product_review(p_product_id u
  SET search_path TO ''
 AS $function$
 declare
-  v_user_id uuid := auth.uid();
+  v_user_id uuid;
   v_review text := pg_catalog.btrim(coalesce(p_review, ''));
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_user_id := auth.uid();
 
   if v_user_id is null then
     raise exception 'AUTH_REQUIRED' using errcode = '28000';
@@ -4107,11 +4147,13 @@ CREATE OR REPLACE FUNCTION public.set_collective_participant_password(p_particip
  SET search_path TO 'public', 'private'
 AS $function$
 declare
-  caller uuid := auth.uid();
+  caller uuid;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  caller := auth.uid();
 
   if caller is null then raise exception 'UNAUTHENTICATED'; end if;
   if length(coalesce(p_password,'')) < 8 or length(p_password) > 128 then raise exception 'PASSWORD_POLICY'; end if;
@@ -4168,12 +4210,14 @@ CREATE OR REPLACE FUNCTION public.start_linear_exam_attempt(p_competition_id uui
  SET search_path TO ''
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_attempt public.attempts%rowtype;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTHORIZATION_REQUIRED'; end if;
 
@@ -4218,10 +4262,12 @@ CREATE OR REPLACE FUNCTION public.sync_collective_registration_order_payment(p_o
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ declare v_uid uuid:=auth.uid(); v_status public.order_status; v_reg public.collective_registrations%rowtype; begin
+AS $function$ declare v_uid uuid; v_status public.order_status; v_reg public.collective_registrations%rowtype; begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if; select o.status into v_status from public.orders o where o.id=p_order_id and o.user_id=v_uid; if v_status is null then raise exception 'ORDER_NOT_FOUND'; end if; if v_status<>'PAID' then return false; end if; select * into v_reg from public.collective_registrations where order_id=p_order_id and teacher_user_id=v_uid for update; if not found then raise exception 'COLLECTIVE_REGISTRATION_NOT_FOUND'; end if; perform private.provision_collective_registration(v_reg.id); return true; end; $function$;
 
 -- validate_organizer_voucher(text,text,text)

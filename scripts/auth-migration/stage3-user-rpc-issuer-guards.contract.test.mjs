@@ -453,4 +453,46 @@ assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.v
 assert.match(tranche39, /Cumulative accepted count:\*\* remains \*\*163\/202/);
 assert.match(tranche39, /Related function held out[\s\S]*?list_teacher_collective_participants\(uuid\)/i);
 
+
+const issuerBeforeIdentityTargets = [
+  ["archive_my_order_history", "v_uid"],
+  ["bulk_import_roster_students", "v_uid"],
+  ["cancel_my_pending_order", "v_uid"],
+  ["claim_and_complete_daily_task", "u"],
+  ["claim_collective_participant", "v_uid"],
+  ["claim_daily_checkin", "u"],
+  ["claim_daily_task", "u"],
+  ["complete_daily_task", "u"],
+  ["create_collective_certificate_order", "v_uid"],
+  ["get_my_canonical_competition_result", "v_user"],
+  ["get_my_learning_insights", "v_uid"],
+  ["get_organizer_exam_preview_report", "v_uid"],
+  ["join_organizer", "v_uid"],
+  ["provision_collective_registration", "v_uid"],
+  ["regenerate_collective_participant_password", "v_uid"],
+  ["register_for_competition_with_integrity_and_coin_bypass", "v_user_id"],
+  ["register_for_competition", "v_user_id"],
+  ["report_competition_comment", "v_uid"],
+  ["report_system_error", "v_uid"],
+  ["save_my_commerce_product_review", "v_user_id"],
+  ["set_collective_participant_password", "caller"],
+  ["start_linear_exam_attempt", "v_uid"],
+  ["sync_collective_registration_order_payment", "v_uid"],
+];
+assert.equal(issuerBeforeIdentityTargets.length, 23,
+  "Issuer-before-identity regression inventory must stay pinned to all 23 affected RPCs");
+for (const [name, variable] of issuerBeforeIdentityTargets) {
+  const definition = definitionsFor(supplemental, name)[0] ?? "";
+  assert.ok(definition, "Missing Stage 3 user RPC definition: " + name);
+  const beginIndex = definition.toLowerCase().indexOf("begin");
+  assert.ok(beginIndex >= 0, "Missing executable BEGIN block: " + name);
+  const declaration = definition.slice(0, beginIndex);
+  assert.equal(declaration.toLowerCase().includes("auth.uid()"), false,
+    name + " must not resolve caller identity in a DECLARE initializer");
+  const issuerPosition = definition.indexOf("private.current_user_is_better_auth()");
+  const identityPosition = definition.toLowerCase().indexOf((variable + " := auth.uid()").toLowerCase());
+  assert.ok(issuerPosition >= 0 && identityPosition > issuerPosition,
+    name + " must resolve auth.uid() only after the Better Auth issuer guard");
+}
+
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
