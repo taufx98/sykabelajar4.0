@@ -247,6 +247,10 @@ assert.match(stage3FingerprintPreflight, /v_acl_authenticated_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_service_role_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_entries NOT IN \(3,4\)/);
 assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
+assert.match(stage3FingerprintPreflight, /p\.proacl::text/);
+assert.match(stage3FingerprintPreflight, /acl_detail/);
+assert.match(stage3FingerprintPreflight, /grantee=%s\[oid=%s\],grantor=%s\[oid=%s\],privilege=%s,grantable=%s/);
+assert.match(stage3FingerprintPreflight, /acl_raw=%:acl_detail=%/);
 const tranche37AclNormalization = supplemental.slice(
   supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;"),
   supplemental.indexOf("DO $user_rpc_preflight$"),

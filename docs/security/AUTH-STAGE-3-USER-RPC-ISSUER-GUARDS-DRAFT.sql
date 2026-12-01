@@ -42,6 +42,8 @@ DECLARE
   v_acl_postgres_entries integer;
   v_acl_authenticated_entries integer;
   v_acl_service_role_entries integer;
+  v_acl_raw text;
+  v_acl_detail text;
 BEGIN
   FOR v_expected IN
     SELECT * FROM (VALUES
@@ -63,6 +65,21 @@ BEGIN
            coalesce(array_to_string(p.proconfig, ', '),''),
            l.lanname,
            cardinality(p.proacl),
+           coalesce(p.proacl::text,'<null ACL>'),
+           (SELECT string_agg(
+              format('grantee=%s[oid=%s],grantor=%s[oid=%s],privilege=%s,grantable=%s',
+                CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE coalesce(grantee.rolname,'<unknown>') END,
+                acl.grantee,
+                coalesce(grantor.rolname,'<unknown>'),
+                acl.grantor,
+                acl.privilege_type,
+                acl.is_grantable
+              ),
+              '; ' ORDER BY acl.grantee
+            )
+            FROM pg_catalog.aclexplode(p.proacl) acl
+            LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
+            LEFT JOIN pg_catalog.pg_roles grantor ON grantor.oid=acl.grantor),
            (SELECT count(*) FILTER (
              WHERE NOT (
                acl.grantee IN (
@@ -97,7 +114,7 @@ BEGIN
                AND acl.privilege_type='EXECUTE'
                AND NOT acl.is_grantable)
       INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
-           v_acl_entries,v_acl_bad_entries,v_acl_public_entries,
+           v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,
            v_acl_postgres_entries,v_acl_authenticated_entries,v_acl_service_role_entries
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_language l ON l.oid=p.prolang
@@ -115,9 +132,9 @@ BEGIN
        OR v_acl_postgres_entries <> 1
        OR v_acl_authenticated_entries <> 1
        OR v_acl_service_role_entries <> 1 THEN
-      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_bad_entries=%:public_default_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%',
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_raw=%:acl_detail=%:acl_bad_entries=%:public_default_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%',
         v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
-        v_acl_entries,v_acl_bad_entries,v_acl_public_entries,v_acl_postgres_entries,
+        v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,v_acl_postgres_entries,
         v_acl_authenticated_entries,v_acl_service_role_entries;
     END IF;
   END LOOP;

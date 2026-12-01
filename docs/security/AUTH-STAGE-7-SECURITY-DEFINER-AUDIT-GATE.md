@@ -545,3 +545,10 @@ The post-Stage-3 SQL snapshot now has **14** functions (ten Stage 7 post-Stage-3
 The post-PR #405 baseline attempt [#46550939487](https://github.com/taufx98/sykabelajar4.0/actions/runs/46550939487) reached Stage 3 application step 51 and failed the Tranche 37 source/metadata preflight: all five source/metadata fields matched the live Production snapshot, but one of the four functions had one restore-added default PUBLIC EXECUTE ACL entry, giving `acl_count=4` and one unexpected grant. The Production catalog ACL itself remains the exact three-role set.
 
 A follow-up correction in [Tranche 37](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md) now permits only the exact three Production role grants plus at most one non-grantable PUBLIC EXECUTE restore default, removes PUBLIC only inside the disposable restore, and verifies the exact post-normalization three-role ACL before applying the issuer replacements. It does not modify Production privileges. The current accepted count remains **163/202** until a new protected baseline on the corrected merge commit completes all gates.
+
+
+## Tranche 37 ACL follow-up — identify the actual restore grantee before normalization
+
+The baseline on PR #408 merge commit `e54e8023563cf2142d462eb20c1399b0d68762e6` (run [#46591453240](https://github.com/taufx98/sykabelajar4.0/actions/runs/46591453240)) again failed at Stage 3 user RPC step 51. The diagnostic values now show: source/definition hashes match Production; owner=`postgres`; SECURITY DEFINER=true; `search_path=public, private`; ACL count=4; one bad ACL entry; PUBLIC entry count=0; postgres/authenticated/service_role entries each 1. The additional ACL is therefore **not PUBLIC**. Do not infer or allow anon/another role until the raw ACL identifies the exact grantee.
+
+A diagnostic-only follow-up will emit `proacl::text` and a structured list of grantee/grantor names and OIDs, privilege, and grantable flag. The current count remains **163/202**; Tranches 37–40 are pending a later protected baseline that reaches and passes steps 51, 55, and 56. No Production grants or data are changed.
