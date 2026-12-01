@@ -296,6 +296,9 @@ assert.ok(tranche40Review.includes("`" + tranche40Signature + "`"),
   "Tranche 40 report must name the exact Production signature");
 assert.ok(tranche40Review.includes(tranche40SourceMd5) && tranche40Review.includes(tranche40DefinitionMd5),
   "Tranche 40 report must pin both Production fingerprints");
+const tranche40ReturnContract = tranche40Definition.slice(0,tranche40Definition.indexOf("LANGUAGE plpgsql"));
+assert.match(tranche40ReturnContract, /RETURNS TABLE \([\s\S]*attempt_status text,[\s\S]*score numeric,[\s\S]*attempt_expires_at timestamp with time zone/i);
+assert.ok(tranche40Definition.includes("LANGUAGE plpgsql"));
 assert.ok(tranche40Definition.includes("SET search_path TO 'public', 'private'"),
   "Tranche 40 must preserve the Production search_path");
 const tranche40IssuerAt = tranche40Body.indexOf("private.current_user_is_better_auth()");
