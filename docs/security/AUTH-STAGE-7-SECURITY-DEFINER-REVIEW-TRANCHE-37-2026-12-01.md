@@ -39,3 +39,10 @@ Production DB2 inspection for this tranche was SELECT-only. No Production DDL/DM
 ## Acceptance gate
 
 **Tranche 37 remains pending and does not change the accepted count** until a protected Auth Production Schema Baseline succeeds on a commit containing the exact merged #403/#404 work (and any later baseline-affecting Stage 3 changes). The 90/90 run #46475666288 predates these tranches and is not evidence for them. Production remains **NO-GO**.
+
+
+## Disposable schema-restore ACL normalization note — 1 December 2026
+
+The first post-merge protected baseline attempt for PR #405 (run [#46550939487](https://github.com/taufx98/sykabelajar4.0/actions/runs/46550939487)) stopped at Stage 3 application step 51. The live Production source/definition hashes, owner, SECURITY DEFINER flag and `search_path` all matched, but the schema-only restore had four ACL entries rather than the exact three Production entries: the restored function carried one default PUBLIC EXECUTE entry. The strict preflight rejected that harmless restore default before any Tranche 37 replacement or runtime test.
+
+The Stage 3 draft now accepts only either (a) the exact three explicit Production grants or (b) those same three explicit grants plus exactly one non-grantable PUBLIC EXECUTE from postgres. It rejects anon, other grantees, other privileges, grantable privileges, wrong grantors, missing expected roles, or additional ACL entries. It then revokes only PUBLIC on the disposable restore, verifies the exact three-role ACL and anon denial, and only afterwards creates the Stage 3 RPC metadata/ACL snapshot. The replacements and postflight therefore preserve the exact Production ACL shape. This normalization is not applied to Production and does not change the live database.

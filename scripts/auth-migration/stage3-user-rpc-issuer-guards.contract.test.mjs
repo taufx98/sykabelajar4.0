@@ -239,8 +239,35 @@ assert.ok(stage3FingerprintPreflight.length > 0,
   "Stage 3 must preflight exact Production snapshots for these four RPC replacements.");
 assert.match(stage3FingerprintPreflight, /aclexplode\(p\.proacl\)/);
 assert.match(stage3FingerprintPreflight, /v_acl_bad_entries/);
-assert.match(stage3FingerprintPreflight, /NOT IN \('postgres','authenticated','service_role'\)/);
+assert.match(stage3FingerprintPreflight, /acl\.grantee IN \([\s\S]*?rolname='service_role'/);
+assert.match(stage3FingerprintPreflight, /acl\.grantee = 0/);
+assert.match(stage3FingerprintPreflight, /v_acl_public_entries NOT IN \(0,1\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_postgres_entries <> 1/);
+assert.match(stage3FingerprintPreflight, /v_acl_authenticated_entries <> 1/);
+assert.match(stage3FingerprintPreflight, /v_acl_service_role_entries <> 1/);
+assert.match(stage3FingerprintPreflight, /v_acl_entries NOT IN \(3,4\)/);
 assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
+const tranche37AclNormalization = supplemental.slice(
+  supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;"),
+  supplemental.indexOf("DO $user_rpc_preflight$"),
+);
+for (const signature of [
+  "public.get_organizer_payment_config()",
+  "public.list_claimable_organizer_vouchers()",
+  "public.validate_organizer_voucher(text,text,text)",
+  "public.validate_organizer_voucher(text)",
+]) {
+  assert.ok(tranche37AclNormalization.includes("REVOKE ALL PRIVILEGES ON FUNCTION " + signature + " FROM PUBLIC;"),
+    "Restore-only Tranche 37 ACL normalization missing: " + signature);
+}
+assert.match(tranche37AclNormalization, /cardinality\(p\.proacl\) FROM pg_catalog\.pg_proc/);
+assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_NORMALIZATION_FAILED/);
+assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_GRANTEE_DRIFT/);
+assert.ok(
+  supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;") <
+    supplemental.indexOf("CREATE TEMP TABLE stage3_user_rpc_acl_snapshot"),
+  "Restore-only ACL normalization must precede the metadata/ACL snapshot used by postflight",
+);
 
 for (const target of tranche37Stage3Targets) {
   assert.ok(stage3FingerprintPreflight.includes(target.signature));
