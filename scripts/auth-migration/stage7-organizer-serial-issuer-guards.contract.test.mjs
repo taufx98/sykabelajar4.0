@@ -14,7 +14,7 @@ const inventory = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-I
 const baselineWorkflow = read(".github/workflows/auth-schema-baseline.yml");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
 const gate = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-AUDIT-GATE.md");
-assert.ok(gate.includes("163/202 exact signatures individually reviewed (39 remain)"),
+assert.ok(gate.includes("177/202 exact signatures individually reviewed (25 remain)"),
   "Audit gate must reflect the six newly accepted Tranche 36 signatures.");
 
 const targets = [
