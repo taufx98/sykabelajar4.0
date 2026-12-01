@@ -77,7 +77,7 @@ BEGIN
       ('list_shop_checkout_vouchers(uuid,integer,numeric,numeric)', '9b9fa2aafc79cde0ea5e16b81cebce62', 'search_path=""'),
       ('mark_my_shop_vouchers_seen()', 'c315de321fcd77bf43474254aa9509ee', 'search_path=""'),
       ('check_registration_eligibility(uuid,text)', '7349b86c555079f55d6dc560e4dde55a', 'search_path=public'),
-      ('list_teacher_collective_participants(uuid)', '297245260db7874235edbf619414276f', 'search_path=public, private'),
+      ('list_teacher_collective_participants(uuid)', '297245260db7874235edbf619414276f', 'search_path=public, private')
     ) AS expected(signature, source_md5, search_path_config)
   LOOP
     v_oid := pg_catalog.to_regprocedure(v_expected.signature);
