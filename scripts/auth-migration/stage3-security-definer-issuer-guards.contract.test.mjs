@@ -310,6 +310,31 @@ assert.match(regression, /has_function_privilege\('anon',[\s\S]*?STAGE3_ANON_ADM
 assert.match(regression, /public\.admin_diagnose_organizer_voucher_delete[\s\S]*?STAGE3_BETTER_AUTH_ADMIN_DIAGNOSE_RPC_FAILED/);
 assert.match(regression, /public\.admin_evaluate_badges\(\)/);
 assert.match(regression, /public\.get_follow_status[\s\S]*?STAGE3_BETTER_AUTH_GET_FOLLOW_STATUS_FAILED/);
+
+const getFollowStatusReplacement = draft.match(
+  /CREATE OR REPLACE FUNCTION public\.get_follow_status\([\s\S]*?\$function\$;/i,
+)?.[0] ?? "";
+assert.ok(getFollowStatusReplacement, "missing get_follow_status Better Auth replacement");
+const getFollowBegin = getFollowStatusReplacement.search(/\bBEGIN\b/i);
+assert.ok(getFollowBegin >= 0, "get_follow_status replacement must have an executable block");
+const getFollowDeclaration = getFollowStatusReplacement.slice(0, getFollowBegin);
+assert.match(getFollowDeclaration, /v_uid uuid;/i);
+assert.doesNotMatch(getFollowDeclaration, /auth\.uid\s*\(/i,
+  "get_follow_status must not resolve auth.uid() in DECLARE before the Better Auth issuer check");
+const getFollowIssuerPosition = getFollowStatusReplacement.indexOf("private.current_user_is_better_auth()");
+const getFollowIdentityPosition = getFollowStatusReplacement.toLowerCase().indexOf("v_uid := auth.uid()");
+assert.ok(getFollowIssuerPosition >= 0 && getFollowIdentityPosition > getFollowIssuerPosition,
+  "get_follow_status must resolve caller identity only after Better Auth issuer validation");
+const getFollowPreflight = draft.match(
+  /DO \$get_follow_status_production_preflight\$[\s\S]*?\$get_follow_status_production_preflight\$;/i,
+)?.[0] ?? "";
+assert.ok(getFollowPreflight, "missing exact get_follow_status Production metadata preflight");
+assert.match(getFollowPreflight, /25e2d0beb48a56189c76476fa8dc5846/);
+assert.match(getFollowPreflight, /search_path=public/);
+assert.match(getFollowPreflight, /PUBLIC=EXECUTE\/postgres/);
+assert.match(getFollowPreflight, /anon=EXECUTE\/postgres/);
+assert.match(getFollowPreflight, /STAGE3_GET_FOLLOW_STATUS_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT/);
+
 assert.match(regression, /RESET ROLE;\s*SET LOCAL ROLE authenticated/);
 assert.doesNotMatch(draft, /^(?:ALTER TABLE|DROP POLICY|INSERT INTO|UPDATE\s+[a-z_]+\s+SET|DELETE FROM)\b/im,
   "draft must not mutate application data or replace RLS policy state");
@@ -1565,7 +1590,7 @@ for (const marker of [
   "78/202 exact signatures; 124 remain",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche16AcceptedReport.includes(marker), "Tranche 16 accepted-review report missing " + marker);
-assert.ok(securityDefinerGate.includes("163/202 exact signatures individually reviewed (39 remain)"));
+assert.ok(securityDefinerGate.includes("177/202 exact signatures individually reviewed (25 remain)"));
 assert.match(securityDefinerGate, /Cumulative accepted unique manual review: 106\/202 exact signatures; 96 remain/);
 for (const marker of [
   "get_platform_stats()",

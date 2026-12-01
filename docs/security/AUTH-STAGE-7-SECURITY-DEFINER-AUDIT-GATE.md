@@ -627,3 +627,27 @@ All four steps completed successfully on that exact merge commit. Therefore Tran
 The same baseline later failed at step 72 in the separate collective portal password-lookup migration because it expected a pre-Stage-3 source hash and its replacement RPCs reintroduced declaration-time UID resolution. That later failure does not undo the already-passed tranche-specific gates 51 and 54–56. The correction is PR #416, merged as commit `d6bcc2232c7b0a50815cc974935aef1702c88dac`; protected baseline [#46698104232](https://github.com/taufx98/sykabelajar4.0/actions/runs/46698104232) is rerunning against that commit.
 
 The cumulative manual-review count is distinct from the all-202 final activation manifest. The manifest remains `status: blocked` with `reviewedAuthenticatedFunctionCount: 0` until every signature is classified and the full activation evidence is complete. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts, or user data were changed.
+
+
+## Tranche 41 — pending protected acceptance — 1 December 2026
+
+Ten remaining user-bound SECURITY DEFINER signatures have completed source/ACL review against the immutable 21 November triage and read-only Production catalog:
+
+| Exact signature | Production `md5(prosrc)` | Production EXECUTE boundary |
+|---|---|---|
+| `bulk_import_roster_students(uuid,jsonb)` | `e1bfc545f0d4265606a9d7d2aede57a6` | authenticated, service_role, postgres |
+| `claim_collective_participant(text,text)` | `04794429468d642b13e2ddc83a38143e` | authenticated, service_role, postgres |
+| `get_follow_status(uuid,uuid)` | `25e2d0beb48a56189c76476fa8dc5846` | PUBLIC, anon, authenticated, service_role, postgres |
+| `get_my_canonical_participant(uuid)` | `af4934fc4959d6184694518e4cb8db75` | authenticated, service_role, postgres |
+| `get_organizer_exam_preview_report(uuid)` | `95fbac78271a674184a5841130f00e6f` | authenticated, service_role, postgres |
+| `provision_collective_registration(uuid)` | `5f54d0513fb6e67d45844c3ea0a49038` | authenticated, service_role, postgres |
+| `regenerate_collective_participant_password(uuid)` | `a89af37ac040d26d84748b00ff8a9897` | authenticated, service_role, postgres |
+| `report_competition_comment(uuid,text)` | `181335d352a41fa553c71d9741121bfc` | authenticated, service_role, postgres |
+| `set_collective_participant_password(uuid,text)` | `2dc34dd68761a0266cb5dd1327ae3b4e` | authenticated, service_role, postgres |
+| `sync_collective_registration_order_payment(uuid)` | `22863138fc486be751a5a58e85eabf0e` | authenticated, service_role, postgres |
+
+All ten are owned by `postgres` and are `SECURITY DEFINER`. The nine non-public functions have a Better Auth issuer-first replacement in the Stage 3 user-RPC draft and are already covered by the 68-signature legacy-issuer/Better Auth regression. `get_follow_status(uuid,uuid)` is covered by the Stage 3 SECURITY DEFINER draft and its legacy-issuer, positive Better Auth, IDOR, and anon EXECUTE regressions. A newly added preflight now pins its exact original Production source hash, owner, SECDEF attribute, `search_path=public`, return type, language, and full five-entry Production ACL before replacement. Its replacement no longer resolves `auth.uid()` in DECLARE: it validates the Better Auth issuer first, then assigns the caller UID. The existing draft revokes PUBLIC/anon EXECUTE only on the disposable restore.
+
+This tranche remains **pending** until PR CI and the exact-merge protected Auth Production Schema Baseline pass. Current accepted manual review remains **177/202 (87.6%); 25 remain**. If all ten signatures are accepted, the next cumulative count will be 187/202 (92.6%). Production DB2 remains **NO-GO**.
+
+A ten-signature Tranche 41 source/ACL review is pending protected acceptance: [Tranche 41](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-41-2026-12-01.md). It does not change the accepted count (177/202) until the exact-merge baseline passes.

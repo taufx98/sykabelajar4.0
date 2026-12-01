@@ -373,7 +373,7 @@ assert.match(runtime, /stage7_tranche40_teacher_monitor_runtime/);
 assert.match(runtime, /'IN_PROGRESS'::public\.attempt_status,47\.25/);
 assert.match(runtime, /'IN_PROGRESS'::public\.attempt_status,999,\s*true,v_teacher_a/);
 assert.match(runtime, /ROLLBACK;/);
-assert.match(tranche40Review, /Cumulative accepted count:\*\* remains \*\*163\/202/);
+assert.match(tranche40Review, /Cumulative accepted count:\*\* \*\*177\/202/);
 assert.match(tranche40Review, /live score\/status remains visible only inside the manager-scoped teacher workspace/i);
 
 console.log("Stage 7 post-Stage-3 user RPC issuer guard contract passed: exact Production fingerprints, preserved RPC ACL/signatures, restricted trigger ACL, Tranche 40 teacher role/owner boundaries, and rollback-only Better Auth acceptance.");

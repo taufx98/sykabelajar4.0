@@ -386,8 +386,8 @@ for (const marker of [
 ]) {
   assert.ok(regression.includes(marker), "missing Tranche 38 disposable assertion: " + marker);
 }
-assert.match(tranche38, /Cumulative accepted count:\*\* remains \*\*163\/202/);
-assert.match(tranche38, /Do \*\*not\*\* increase the cumulative manual-review count from 163\/202/);
+assert.match(tranche38, /Cumulative accepted count:\*\* \*\*177\/202/);
+assert.match(tranche38, /This tranche is accepted after protected baseline #46683203389/);
 
 
 const tranche39 = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-39-2026-12-01.md");
@@ -450,7 +450,7 @@ assert.match(myClaimedCollectiveHistory, /a.score[\s\S]*?else null::numeric/i);
 assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.verification_code/,
   "Collective history UI must not display verification links before PUBLISHED");
 
-assert.match(tranche39, /Cumulative accepted count:\*\* remains \*\*163\/202/);
+assert.match(tranche39, /Cumulative accepted count:\*\* \*\*177\/202/);
 assert.match(tranche39, /Related function held out[\s\S]*?list_teacher_collective_participants\(uuid\)/i);
 
 

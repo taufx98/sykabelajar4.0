@@ -39,7 +39,7 @@ The production catalog work was SELECT-only. Runtime fixture SQL is restricted t
 
 ## Acceptance gate
 
-Do **not** increase the cumulative manual-review count from 163/202 until the updated branch is merged and the protected Auth Production Schema Baseline succeeds against the exact merged commit, including the new disposable referral regression. PR checks alone are not the protected baseline. Production remains **NO-GO**.
+This tranche is accepted after protected baseline #46683203389 passed its exact-merge issuer/ACL gates (steps 51 and 54–56). Its five signatures are included in cumulative accepted manual review **177/202 (87.6%)**. Production remains **NO-GO**.
 
 
 ## Final acceptance — 1 December 2026
