@@ -885,7 +885,7 @@ jobs:
             psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
               -X -q --set=ON_ERROR_STOP=1 \
               --file=/baseline/stage7-post-stage3-user-rpc-issuer-guards.sql
-          echo "- Added issuer-first Better Auth guards to nine post-Stage-3 payment/voucher/registration RPCs and removed default PUBLIC EXECUTE from the private voucher trigger helper on the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Added issuer-first Better Auth guards to ten post-Stage-3 payment/voucher/registration/teacher-monitor RPCs and removed default PUBLIC EXECUTE from the private voucher trigger helper on the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Stage 7 post-Stage-3 user RPC issuer acceptance on disposable restore only
         if: steps.credentials.outputs.available == 'true'
@@ -898,7 +898,7 @@ jobs:
             psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
               -X -q --set=ON_ERROR_STOP=1 \
               --file=/baseline/stage7-post-stage3-user-rpc-issuer-guards.regression.sql
-          echo "- Verified legacy Supabase issuer rejection and Better Auth user-scope behavior for nine payment/voucher/registration RPCs; trigger remains enabled and its helper is not browser/service callable; rolled back all fixtures" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Verified legacy Supabase issuer rejection, Better Auth role checks and owner-scoped behavior for ten post-Stage-3 RPCs including teacher monitoring; trigger remains enabled and its helper is not browser/service callable; rolled back all fixtures" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply Admin organizer pgcrypto search_path fix to disposable restore only
         if: steps.credentials.outputs.available == 'true'
