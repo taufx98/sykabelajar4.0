@@ -248,7 +248,6 @@ assert.match(stage3FingerprintPreflight, /v_acl_entries <> 3 \+ v_acl_public_ent
 assert.match(stage3FingerprintPreflight, /v_acl_postgres_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_authenticated_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_service_role_entries <> 1/);
-assert.match(stage3FingerprintPreflight, /v_acl_entries <> 3 \+ v_acl_public_entries \+ v_acl_anon_entries/);
 assert.match(stage3FingerprintPreflight, /v_acl_anon_entries integer/);
 assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
 assert.match(stage3FingerprintPreflight, /p\.proacl::text/);
@@ -275,6 +274,9 @@ for (const signature of [
     "Restore-only Tranche 37 anon ACL normalization missing: " + signature);
 }
 assert.match(tranche37AclNormalization, /cardinality\(p\.proacl\) FROM pg_catalog\.pg_proc/);
+assert.match(tranche37AclNormalization, /has_function_privilege\('anon',v_oid,'EXECUTE'\)/);
+assert.match(tranche37AclNormalization, /cardinality\(p\.proacl\)[\s\S]*<> 3/);
+assert.match(tranche37AclNormalization, /grantee\.rolname NOT IN \('postgres','authenticated','service_role'\)/);
 assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_NORMALIZATION_FAILED/);
 assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_GRANTEE_DRIFT/);
 assert.ok(
