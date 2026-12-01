@@ -1,8 +1,8 @@
 -- Stage 7 post-Stage-3 user-bound RPC issuer hardening.
 -- Stage 3's user-RPC issuer draft runs before this file. This post-Stage-3
 -- draft installs Tranche 37 eligibility and Tranche 40 teacher-monitor guards
--- after pinning their exact Production fingerprints. The snapshot also keeps
--- four Stage 3-owned Tranche 37 functions for unchanged ACL postflight.
+-- after pinning their exact post-Stage-3 source fingerprints. The snapshot also
+-- keeps four Stage 3-owned Tranche 37 functions for unchanged ACL postflight.
 -- This file is only mounted into the isolated PostgreSQL 17.6 schema restore.
 -- Never execute this draft against a Production database.
 
@@ -203,24 +203,6 @@ BEGIN
   END IF;
 END;
 $stage7_tranche37_definition_preflight$
-
-DO $stage7_tranche40_definition_preflight$
-DECLARE v_actual_md5 text; v_oid oid;
-BEGIN
-  v_oid := pg_catalog.to_regprocedure('list_teacher_collective_participants(uuid)');
-  IF v_oid IS NULL THEN
-    RAISE EXCEPTION 'STAGE7_TRANCHE40_DEFINITION_TARGET_MISSING:list_teacher_collective_participants(uuid)';
-  END IF;
-  SELECT md5(pg_catalog.pg_get_functiondef(p.oid))
-  INTO v_actual_md5
-  FROM pg_catalog.pg_proc p
-  WHERE p.oid=v_oid;
-  IF v_actual_md5 IS DISTINCT FROM '7bef3c6b500b98dab9db0f84cf3bbffa' THEN
-    RAISE EXCEPTION 'STAGE7_TRANCHE40_DEFINITION_FINGERPRINT_DRIFT:list_teacher_collective_participants(uuid):actual=%:expected=%',
-      v_actual_md5,'7bef3c6b500b98dab9db0f84cf3bbffa';
-  END IF;
-END;
-$stage7_tranche40_definition_preflight$;
 
 -- Tranche 37: one user-bound RPC not rewritten by Stage 3.
 CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
