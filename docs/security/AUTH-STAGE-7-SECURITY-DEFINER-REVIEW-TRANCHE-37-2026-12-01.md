@@ -1,8 +1,8 @@
 # Stage 7 Security-Definer Manual Review — Tranche 37
 
 **Review date:** 1 December 2026  
-**Status:** Exact-source and behavior review complete; final acceptance pending the protected post-merge Auth Production Schema Baseline.  
-**Cumulative accepted count:** remains **163/202 (80.7%)**. The five signatures below are not yet counted.  
+**Status:** Accepted after exact-merge protected baseline gates 51 and 54–56 passed on commit `e8ab67d8`; overall Stage 7 remains blocking due to later independent step-72 portal migration failure.  
+**Cumulative accepted count:** **177/202 (87.6%)**; this tranche contributes 5 accepted signatures.  
 **Scope:** five exact Production user-bound SECURITY DEFINER signatures split between the Stage 3 issuer draft (four) and Stage 7 post-Stage-3 issuer draft (one).
 
 ## Production catalog evidence (read-only)
@@ -66,3 +66,10 @@ Protected baseline run [#46592615321](https://github.com/taufx98/sykabelajar4.0/
 All four entries were EXECUTE, granted by postgres, and non-grantable. The three Production grantees were present exactly once. The sole extra entry was a direct `anon` EXECUTE grant, not PUBLIC; the earlier PR #408 normalization only removed PUBLIC and therefore could not resolve it. Function source/definition MD5, owner, SECURITY DEFINER and `search_path` continued to match Production.
 
 The corrected preflight now permits no extra principals except at most one direct anon EXECUTE and at most one PUBLIC EXECUTE (both non-grantable, postgres-granted), while requiring exactly one each of postgres/authenticated/service_role and an ACL-entry count equal to those explicit components. It revokes both anon and PUBLIC only on the disposable restore. The postflight requires exactly three ACL entries, authenticated/service_role/postgres EXECUTE, anon denial, and no unknown grantee or privilege. No Production ACL is changed.
+
+
+## Final acceptance — 1 December 2026
+
+This tranche is accepted based on protected Auth Production Schema Baseline [#46683203389](https://github.com/taufx98/sykabelajar4.0/actions/runs/46683203389) on exact merge commit `e8ab67d8bbf3f481b96aa678e9db89b228ed93c8`. The tranche's required disposable-restore issuer/ACL application and runtime acceptance gates passed: step 51 (Stage 3 Better Auth user-bound issuer guards), step 54 (owner-scoped payment issuer guards), step 55 (post-Stage-3 issuer/ACL verification), and step 56 (post-Stage-3 runtime acceptance). This tranche contributes 5 signatures to cumulative accepted manual review **177/202 (87.6%); 25 remain**.
+
+The run later stopped at step 72 in a separate portal password-lookup migration due to a stale post-Stage-3 fingerprint and an issuer-before-UID regression in two replacement RPCs. That independent blocker is being corrected in PR #416, merged as `d6bcc2232c7b0a50815cc974935aef1702c88dac`; the protected baseline is rerunning as [#46698104232](https://github.com/taufx98/sykabelajar4.0/actions/runs/46698104232). The later step-72 failure does not invalidate this tranche's already-passed acceptance gates.
