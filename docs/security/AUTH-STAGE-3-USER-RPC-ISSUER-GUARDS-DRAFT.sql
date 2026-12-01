@@ -34,6 +34,10 @@ DECLARE
   v_language text;
   v_acl_entries integer;
   v_acl_bad_entries integer;
+  v_acl_public_entries integer;
+  v_acl_postgres_entries integer;
+  v_acl_authenticated_entries integer;
+  v_acl_service_role_entries integer;
 BEGIN
   FOR v_expected IN
     SELECT * FROM (VALUES
@@ -56,14 +60,41 @@ BEGIN
            l.lanname,
            cardinality(p.proacl),
            (SELECT count(*) FILTER (
-             WHERE acl.grantee = 0
-                OR pg_catalog.pg_get_userbyid(acl.grantee) NOT IN ('postgres','authenticated','service_role')
-                OR pg_catalog.pg_get_userbyid(acl.grantor) <> 'postgres'
-                OR acl.privilege_type <> 'EXECUTE'
-                OR acl.is_grantable
-           )
-            FROM pg_catalog.aclexplode(p.proacl) acl)
-      INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries
+             WHERE NOT (
+               acl.grantee IN (
+                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres'),
+                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated'),
+                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role')
+               )
+               OR acl.grantee = 0
+             )
+             OR pg_catalog.pg_get_userbyid(acl.grantor) <> 'postgres'
+             OR acl.privilege_type <> 'EXECUTE'
+             OR acl.is_grantable
+           ) FROM pg_catalog.aclexplode(p.proacl) acl),
+           (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
+             WHERE acl.grantee=0
+               AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+               AND acl.privilege_type='EXECUTE'
+               AND NOT acl.is_grantable),
+           (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
+             WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
+               AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+               AND acl.privilege_type='EXECUTE'
+               AND NOT acl.is_grantable),
+           (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
+             WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')
+               AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+               AND acl.privilege_type='EXECUTE'
+               AND NOT acl.is_grantable),
+           (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
+             WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role')
+               AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+               AND acl.privilege_type='EXECUTE'
+               AND NOT acl.is_grantable)
+      INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
+           v_acl_entries,v_acl_bad_entries,v_acl_public_entries,
+           v_acl_postgres_entries,v_acl_authenticated_entries,v_acl_service_role_entries
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_language l ON l.oid=p.prolang
     WHERE p.oid=v_oid;
@@ -74,18 +105,72 @@ BEGIN
        OR v_security_definer IS DISTINCT FROM TRUE
        OR v_search_path IS DISTINCT FROM v_expected.search_path
        OR v_language IS DISTINCT FROM 'plpgsql'
-       OR v_acl_entries IS DISTINCT FROM 3
+       OR v_acl_entries NOT IN (3,4)
        OR coalesce(v_acl_bad_entries,1) <> 0
-       OR NOT pg_catalog.has_function_privilege('authenticated',v_oid,'EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('service_role',v_oid,'EXECUTE')
-       OR pg_catalog.has_function_privilege('anon',v_oid,'EXECUTE')
-       OR NOT pg_catalog.has_function_privilege('postgres',v_oid,'EXECUTE') THEN
-      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_bad_entries=%',
-        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,v_acl_entries,v_acl_bad_entries;
+       OR v_acl_public_entries NOT IN (0,1)
+       OR v_acl_postgres_entries <> 1
+       OR v_acl_authenticated_entries <> 1
+       OR v_acl_service_role_entries <> 1 THEN
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_bad_entries=%:public_default_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%',
+        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
+        v_acl_entries,v_acl_bad_entries,v_acl_public_entries,v_acl_postgres_entries,
+        v_acl_authenticated_entries,v_acl_service_role_entries;
     END IF;
   END LOOP;
 END;
 $stage3_tranche37_source_preflight$;
+
+-- A schema-only restore may reintroduce PostgreSQL's default PUBLIC EXECUTE
+-- grant even when the Production catalog has the exact three-role ACL. The
+-- preflight above permits only that single non-grantable PUBLIC EXECUTE entry
+-- in addition to the three explicit Production grants. Remove only that
+-- restore artifact on the disposable database before snapshotting post-Stage-3
+-- metadata and applying issuer guards; never run this draft against Production.
+REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_claimable_organizer_vouchers() FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text,text,text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text) FROM PUBLIC;
+
+DO $stage3_tranche37_restore_acl_postflight$
+DECLARE
+  v_expected record;
+  v_oid oid;
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('get_organizer_payment_config()'),
+      ('list_claimable_organizer_vouchers()'),
+      ('validate_organizer_voucher(text,text,text)'),
+      ('validate_organizer_voucher(text)')
+    ) AS expected(signature)
+  LOOP
+    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
+    IF v_oid IS NULL
+       OR (SELECT cardinality(p.proacl) FROM pg_catalog.pg_proc p WHERE p.oid=v_oid) <> 3
+       OR pg_catalog.has_function_privilege('anon',v_oid,'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('authenticated',v_oid,'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('service_role',v_oid,'EXECUTE')
+       OR NOT pg_catalog.has_function_privilege('postgres',v_oid,'EXECUTE') THEN
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_RESTORE_ACL_NORMALIZATION_FAILED:%',v_expected.signature;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL pg_catalog.aclexplode(p.proacl) acl
+      LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
+      LEFT JOIN pg_catalog.pg_roles grantor ON grantor.oid=acl.grantor
+      WHERE p.oid=v_oid
+        AND (grantee.rolname NOT IN ('postgres','authenticated','service_role')
+          OR grantor.rolname IS DISTINCT FROM 'postgres'
+          OR acl.privilege_type IS DISTINCT FROM 'EXECUTE'
+          OR acl.is_grantable)
+    ) THEN
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_RESTORE_ACL_GRANTEE_DRIFT:%',v_expected.signature;
+    END IF;
+  END LOOP;
+END;
+$stage3_tranche37_restore_acl_postflight$;
 
 DO $user_rpc_preflight$
 DECLARE
