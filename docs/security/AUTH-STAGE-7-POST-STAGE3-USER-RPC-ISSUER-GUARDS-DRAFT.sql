@@ -202,7 +202,7 @@ BEGIN
       v_actual_md5,'908ea59eb3d78f774c9eef79f6d0a729';
   END IF;
 END;
-$stage7_tranche37_definition_preflight$
+$stage7_tranche37_definition_preflight$;
 
 -- Tranche 37: one user-bound RPC not rewritten by Stage 3.
 CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
