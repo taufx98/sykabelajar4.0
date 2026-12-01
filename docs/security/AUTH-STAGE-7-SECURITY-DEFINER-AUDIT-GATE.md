@@ -552,3 +552,12 @@ A follow-up correction in [Tranche 37](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRAN
 The baseline on PR #408 merge commit `e54e8023563cf2142d462eb20c1399b0d68762e6` (run [#46591453240](https://github.com/taufx98/sykabelajar4.0/actions/runs/46591453240)) again failed at Stage 3 user RPC step 51. The diagnostic values now show: source/definition hashes match Production; owner=`postgres`; SECURITY DEFINER=true; `search_path=public, private`; ACL count=4; one bad ACL entry; PUBLIC entry count=0; postgres/authenticated/service_role entries each 1. The additional ACL is therefore **not PUBLIC**. Do not infer or allow anon/another role until the raw ACL identifies the exact grantee.
 
 A diagnostic-only follow-up will emit `proacl::text` and a structured list of grantee/grantor names and OIDs, privilege, and grantable flag. The current count remains **163/202**; Tranches 37–40 are pending a later protected baseline that reaches and passes steps 51, 55, and 56. No Production grants or data are changed.
+
+
+## Exact Tranche 37 ACL restore artifact — 1 December 2026
+
+Protected baseline run [#46592615321](https://github.com/taufx98/sykabelajar4.0/actions/runs/46592615321) exposed the exact disposable ACL:
+`{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}`.
+It contains the three intended Production grants plus one direct `anon EXECUTE` grant by postgres (non-grantable). PUBLIC count is zero. This is why the earlier PUBLIC-only normalization did not fix step 51.
+
+The follow-up draft now validates exactly the three Production roles plus at most one restore-only direct anon and/or PUBLIC entry, rejects every other grantee/privilege/grantor/grantable state, revokes anon and PUBLIC only in the disposable restore, and postflights cardinality=3 with anon denied. Production remains unchanged. Accepted manual-review count stays **163/202** until protected steps 51, 55, and 56 all pass on a corrected merge commit; Tranches 37–40 remain pending.
