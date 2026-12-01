@@ -387,7 +387,7 @@ assert.match(myDashboard, /when latest_finalized.id is not null[\s\S]*?c.status:
 assert.match(myParticipantCore, /private.current_user_is_better_auth()[\s\S]*?v_uid := auth.uid()/i);
 assert.match(myParticipantCore, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
 assert.match(myParticipantCore, /a1\.is_preview\s*=\s*false/i);
-assert.match(myParticipantCore, /c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED') then a.score/i);
+assert.match(myParticipantCore, /c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\) then a.score/i);
 assert.match(myParticipantCore, /cert\.canonical_participant_id\s*=\s*p\.id/i);
 
 assert.ok(myClaimedCollectiveHistory, "Missing claimed collective-history RPC replacement");
