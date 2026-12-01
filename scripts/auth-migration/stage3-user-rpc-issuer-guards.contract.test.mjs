@@ -11,6 +11,7 @@ const triage = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIA
 const identity = read("docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql");
 const issuer = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
 const supplemental = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche37Review = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
 const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
 const aclRestoreGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
@@ -239,18 +240,24 @@ assert.ok(stage3FingerprintPreflight.length > 0,
   "Stage 3 must preflight exact Production snapshots for these four RPC replacements.");
 assert.match(stage3FingerprintPreflight, /aclexplode\(p\.proacl\)/);
 assert.match(stage3FingerprintPreflight, /v_acl_bad_entries/);
-assert.match(stage3FingerprintPreflight, /acl\.grantee IN \([\s\S]*?rolname='service_role'/);
+assert.match(stage3FingerprintPreflight, /acl\.grantee IN \([\s\S]*?rolname='service_role'[\s\S]*?rolname='anon'/);
 assert.match(stage3FingerprintPreflight, /acl\.grantee = 0/);
 assert.match(stage3FingerprintPreflight, /v_acl_public_entries NOT IN \(0,1\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_anon_entries NOT IN \(0,1\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_entries <> 3 \+ v_acl_public_entries \+ v_acl_anon_entries/);
 assert.match(stage3FingerprintPreflight, /v_acl_postgres_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_authenticated_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_service_role_entries <> 1/);
-assert.match(stage3FingerprintPreflight, /v_acl_entries NOT IN \(3,4\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_anon_entries integer/);
 assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
 assert.match(stage3FingerprintPreflight, /p\.proacl::text/);
 assert.match(stage3FingerprintPreflight, /acl_detail/);
 assert.match(stage3FingerprintPreflight, /grantee=%s\[oid=%s\],grantor=%s\[oid=%s\],privilege=%s,grantable=%s/);
 assert.match(stage3FingerprintPreflight, /acl_raw=%:acl_detail=%/);
+assert.match(stage3FingerprintPreflight, /acl\.grantee=\(SELECT oid FROM pg_catalog\.pg_roles WHERE rolname='anon'\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_anon_entries NOT IN \(0,1\)/);
+assert.match(tranche37Review, /\{postgres=X\/postgres,anon=X\/postgres,authenticated=X\/postgres,service_role=X\/postgres\}/);
+assert.match(tranche37Review, /sole extra entry was a direct `anon` EXECUTE grant/i);
 const tranche37AclNormalization = supplemental.slice(
   supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;"),
   supplemental.indexOf("DO $user_rpc_preflight$"),
@@ -262,15 +269,25 @@ for (const signature of [
   "public.validate_organizer_voucher(text)",
 ]) {
   assert.ok(tranche37AclNormalization.includes("REVOKE ALL PRIVILEGES ON FUNCTION " + signature + " FROM PUBLIC;"),
-    "Restore-only Tranche 37 ACL normalization missing: " + signature);
+    "Restore-only Tranche 37 PUBLIC ACL normalization missing: " + signature);
+  assert.ok(tranche37AclNormalization.includes("REVOKE ALL PRIVILEGES ON FUNCTION " + signature + " FROM anon;"),
+    "Restore-only Tranche 37 anon ACL normalization missing: " + signature);
 }
 assert.match(tranche37AclNormalization, /cardinality\(p\.proacl\) FROM pg_catalog\.pg_proc/);
+assert.match(tranche37AclNormalization, /has_function_privilege\('anon',v_oid,'EXECUTE'\)/);
+assert.match(tranche37AclNormalization, /cardinality\(p\.proacl\)[\s\S]*<> 3/);
+assert.match(tranche37AclNormalization, /grantee\.rolname NOT IN \('postgres','authenticated','service_role'\)/);
 assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_NORMALIZATION_FAILED/);
 assert.match(tranche37AclNormalization, /STAGE3_TRANCHE37_RESTORE_ACL_GRANTEE_DRIFT/);
 assert.ok(
+  supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM anon;") <
+    supplemental.indexOf("CREATE TEMP TABLE stage3_user_rpc_acl_snapshot"),
+  "Restore-only anon ACL normalization must precede the metadata/ACL snapshot used by postflight",
+);
+assert.ok(
   supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;") <
     supplemental.indexOf("CREATE TEMP TABLE stage3_user_rpc_acl_snapshot"),
-  "Restore-only ACL normalization must precede the metadata/ACL snapshot used by postflight",
+  "Restore-only PUBLIC ACL normalization must precede the metadata/ACL snapshot used by postflight",
 );
 
 for (const target of tranche37Stage3Targets) {

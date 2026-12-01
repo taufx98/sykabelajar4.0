@@ -53,3 +53,16 @@ The Stage 3 draft now accepts only either (a) the exact three explicit Productio
 After PR #408's restore-only PUBLIC normalization, protected baseline run [#46591453240](https://github.com/taufx98/sykabelajar4.0/actions/runs/46591453240) still failed at Stage 3 Tranche 37 preflight step 51. The matched Production source/definition, owner, SECURITY DEFINER and search_path remained exact; ACL diagnostics reported `acl_count=4`, one bad entry, but `public_default_entries=0`. The three required Production grants (postgres, authenticated, service_role) were each present exactly once. Therefore the extra restore ACL is **not PUBLIC**, and this review does not assume it is anon or any other role.
 
 A diagnostic-only follow-up adds the raw `proacl` and a per-entry rendering (grantee name/OID, grantor name/OID, privilege and grantable flag) to the fail-closed exception. No broader ACL is accepted or revoked by this diagnostic. Once the exact fourth entry is known, only a proven schema-restore artifact can be normalized on the disposable restore; unknown or unexpected ACLs continue to fail closed. Production remains read-only and Stage 7 remains NO-GO.
+
+
+## Exact Tranche 37 restore ACL identified — 1 December 2026
+
+Protected baseline run [#46592615321](https://github.com/taufx98/sykabelajar4.0/actions/runs/46592615321), on the disposable schema-only restore, emitted the exact ACL for `get_organizer_payment_config()`:
+
+```text
+{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+```
+
+All four entries were EXECUTE, granted by postgres, and non-grantable. The three Production grantees were present exactly once. The sole extra entry was a direct `anon` EXECUTE grant, not PUBLIC; the earlier PR #408 normalization only removed PUBLIC and therefore could not resolve it. Function source/definition MD5, owner, SECURITY DEFINER and `search_path` continued to match Production.
+
+The corrected preflight now permits no extra principals except at most one direct anon EXECUTE and at most one PUBLIC EXECUTE (both non-grantable, postgres-granted), while requiring exactly one each of postgres/authenticated/service_role and an ACL-entry count equal to those explicit components. It revokes both anon and PUBLIC only on the disposable restore. The postflight requires exactly three ACL entries, authenticated/service_role/postgres EXECUTE, anon denial, and no unknown grantee or privilege. No Production ACL is changed.
