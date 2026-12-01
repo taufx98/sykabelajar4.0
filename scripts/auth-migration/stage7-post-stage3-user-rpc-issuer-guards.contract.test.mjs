@@ -172,6 +172,16 @@ for (const marker of [
   assert.ok(draft.includes(marker), "Missing SQL fail-closed assertion: " + marker);
 }
 
+// Every anonymous PL/pgSQL DO block must terminate as a complete SQL statement.
+// The protected schema-only PostgreSQL restore executes this draft with ON_ERROR_STOP.
+const doBlockTags = [...draft.matchAll(/^\s*DO\s+(\$[A-Za-z0-9_]*\$)/gim)];
+assert.ok(doBlockTags.length > 0, "Expected SQL DO blocks in the post-Stage-3 draft.");
+for (const match of doBlockTags) {
+  const tag = match[1];
+  const closing = draft.indexOf(tag + ";", match.index + match[0].length);
+  assert.ok(closing > match.index, "DO block must close with its own dollar-quote terminator and semicolon: " + tag);
+}
+
 assert.match(draft, /private\.current_user_is_better_auth\(\)/);
 assert.doesNotMatch(draft, /DO \$stage7_post_stage3_user_rpc_patch\$/,
   "Stage 3 owns four of the five reviewed Tranche 37 RPCs; this Stage 7 draft installs only the remaining eligibility guard.");
