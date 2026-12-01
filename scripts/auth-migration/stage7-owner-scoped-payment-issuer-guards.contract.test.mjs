@@ -31,7 +31,7 @@ const targets = [
   {
     signature: "create_collective_certificate_order(uuid)",
     md5: "0041c711a1e602b6d15dbd390d4669a3",
-    postStage3Md5: "5c5843aca76cc5431565c848c6d35a7c",
+    postStage3Md5: "8a58cf551741bd8e37ca7a0f0b099ea3",
   },
 ];
 
