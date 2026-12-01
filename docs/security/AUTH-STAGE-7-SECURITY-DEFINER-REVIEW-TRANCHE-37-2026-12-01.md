@@ -1,0 +1,41 @@
+# Stage 7 Security-Definer Manual Review — Tranche 37
+
+**Review date:** 1 December 2026  
+**Status:** Exact-source and behavior review complete; final acceptance pending the protected post-merge Auth Production Schema Baseline.  
+**Cumulative accepted count:** remains **163/202 (80.7%)**. The five signatures below are not yet counted.  
+**Scope:** five exact Production user-bound SECURITY DEFINER signatures split between the Stage 3 issuer draft (four) and Stage 7 post-Stage-3 issuer draft (one).
+
+## Production catalog evidence (read-only)
+
+All five signatures were resolved on Production DB2 `mvdczyitbkxkldjughor` through catalog-only SELECTs. All are owned by `postgres`, PL/pgSQL, and SECURITY DEFINER. Their exact ACL is `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`; `anon` and `PUBLIC` have no EXECUTE. The exact production source/definition hashes and search paths are:
+
+| Exact signature | `prosrc` MD5 | Definition MD5 | `search_path` |
+|---|---|---|---|
+| `check_registration_eligibility(uuid,text)` | `7349b86c555079f55d6dc560e4dde55a` | `908ea59eb3d78f774c9eef79f6d0a729` | `public` |
+| `get_organizer_payment_config()` | `2464eaafdd9fcd534886a2336161b608` | `3ad292b0288832e81800a7a76006eb99` | `public, private` |
+| `list_claimable_organizer_vouchers()` | `319c92afd67f36e7ba574fbe8f592aa4` | `961380d59195411262b062088a0e6be1` | `public, private` |
+| `validate_organizer_voucher(text,text,text)` | `a1f9ce863fa59858022cfa4a2fcebfe8` | `b60bd63227c4f950c2c31ba31aa50532` | `public, private` |
+| `validate_organizer_voucher(text)` | `e84c0154c453c3a61932847bf9921a2d` | `3717e0851ce9195ff32fa26a1b4f0fa2` | `public, private` |
+
+The split is intentional: Stage 3 already replaces the four organizer/payment/voucher functions; the Stage 7 post-Stage-3 draft adds only `check_registration_eligibility(uuid,text)`. PR #403/#404 and their contract files pin the exact source and definition fingerprints, metadata and issuer-first guards.
+
+## Manual security review
+
+1. **`check_registration_eligibility(uuid,text)` — caller-bound eligibility.** The draft checks the Better Auth issuer before resolving `auth.uid()`. Existing-registration lookup is bound to that UID; grade allowlist and reserved participant capacity remain server-side. It accepts no arbitrary user ID. It invokes `sync_competition_registration_status(p_competition_id)` only after issuer authentication. The helper's inspected Production definition only transitions the specified competition between Published/Registration Open/Registration Closed when its configured timestamps are reached; it uses a row lock and does not accept caller-supplied status. The runtime regression seeds the identity in the rollback fixture and calls the exact eligibility route.
+2. **`get_organizer_payment_config()` — public display configuration.** The function checks issuer and authenticated UID before reading the single global setting. The returned UI contract contains only manual-transfer display fields and Midtrans environment/client key. The inspected `admin_save_organizer_payment_config(jsonb)` function requires Admin and reconstructs a strict JSON object from those public fields; it does not persist a secret key. This is intentionally user-readable payment instruction/configuration, not a server credential endpoint.
+3. **`list_claimable_organizer_vouchers()` — organizer membership.** The function checks issuer and UID, resolves an organizer only where the caller is owner or an active member, then returns only active vouchers inside their validity window and a claimed flag for that organizer. It takes no caller-supplied organizer ID and does not expose another member's private claim rows.
+4. **`validate_organizer_voucher(text,text,text)` — preview only.** The overload validates active state, start/end time, remaining use quota, target plan and billing period, and free-plan matching. It is non-mutating. The final `create_organizer_plan_order(...)` path independently locks and revalidates the voucher, plan, period, usage limit, and organizer owner/Admin authority before writing the order.
+5. **`validate_organizer_voucher(text)` — legacy preview overload.** It checks format, active state and used count, but does not check the start/end window or target plan/period. Repository search found no current frontend call to this one-argument overload; the current commerce service uses the three-argument overload. The order-creation RPC independently enforces all relevant expiry, quota, plan and period checks, so the legacy preview cannot bypass transaction validation. Keep this overload documented as legacy and do not use it for purchase decisions; its simplification/removal belongs to a separate API-canonicalization review, not this issuer migration.
+
+## Regression and acceptance coverage
+
+- Stage 3 regression includes all four Stage 3-owned signatures in the exact legacy-issuer denial / Better Auth path matrix, including both voucher overloads.
+- Stage 7 post-Stage-3 regression and contract cover the fifth signature, `check_registration_eligibility(uuid,text)`, with a rollback-only synthetic identity and a real RPC call.
+- Static contracts pin the Production source/definition fingerprints, original ACL/search_path/return contracts, issuer-before-UID ordering, and the split between four Stage 3 functions and one post-Stage-3 function.
+- The code is already merged via PR #403 and #404, and their PR checks passed. This does **not** substitute for the protected Auth Production Schema Baseline.
+
+Production DB2 inspection for this tranche was SELECT-only. No Production DDL/DML, grants, policies, roles, accounts, user-linked data, Worker deployments, DNS or secret changes were made.
+
+## Acceptance gate
+
+**Tranche 37 remains pending and does not change the accepted count** until a protected Auth Production Schema Baseline succeeds on a commit containing the exact merged #403/#404 work (and any later baseline-affecting Stage 3 changes). The 90/90 run #46475666288 predates these tranches and is not evidence for them. Production remains **NO-GO**.
