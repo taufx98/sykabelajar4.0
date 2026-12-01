@@ -321,7 +321,7 @@ assert.doesNotMatch(tranche40Body, /RESULT_PUBLISHED|ARCHIVED/,
   "Private live monitoring keeps the existing live status/score payload independent of public result publication");
 assert.match(draft, /stage7_post_stage3_user_rpc_before\) <> 14/,
   "Snapshot captures the 10 Stage 7 RPCs and four Stage 3-owned Tranche 37 ACLs");
-assert.match(draft, /list_teacher_collective_participants\\(uuid\\)[\\s\\S]*?311f8d0ec2b55ef2a3fbe49d5f78732b[\\s\\S]*?search_path=public, private/);
+assert.match(draft, /list_teacher_collective_participants\(uuid\)[\s\S]*?311f8d0ec2b55ef2a3fbe49d5f78732b[\s\S]*?search_path=public, private/);
 assert.doesNotMatch(draft, /STAGE7_TRANCHE40_DEFINITION_FINGERPRINT_DRIFT/,
   "Stage 7 must not compare the post-Stage-3 function against its pre-Stage-3 Production definition fingerprint");
 const tranche40Stage3Anchor = "CREATE OR REPLACE FUNCTION public.list_teacher_collective_participants(";
@@ -329,7 +329,7 @@ const tranche40Stage3Start = supplemental.indexOf(tranche40Stage3Anchor);
 assert.ok(tranche40Stage3Start >= 0, "The preceding Stage 3 draft must contain the teacher monitor issuer guard");
 const tranche40Stage3End = supplemental.indexOf("$function$;", tranche40Stage3Start);
 const tranche40Stage3Definition = supplemental.slice(tranche40Stage3Start, tranche40Stage3End);
-assert.match(tranche40Stage3Definition, /private\\.current_user_is_better_auth\\(\\)/);
+assert.match(tranche40Stage3Definition, /private\.current_user_is_better_auth\(\)/);
 assert.match(draft, /REVOKE ALL PRIVILEGES ON FUNCTION public\.list_teacher_collective_participants\(uuid\)/);
 assert.match(draft, /GRANT EXECUTE ON FUNCTION public\.list_teacher_collective_participants\(uuid\) TO authenticated, service_role/);
 assert.match(runtime, /'SELECT \* FROM public\.list_teacher_collective_participants\(NULL\)'/);
