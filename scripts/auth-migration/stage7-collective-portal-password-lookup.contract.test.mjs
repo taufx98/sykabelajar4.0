@@ -153,12 +153,12 @@ for (const [name, fn] of [
   ["provision_collective_registration", functions[1]],
   ["regenerate_collective_participant_password", functions[2]],
 ]) {
-  const beginIndex = fn.source.search(/\\bBEGIN\\b/i);
+  const beginIndex = fn.source.search(/\bBEGIN\b/i);
   assert.ok(beginIndex >= 0, "missing executable block: " + name);
   const declaration = fn.source.slice(0, beginIndex);
   assert.match(declaration, /v_uid uuid;/i,
     name + " must declare caller UID without an initializer");
-  assert.doesNotMatch(declaration, /auth\\.uid\\s*\\(/i,
+  assert.doesNotMatch(declaration, /auth\.uid\s*\(/i,
     name + " must not resolve caller identity in DECLARE");
   const issuerPosition = fn.source.indexOf("private.current_user_is_better_auth()");
   const identityPosition = fn.source.toLowerCase().indexOf("v_uid := auth.uid()");
