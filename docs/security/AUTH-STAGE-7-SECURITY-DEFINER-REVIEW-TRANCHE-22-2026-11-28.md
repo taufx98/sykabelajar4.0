@@ -11,8 +11,8 @@ All eight current Production definitions were read using SELECT-only catalog que
 
 | Exact signature | Production md5(prosrc) | Production md5(pg_get_functiondef) | Post-Stage-3 body md5 | Return type | Original search_path |
 |---|---|---|---|---|---|
-| create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer) | 8efe8ac377bf4eb71698eee52c61d03c | 7e82c0603760e116c6b83445b7862382 | 846e2104e70e2ac3cc4c39003f4dc5aa | orders | public, private, pg_catalog |
-| create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid) | 55e3959c23dfc492155807f230ed16e4 | 4d136c13acf58d21231dbc74eec4cf8f | b6854e75a8f23404f42179ebfb99a412 | jsonb | empty |
+| create_ad_banner_payment_order(uuid,uuid,text,text,integer,integer,text,text,integer) | 8efe8ac377bf4eb71698eee52c61d03c | 7e82c0603760e116c6b83445b7862382 | 98b2dd967c7fdd822604067d5f6569f2 | orders | public, private, pg_catalog |
+| create_collective_registration_order(uuid,uuid[],uuid,text,uuid,text,text,text,uuid,text,text,integer,integer,text,text,uuid) | 55e3959c23dfc492155807f230ed16e4 | 4d136c13acf58d21231dbc74eec4cf8f | 6bd26dfc3c2ea74a5aeda234723dbbc4 | jsonb | empty |
 | create_shop_collective_certificate_order_with_vouchers(uuid,uuid,text,text,text,integer,integer,text,text,text,uuid[]) | ed717139d1d9ec7053e25064b928bdf8 | 45b7da2e8d09275d72316312502e6308 | b6f489a29525d0c893aca3f047ca2795 | orders | empty |
 | create_shop_product_order_with_edu_coin_vouchers(uuid,integer,text,uuid,uuid[]) | 01148b79df5aaa2556c80cbb63a71c68 | 64f9c2b4fff370ccfd5bb33ebdaea55b | 65fc84c1ca725a2746a66dc67a6299e3 | orders | empty |
 | create_shop_product_order_with_vouchers(uuid,integer,text,text,text,text,integer,integer,text,text,uuid,uuid[]) | b3ff32e6f6ba86b371221a987ec9015a | 9c38156f5d9685154c2132cbc5f4dcb6 | ea2fdde9078f369313a6a7a6928223f5 | orders | empty |
@@ -63,3 +63,8 @@ Supporting checks on the same baseline set:
 **Cumulative accepted unique manual review: 114/202 exact signatures; 88 remain (56.4%).** This tranche adds eight signatures to the 106/202 accepted at Tranche 21. A scan of every prior Tranche 01–21 accepted-review report found no duplicate acceptance for these eight signatures. The immutable 21 November inventory remains unchanged.
 
 This tranche advances user-bound call-path review for payment_gateway_state, payment_gateway_configs, shop_user_vouchers and shop_voucher_definitions; it does not exhaust every function that touches those tables. The full machine-readable classification/activation manifest remains blocked and is a separate completion gate. Production DB2 remains **NO-GO**. No Production DDL/DML, grants, policies, roles, accounts or application data were changed. No Worker deployment, DNS change or secret update occurred.
+
+
+## Post-Stage-3 issuer-before-identity recheck — 1 December 2026
+
+The protected baseline on 1 December exposed that the two checkout RPC replacements evaluated `auth.uid()` in PL/pgSQL declaration initializers before the executable Better Auth issuer guard. The Stage 3 draft now resolves caller UID only after the issuer guard. The revised post-Stage-3 body hashes are `98b2dd967c7fdd822604067d5f6569f2` for `create_ad_banner_payment_order(...)` and `6bd26dfc3c2ea74a5aeda234723dbbc4` for `create_collective_registration_order(...)`. The original Production source and `pg_get_functiondef` fingerprints above are unchanged. This is a security-ordering correction to already reviewed signatures, not two new unique audit entries; cumulative accepted Stage 7 review count remains **163/202** pending the exact-merge protected baseline steps 55 and 56. Production DB2 remains **NO-GO**.
