@@ -3,8 +3,8 @@
 -- This is first exercised against the disposable Production-schema restore.
 -- It does not migrate/delete rows or change Production grants. In the
 -- disposable schema-only restore only, Tranche 37 preflight permits the exact
--- three Production grantees with at most one restore-added PUBLIC EXECUTE and
--- removes that PUBLIC default before the ACL snapshot/postflight.
+-- three Production grantees with at most one restore-added anon and/or PUBLIC
+-- EXECUTE; those disposable defaults are removed before the ACL snapshot.
 --
 -- Every replacement is an exact pg_get_functiondef snapshot from a fresh
 -- read-only Production catalog query. The intended change is a first-statement
@@ -39,6 +39,7 @@ DECLARE
   v_acl_entries integer;
   v_acl_bad_entries integer;
   v_acl_public_entries integer;
+  v_acl_anon_entries integer;
   v_acl_postgres_entries integer;
   v_acl_authenticated_entries integer;
   v_acl_service_role_entries integer;
@@ -85,7 +86,8 @@ BEGIN
                acl.grantee IN (
                  (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres'),
                  (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated'),
-                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role')
+                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role'),
+                 (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='anon')
                )
                OR acl.grantee = 0
              )
@@ -95,6 +97,11 @@ BEGIN
            ) FROM pg_catalog.aclexplode(p.proacl) acl),
            (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
              WHERE acl.grantee=0
+               AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+               AND acl.privilege_type='EXECUTE'
+               AND NOT acl.is_grantable),
+           (SELECT count(*) FROM pg_catalog.aclexplode(p.proacl) acl
+             WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='anon')
                AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
                AND acl.privilege_type='EXECUTE'
                AND NOT acl.is_grantable),
@@ -114,7 +121,7 @@ BEGIN
                AND acl.privilege_type='EXECUTE'
                AND NOT acl.is_grantable)
       INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
-           v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,
+           v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,v_acl_anon_entries,
            v_acl_postgres_entries,v_acl_authenticated_entries,v_acl_service_role_entries
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_language l ON l.oid=p.prolang
@@ -126,31 +133,36 @@ BEGIN
        OR v_security_definer IS DISTINCT FROM TRUE
        OR v_search_path IS DISTINCT FROM v_expected.search_path
        OR v_language IS DISTINCT FROM 'plpgsql'
-       OR v_acl_entries NOT IN (3,4)
+       OR v_acl_entries <> 3 + v_acl_public_entries + v_acl_anon_entries
        OR coalesce(v_acl_bad_entries,1) <> 0
        OR v_acl_public_entries NOT IN (0,1)
+       OR v_acl_anon_entries NOT IN (0,1)
        OR v_acl_postgres_entries <> 1
        OR v_acl_authenticated_entries <> 1
        OR v_acl_service_role_entries <> 1 THEN
-      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_raw=%:acl_detail=%:acl_bad_entries=%:public_default_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%',
+      RAISE EXCEPTION 'STAGE3_TRANCHE37_SOURCE_OR_METADATA_DRIFT:%:source=%:definition=%:owner=%:security_definer=%:search_path=%:language=%:acl_count=%:acl_raw=%:acl_detail=%:acl_bad_entries=%:public_default_entries=%:anon_restore_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%',
         v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_search_path,v_language,
-        v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,v_acl_postgres_entries,
+        v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,v_acl_anon_entries,v_acl_postgres_entries,
         v_acl_authenticated_entries,v_acl_service_role_entries;
     END IF;
   END LOOP;
 END;
 $stage3_tranche37_source_preflight$;
 
--- A schema-only restore may reintroduce PostgreSQL's default PUBLIC EXECUTE
--- grant even when the Production catalog has the exact three-role ACL. The
--- preflight above permits only that single non-grantable PUBLIC EXECUTE entry
--- in addition to the three explicit Production grants. Remove only that
--- restore artifact on the disposable database before snapshotting post-Stage-3
--- metadata and applying issuer guards; never run this draft against Production.
+-- A schema-only Supabase restore can add direct anon EXECUTE and/or PUBLIC
+-- EXECUTE defaults even when Production has the exact three-role ACL. The
+-- preflight above permits at most one non-grantable entry for each of those
+-- restore-only principals, and no other extra role/privilege/grantor. Remove
+-- both defaults only on the disposable restore before the post-Stage-3 ACL
+-- snapshot. Never run this draft against Production.
 REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM anon;
 REVOKE ALL PRIVILEGES ON FUNCTION public.list_claimable_organizer_vouchers() FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_claimable_organizer_vouchers() FROM anon;
 REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text,text,text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text,text,text) FROM anon;
 REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.validate_organizer_voucher(text) FROM anon;
 
 DO $stage3_tranche37_restore_acl_postflight$
 DECLARE
