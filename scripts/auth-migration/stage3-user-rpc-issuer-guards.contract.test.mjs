@@ -306,7 +306,7 @@ assert.match(registrationDefinition, /IF v_referrer_id = v_user_id THEN\s+v_refe
 const integrityDefinition = definitionsFor(supplemental, "register_for_competition_with_integrity")[0] ?? "";
 assert.match(integrityDefinition, /private\.current_user_is_better_auth\(\)/);
 assert.match(integrityDefinition, /v_registration := public\.register_for_competition\(/);
-assert.match(integrityDefinition, /WHERE id = v_registration\.id/);
+assert.match(integrityDefinition, /WHERE id = v_registration\.id/i);
 
 const coinBypassDefinition = definitionsFor(supplemental, "register_for_competition_with_integrity_and_coin_bypass")[0] ?? "";
 assert.match(coinBypassDefinition, /private\.current_user_is_better_auth\(\)/);
