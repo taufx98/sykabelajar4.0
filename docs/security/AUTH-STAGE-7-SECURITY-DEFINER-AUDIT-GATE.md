@@ -561,3 +561,10 @@ Protected baseline run [#46592615321](https://github.com/taufx98/sykabelajar4.0/
 It contains the three intended Production grants plus one direct `anon EXECUTE` grant by postgres (non-grantable). PUBLIC count is zero. This is why the earlier PUBLIC-only normalization did not fix step 51.
 
 The follow-up draft now validates exactly the three Production roles plus at most one restore-only direct anon and/or PUBLIC entry, rejects every other grantee/privilege/grantor/grantable state, revokes anon and PUBLIC only in the disposable restore, and postflights cardinality=3 with anon denied. Production remains unchanged. Accepted manual-review count stays **163/202** until protected steps 51, 55, and 56 all pass on a corrected merge commit; Tranches 37–40 remain pending.
+
+
+## Tranche 40 post-Stage-3 fingerprint sequencing — 1 December 2026
+
+The ACL cleanup now passes protected baseline step 51. In run [#46608689853](https://github.com/taufx98/sykabelajar4.0/actions/runs/46608689853), steps 36–54 succeeded, including the full Production schema-only export/restore, 69-FK identity cutover, Stage 3 behavior/RLS and Stage 7 issuer-guard applications. Step 55 found the next sequencing issue: the Stage 3 issuer guard had already changed `list_teacher_collective_participants(uuid)` from its original Production `prosrc` MD5 `297245260db7874235edbf619414276f` to post-Stage-3 MD5 `311f8d0ec2b55ef2a3fbe49d5f78732b`. Owner, SECURITY DEFINER and `search_path` still matched. The Stage 7 post-Stage-3 draft now checks the observed `311f8d...` hash and removes the redundant pre-Stage-3 definition-hash recheck; the Stage 3 preflight already pins the original Production body/definition before its first issuer guard.
+
+The run stopped before Step 56, so the teacher live-monitor runtime regression is still pending. Stage 7 accepted count remains **163/202** (80.7%); Tranches 37–40 are not accepted until a new protected baseline passes 51, 55 and 56. Production remains **NO-GO**.
