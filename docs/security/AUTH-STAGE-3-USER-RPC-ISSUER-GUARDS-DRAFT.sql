@@ -2683,12 +2683,14 @@ CREATE OR REPLACE FUNCTION public.list_my_competition_dashboard()
  SET search_path TO ''
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_result jsonb;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then
     raise exception 'AUTHORIZATION_REQUIRED';
@@ -2962,12 +2964,14 @@ CREATE OR REPLACE FUNCTION public.list_my_participant_core()
  SET search_path TO ''
 AS $function$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid;
   v_result jsonb;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   if v_uid is null then
     raise exception 'AUTHORIZATION_REQUIRED';
