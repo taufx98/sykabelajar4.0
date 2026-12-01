@@ -397,7 +397,7 @@ assert.ok(
   "Claimed collective history must verify issuer before resolving auth.uid()");
 assert.match(myClaimedCollectiveHistory, /cp\.user_id\s*=\s*auth\.uid\(\)/i);
 assert.match(myClaimedCollectiveHistory, /a1\.is_preview\s*=\s*false/i);
-assert.match(myClaimedCollectiveHistory, /a.status::text = 'FINALIZED'[\s\S]*?c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED')/i);
+assert.match(myClaimedCollectiveHistory, /a.status::text = 'FINALIZED'[\s\S]*?c.status::text in \('RESULT_PUBLISHED', 'ARCHIVED'\)/i);
 assert.match(myClaimedCollectiveHistory, /a.score[\s\S]*?else null::numeric/i);
 assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.verification_code/,
   "Collective history UI must not display verification links before PUBLISHED");
