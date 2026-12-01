@@ -3547,9 +3547,10 @@ BEGIN
 
     IF v_referrer_id IS NOT NULL AND NOT EXISTS (
       SELECT 1
-      FROM auth.users au
+      FROM private.app_users au
       WHERE au.id = v_referrer_id
-        AND au.email_confirmed_at IS NOT NULL
+        AND au.identity_origin = 'better_auth'
+        AND au.email_verified_at IS NOT NULL
     ) THEN
       v_referrer_id := NULL;
     END IF;

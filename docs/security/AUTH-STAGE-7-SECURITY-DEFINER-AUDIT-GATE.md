@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 30 November 2026; 163/202 exact signatures individually reviewed (39 remain); Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 38 is pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -496,3 +496,18 @@ New unique signatures accepted in this tranche: **6**.
 **Cumulative accepted unique manual review: 163/202 exact signatures (80.7%); 39 remain.**
 
 The canonical all-202 activation/classification manifest remains `status: blocked` until every exact post-Stage-3 fingerprint and class-specific acceptance is complete. Production DB2 remains **NO-GO**.
+
+
+## Tranche 38 candidate review — 1 December 2026 (pending acceptance)
+
+Five additional user-bound SECURITY DEFINER signatures were reviewed against the immutable 21 November inventory and current read-only Production catalog:
+
+- `register_for_competition(uuid,text,uuid,text,boolean,text,text,text)`
+- `register_for_competition_with_integrity(uuid,text,uuid,text,boolean,text,text,text,boolean)`
+- `register_for_competition_with_integrity_and_coin_bypass(uuid,text,uuid,text,text,text,text,boolean,boolean)`
+- `join_organizer(text,text)`
+- `list_my_canonical_certificates()`
+
+The exact Production source and `pg_get_functiondef` fingerprints, owner, language, return type, `search_path`, and three-role ACL are recorded in [Tranche 38](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-38-2026-12-01.md). A review found that the supplemental Stage 3 replacement for `register_for_competition()` reverted the verified-referrer check to legacy `auth.users.email_confirmed_at` even though the identity-root design stores trusted verification in `private.app_users.email_verified_at` and expressly forbids Better Auth shadow rows in `auth.users`. The draft now checks `identity_origin='better_auth'` and the projected verified-email timestamp. The disposable regression adds positive verified-referrer attribution, negative unverified-referrer behavior, and no-shadow-account assertions.
+
+**This tranche is not yet accepted and does not change the cumulative count.** Keep the accepted count at **163/202** (39 remaining) until the updated branch is merged and the protected Auth Production Schema Baseline passes on that exact merge, including the updated Stage 3 registration/referral regression. Earlier 90/90 baseline #46475666288 predates this tranche and is not evidence for these changes. The canonical all-202 manifest remains blocked; Production DB2 remains **NO-GO**. All Production queries for Tranche 38 were SELECT-only.

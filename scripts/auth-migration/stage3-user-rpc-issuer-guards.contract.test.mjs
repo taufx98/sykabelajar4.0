@@ -264,4 +264,81 @@ assert.match(regression, /v_count\s*<>\s*68/);
 assert.match(regression, /STAGE3_LEGACY_USER_RPC_NOT_DENIED/);
 assert.match(regression, /STAGE3_BETTER_AUTH_USER_RPC_REJECTED/);
 
+
+const tranche38 = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-38-2026-12-01.md");
+const tranche38Targets = [
+  {signature:"register_for_competition(uuid,text,uuid,text,boolean,text,text,text)",sourceMd5:"044958a8a43f78660da4f23990ab71b5",definitionMd5:"eec37f303e70c18afd9f3e32035b1646"},
+  {signature:"register_for_competition_with_integrity(uuid,text,uuid,text,boolean,text,text,text,boolean)",sourceMd5:"175b92cb674f4ec44a9c18dfbbef80f2",definitionMd5:"221fcf6ea7e41414fd2eb559f343a2d7"},
+  {signature:"register_for_competition_with_integrity_and_coin_bypass(uuid,text,uuid,text,text,text,text,boolean,boolean)",sourceMd5:"0a66fb700a787e576f0e51a9f0c0e2b6",definitionMd5:"d3135003958dbe60cd6e024cd824f6c9"},
+  {signature:"join_organizer(text,text)",sourceMd5:"b26a3855131ca49b68662ffe9509af8b",definitionMd5:"1c0e4ed5cbceeec687ea9a898efc03c2"},
+  {signature:"list_my_canonical_certificates()",sourceMd5:"1071c4222c4a5905200f61175cfdbb96",definitionMd5:"f353e105215c221c33a3671d3ac3d243"},
+];
+for (const target of tranche38Targets) {
+  const entry = triage.functions.find((f) => f.signature === target.signature);
+  assert.ok(entry, "Tranche 38 signature missing from immutable Production triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5,
+    "Tranche 38 Production source fingerprint drift: " + target.signature);
+  assert.ok(tranche38.includes("`" + target.signature + "`"),
+    "Tranche 38 manual review report missing exact signature: " + target.signature);
+  assert.ok(tranche38.includes(target.sourceMd5) && tranche38.includes(target.definitionMd5),
+    "Tranche 38 report must pin both Production fingerprints: " + target.signature);
+  assert.ok(regression.includes("`STAGE3_LEGACY_USER_RPC_NOT_DENIED`") ||
+            regression.includes("STAGE3_LEGACY_USER_RPC_NOT_DENIED"),
+    "Stage 3 legacy issuer denial remains covered");
+  assert.ok(regression.includes("'public." + target.signature + "'"),
+    "Stage 3 runtime issuer matrix missing: " + target.signature);
+}
+
+const registrationDefinition = definitionsFor(supplemental, "register_for_competition")[0] ?? "";
+assert.ok(registrationDefinition, "Missing corrected register_for_competition(uuid,...) replacement");
+assert.match(registrationDefinition,
+  /FROM private\.app_users au[\s\S]*?au\.identity_origin\s*=\s*'better_auth'[\s\S]*?au\.email_verified_at IS NOT NULL/i,
+  "Competition referral eligibility must use the trusted Better Auth identity projection");
+assert.doesNotMatch(registrationDefinition, /auth\.users|email_confirmed_at/i,
+  "Competition referral eligibility must not depend on legacy Supabase Auth shadow users");
+assert.ok(
+  registrationDefinition.indexOf("private.current_user_is_better_auth()") <
+    registrationDefinition.indexOf("INSERT INTO public.registrations"),
+  "Registration must reject a legacy issuer before any registration write",
+);
+assert.match(registrationDefinition, /IF v_referrer_id = v_user_id THEN\s+v_referrer_id := NULL;/i);
+
+const integrityDefinition = definitionsFor(supplemental, "register_for_competition_with_integrity")[0] ?? "";
+assert.match(integrityDefinition, /private\.current_user_is_better_auth\(\)/);
+assert.match(integrityDefinition, /v_registration := public\.register_for_competition\(/);
+assert.match(integrityDefinition, /WHERE id = v_registration\.id/i);
+
+const coinBypassDefinition = definitionsFor(supplemental, "register_for_competition_with_integrity_and_coin_bypass")[0] ?? "";
+assert.match(coinBypassDefinition, /private\.current_user_is_better_auth\(\)/);
+assert.match(coinBypassDefinition, /WHERE p\.id = v_user_id\s+FOR UPDATE/i);
+assert.match(coinBypassDefinition, /v_balance_before < 100/);
+assert.match(coinBypassDefinition, /WHERE id = v_user_id\s+AND coalesce\(edu_coin, 0\) >= 100/i);
+assert.match(coinBypassDefinition, /'COMPETITION_REGISTRATION_BYPASS'/);
+
+const joinOrganizerDefinition = definitionsFor(supplemental, "join_organizer")[0] ?? "";
+assert.match(joinOrganizerDefinition, /private\.current_user_is_better_auth\(\)/);
+assert.match(joinOrganizerDefinition, /crypt\(v_code,\s*ac\.code_hash\)\s*=\s*ac\.code_hash/i);
+assert.match(joinOrganizerDefinition, /VALUES\s*\(v_org\.id,\s*v_uid,/i);
+assert.match(joinOrganizerDefinition, /CASE WHEN public\.organizer_members\.role='owner' THEN 'owner' ELSE 'editor' END/i);
+
+const myCertificatesDefinition = definitionsFor(supplemental, "list_my_canonical_certificates")[0] ?? "";
+assert.match(myCertificatesDefinition, /private\.current_user_is_better_auth\(\)/);
+assert.match(myCertificatesDefinition, /pc\.user_id\s*=\s*auth\.uid\(\)/);
+assert.match(myCertificatesDefinition, /cp\.user_id\s*=\s*auth\.uid\(\)/);
+assert.match(myCertificatesDefinition, /SET search_path TO ''/i);
+
+for (const marker of [
+  "STAGE7_TRANCHE38_REFERRAL_FIXTURE_COLLISION",
+  "STAGE7_TRANCHE38_ORGANIZER_FIXTURE_MISSING",
+  "STAGE7_TRANCHE38_VERIFIED_REFERRAL_REGISTRATION_FAILED",
+  "STAGE7_TRANCHE38_UNVERIFIED_REFERRER_REGISTRATION_FAILED",
+  "STAGE7_TRANCHE38_VERIFIED_REFERRAL_ATTRIBUTION_MISSING",
+  "STAGE7_TRANCHE38_UNVERIFIED_REFERRER_WAS_ATTRIBUTED",
+  "STAGE7_TRANCHE38_BETTER_AUTH_SHADOW_USER_CREATED",
+]) {
+  assert.ok(regression.includes(marker), "missing Tranche 38 disposable assertion: " + marker);
+}
+assert.match(tranche38, /Cumulative accepted count:\*\* remains \*\*163\/202/);
+assert.match(tranche38, /Do \*\*not\*\* increase the cumulative manual-review count from 163\/202/);
+
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");

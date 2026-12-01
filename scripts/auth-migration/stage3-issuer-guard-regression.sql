@@ -6977,5 +6977,237 @@ BEGIN
   END IF;
 END;
 $stage7_tranche36_invite_hash_and_serial_postflight$;
+-- Stage 7 Tranche 38: registration referral attribution must use the
+-- Better Auth identity projection, never auth.users shadow accounts.
+-- Fresh identities, registrations, rewards and settings are rollback-only.
+DO $stage7_tranche38_referral_fixture_preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM private.app_users
+    WHERE id IN (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id IN (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id IN (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.referral_codes
+    WHERE code IN ('STAGE7-T38-VERIFIED','STAGE7-T38-UNVERIFIED')
+  ) OR EXISTS (
+    SELECT 1 FROM public.referral_events
+    WHERE referred_user_id IN (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.competitions
+    WHERE id='44444444-4444-4444-8444-444444444438'::uuid
+       OR slug='stage7-tranche38-referral-registration-probe'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_REFERRAL_FIXTURE_COLLISION';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organizers
+    WHERE id='77777777-7777-4777-8777-777777777791'::uuid
+      AND status='ACTIVE'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.organizer_plans
+    WHERE organizer_id='77777777-7777-4777-8777-777777777791'::uuid
+      AND plan_code='FREE' AND is_active=TRUE
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_ORGANIZER_FIXTURE_MISSING';
+  END IF;
+END;
+$stage7_tranche38_referral_fixture_preflight$;
+
+INSERT INTO private.app_users (id, email_verified_at, identity_origin)
+VALUES
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid, clock_timestamp(), 'better_auth'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid, NULL, 'better_auth'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid, clock_timestamp(), 'better_auth'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid, clock_timestamp(), 'better_auth');
+
+INSERT INTO public.profiles (
+  id, username, full_name, is_public, institution, grade, total_xp, edu_coin
+)
+VALUES
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid, 'stage7_t38_referrer_verified', 'Tranche 38 Verified Referrer', false, 'Stage 7 Synthetic School', 'SMA 1', 0, 0),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid, 'stage7_t38_referrer_unverified', 'Tranche 38 Unverified Referrer', false, 'Stage 7 Synthetic School', 'SMA 1', 0, 0),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid, 'stage7_t38_actor_verified', 'Tranche 38 Verified Referral Actor', false, 'Stage 7 Synthetic School', 'SMA 1', 0, 0),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid, 'stage7_t38_actor_unverified', 'Tranche 38 Unverified Referral Actor', false, 'Stage 7 Synthetic School', 'SMA 1', 0, 0);
+
+INSERT INTO public.referral_codes (user_id, code)
+VALUES
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid, 'STAGE7-T38-VERIFIED'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid, 'STAGE7-T38-UNVERIFIED');
+
+INSERT INTO private.referral_program_settings (
+  id, is_active, base_reward_amount, event_reward_amount, starts_at, ends_at
+)
+VALUES (true, true, 5, NULL, NULL, NULL)
+ON CONFLICT (id) DO UPDATE
+SET is_active=TRUE,
+    base_reward_amount=5,
+    event_reward_amount=NULL,
+    starts_at=NULL,
+    ends_at=NULL;
+
+INSERT INTO public.plan_entitlements AS pe (plan_code, capability, limit_value, config)
+VALUES ('FREE', 'participant_limit', 100, '{}'::jsonb)
+ON CONFLICT (plan_code, capability) DO UPDATE
+SET limit_value=GREATEST(COALESCE(pe.limit_value,0), EXCLUDED.limit_value);
+
+INSERT INTO public.competitions (
+  id, slug, title, category, status, visibility, participant_mode, config,
+  organizer_id, registration_starts_at, registration_ends_at
+)
+VALUES (
+  '44444444-4444-4444-8444-444444444438'::uuid,
+  'stage7-tranche38-referral-registration-probe',
+  'Stage 7 Tranche 38 Referral Registration Probe',
+  'Stage 7 Test',
+  'REGISTRATION_OPEN'::public.competition_status,
+  'PUBLIC',
+  'INDIVIDUAL',
+  '{"participant_modes":["INDIVIDUAL"]}'::jsonb,
+  '77777777-7777-4777-8777-777777777791'::uuid,
+  clock_timestamp()-interval '1 day',
+  clock_timestamp()+interval '1 day'
+);
+
+SET LOCAL ROLE authenticated;
+DO $stage7_tranche38_referral_registration_acceptance$
+DECLARE
+  v_registration public.registrations;
+BEGIN
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config(
+    'request.jwt.claim.sub',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40',
+    TRUE
+  );
+  PERFORM set_config('app.registration_coin_bypass','false',TRUE);
+
+  v_registration := public.register_for_competition(
+    '44444444-4444-4444-8444-444444444438'::uuid,
+    'stage7-t38-verified-referral',
+    NULL,
+    NULL,
+    FALSE,
+    NULL,
+    NULL,
+    'STAGE7-T38-VERIFIED'
+  );
+  IF v_registration.id IS NULL
+     OR v_registration.user_id IS DISTINCT FROM 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_VERIFIED_REFERRAL_REGISTRATION_FAILED:%',
+      row_to_json(v_registration);
+  END IF;
+  PERFORM set_config(
+    'stage7.tranche38.verified_registration_id',
+    v_registration.id::text,
+    TRUE
+  );
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config(
+    'request.jwt.claim.sub',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41',
+    TRUE
+  );
+
+  v_registration := public.register_for_competition(
+    '44444444-4444-4444-8444-444444444438'::uuid,
+    'stage7-t38-unverified-referral',
+    NULL,
+    NULL,
+    FALSE,
+    NULL,
+    NULL,
+    'STAGE7-T38-UNVERIFIED'
+  );
+  IF v_registration.id IS NULL
+     OR v_registration.user_id IS DISTINCT FROM 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_UNVERIFIED_REFERRER_REGISTRATION_FAILED:%',
+      row_to_json(v_registration);
+  END IF;
+  PERFORM set_config(
+    'stage7.tranche38.unverified_registration_id',
+    v_registration.id::text,
+    TRUE
+  );
+END;
+$stage7_tranche38_referral_registration_acceptance$;
+
+RESET ROLE;
+DO $stage7_tranche38_referral_postflight$
+DECLARE
+  v_verified_registration uuid :=
+    nullif(current_setting('stage7.tranche38.verified_registration_id',TRUE),'')::uuid;
+  v_unverified_registration uuid :=
+    nullif(current_setting('stage7.tranche38.unverified_registration_id',TRUE),'')::uuid;
+BEGIN
+  IF v_verified_registration IS NULL OR v_unverified_registration IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_REGISTRATION_POSTFLIGHT_SETTINGS_MISSING';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.referral_events
+    WHERE referrer_user_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid
+      AND referred_user_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid
+      AND registration_id=v_verified_registration
+      AND competition_id='44444444-4444-4444-8444-444444444438'::uuid
+      AND reward_amount=5
+      AND status='PENDING'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_VERIFIED_REFERRAL_ATTRIBUTION_MISSING';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.referral_events
+    WHERE referred_user_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+       OR registration_id=v_unverified_registration
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_UNVERIFIED_REFERRER_WAS_ATTRIBUTED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM auth.users
+    WHERE id IN (
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee38'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee39'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee40'::uuid,
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee41'::uuid
+    )
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE38_BETTER_AUTH_SHADOW_USER_CREATED';
+  END IF;
+END;
+$stage7_tranche38_referral_postflight$;
 RESET ROLE;
 ROLLBACK;
