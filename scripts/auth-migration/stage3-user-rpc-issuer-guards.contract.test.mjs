@@ -377,26 +377,26 @@ for (const [name, definition] of [
   assert.ok(issuerPosition >= 0 && uidPosition > issuerPosition,
     name + " must validate issuer before resolving auth.uid()");
 }
-assert.match(myDashboard, /r.user_ids*=s*v_uid/i);
-assert.match(myDashboard, /p.user_ids*=s*v_uid[\s\S]*?p.participant_types*=s*'INDIVIDUAL'/i);
-assert.match(myDashboard, /cp.user_ids*=s*v_uid/i);
-assert.match(myDashboard, /a1.is_previews*=s*false/i);
-assert.match(myDashboard, /a1.statuss*=s*'FINALIZED'[\s\S]*?a1.is_previews*=s*false/i);
+assert.match(myDashboard, /r\.user_id\s*=\s*v_uid/i);
+assert.match(myDashboard, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
+assert.match(myDashboard, /cp\.user_id\s*=\s*v_uid/i);
+assert.match(myDashboard, /a1\.is_preview\s*=\s*false/i);
+assert.match(myDashboard, /a1\.status\s*=\s*'FINALIZED'[\s\S]*?a1\.is_preview\s*=\s*false/i);
 assert.match(myDashboard, /latest_finalized.score[\s\S]*?c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED')/i);
 
 assert.match(myParticipantCore, /private.current_user_is_better_auth()[\s\S]*?v_uid := auth.uid()/i);
-assert.match(myParticipantCore, /p.user_ids*=s*v_uid[\s\S]*?p.participant_types*=s*'INDIVIDUAL'/i);
-assert.match(myParticipantCore, /a1.is_previews*=s*false/i);
+assert.match(myParticipantCore, /p\.user_id\s*=\s*v_uid[\s\S]*?p\.participant_type\s*=\s*'INDIVIDUAL'/i);
+assert.match(myParticipantCore, /a1\.is_preview\s*=\s*false/i);
 assert.match(myParticipantCore, /c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED') then a.score/i);
-assert.match(myParticipantCore, /cert.canonical_participant_ids*=s*p.id/i);
+assert.match(myParticipantCore, /cert\.canonical_participant_id\s*=\s*p\.id/i);
 
 assert.ok(myClaimedCollectiveHistory, "Missing claimed collective-history RPC replacement");
 assert.ok(
   myClaimedCollectiveHistory.indexOf("private.current_user_is_better_auth()") <
     myClaimedCollectiveHistory.indexOf("auth.uid()"),
   "Claimed collective history must verify issuer before resolving auth.uid()");
-assert.match(myClaimedCollectiveHistory, /cp.user_ids*=s*auth.uid()/i);
-assert.match(myClaimedCollectiveHistory, /a1.is_previews*=s*false/i);
+assert.match(myClaimedCollectiveHistory, /cp\.user_id\s*=\s*auth\.uid\(\)/i);
+assert.match(myClaimedCollectiveHistory, /a1\.is_preview\s*=\s*false/i);
 assert.match(myClaimedCollectiveHistory, /a.status::text = 'FINALIZED'[\s\S]*?c.status::text in ('RESULT_PUBLISHED', 'ARCHIVED')/i);
 assert.match(myClaimedCollectiveHistory, /a.score[\s\S]*?else null::numeric/i);
 assert.match(collectiveHistoryPage, /row.certificate_status==='PUBLISHED'&&row.verification_code/,
