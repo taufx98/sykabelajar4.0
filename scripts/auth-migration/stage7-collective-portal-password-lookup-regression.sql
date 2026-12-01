@@ -217,6 +217,58 @@ BEGIN
 END;
 $stage7_portal_lookup_stored_credentials$;
 
+
+-- Better Auth issuer-denial regression for the two teacher-owned portal RPCs.
+-- The legacy issuer carries a real synthetic subject so the functions must
+-- reject on issuer before any owner lookup or portal credential operation.
+SET LOCAL ROLE authenticated;
+SELECT pg_catalog.set_config(
+  'request.jwt.claims',
+  '{"iss":"https://legacy-auth.sykabelajar.my.id/api/auth","sub":"00000000-0000-4000-8000-00000000f731","role":"authenticated"}',
+  true
+);
+SELECT pg_catalog.set_config('request.jwt.claim.sub','00000000-0000-4000-8000-00000000f731',true);
+SELECT pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+DO $stage7_portal_issuer_denial$
+DECLARE
+  v_provision_rejected boolean:=false;
+  v_regenerate_rejected boolean:=false;
+BEGIN
+  BEGIN
+    PERFORM 1
+    FROM public.provision_collective_registration('00000000-0000-4000-8000-00000000f735'::uuid);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN
+      v_provision_rejected:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+
+  IF NOT v_provision_rejected THEN
+    RAISE EXCEPTION 'STAGE7_PORTAL_PROVISION_LEGACY_ISSUER_NOT_REJECTED';
+  END IF;
+
+  BEGIN
+    PERFORM 1
+    FROM public.regenerate_collective_participant_password('00000000-0000-4000-8000-00000000f736'::uuid);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN
+      v_regenerate_rejected:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+
+  IF NOT v_regenerate_rejected THEN
+    RAISE EXCEPTION 'STAGE7_PORTAL_REGENERATE_LEGACY_ISSUER_NOT_REJECTED';
+  END IF;
+END;
+$stage7_portal_issuer_denial$;
+
+RESET ROLE;
+
 SET LOCAL ROLE anon;
 SELECT pg_catalog.set_config('request.jwt.claims','{"role":"anon"}',true);
 SELECT pg_catalog.set_config('request.jwt.claim.role','anon',true);

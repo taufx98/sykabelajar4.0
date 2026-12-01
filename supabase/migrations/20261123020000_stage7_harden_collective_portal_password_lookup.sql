@@ -47,6 +47,9 @@ BEGIN
     RAISE EXCEPTION 'STAGE7_PORTAL_LOOKUP_PRIVATE_SCHEMA_USAGE_DRIFT';
   END IF;
 
+  -- These two public RPCs were already replaced by the Stage 3 issuer-first drafts.
+  -- Expect their post-Stage-3 body fingerprints here; original Production hashes
+  -- are verified earlier by the Stage 3 preflight before this migration runs.
   FOR v_signature,v_expected_md5,v_expected_acl,v_expected_search_path IN
     SELECT expected.signature,expected.source_md5,expected.execute_acl,expected.search_path_setting
     FROM (VALUES
@@ -58,13 +61,13 @@ BEGIN
       ),
       (
         'public.provision_collective_registration(uuid)',
-        '1ae119812cdf0497239c9564c5ca9c87',
+        '0707e4468a112a5b817d0105e2619ff7',
         ARRAY['authenticated=X/postgres','postgres=X/postgres','service_role=X/postgres']::text[],
         ARRAY['search_path=public, private, extensions']::text[]
       ),
       (
         'public.regenerate_collective_participant_password(uuid)',
-        '0f9a8c6b114e362e8d228ea40ce2fad4',
+        'c6a17167092fd6735a6f62d147eea3a7',
         ARRAY['authenticated=X/postgres','postgres=X/postgres','service_role=X/postgres']::text[],
         ARRAY['search_path=public, private, extensions']::text[]
       ),
@@ -221,7 +224,7 @@ SECURITY DEFINER
 SET search_path TO 'public', 'private', 'extensions'
 AS $function$
 DECLARE
-  v_uid uuid:=auth.uid();
+  v_uid uuid;
   v_reg public.collective_registrations%rowtype;
   r record;
   v_password text;
@@ -232,6 +235,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'AUTH_REQUIRED';
@@ -365,7 +370,7 @@ SECURITY DEFINER
 SET search_path TO 'public', 'private', 'extensions'
 AS $function$
 DECLARE
-  v_uid uuid:=auth.uid();
+  v_uid uuid;
   cp public.collective_participants%rowtype;
   v_old integer;
   v_new integer;
@@ -375,6 +380,8 @@ BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
+
+  v_uid := auth.uid();
 
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'AUTH_REQUIRED';
