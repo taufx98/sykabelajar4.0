@@ -11,6 +11,7 @@ const triage = JSON.parse(read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIA
 const identity = read("docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql");
 const issuer = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql");
 const supplemental = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
+const tranche37Review = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
 const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
 const aclRestoreGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
@@ -254,6 +255,10 @@ assert.match(stage3FingerprintPreflight, /p\.proacl::text/);
 assert.match(stage3FingerprintPreflight, /acl_detail/);
 assert.match(stage3FingerprintPreflight, /grantee=%s\[oid=%s\],grantor=%s\[oid=%s\],privilege=%s,grantable=%s/);
 assert.match(stage3FingerprintPreflight, /acl_raw=%:acl_detail=%/);
+assert.match(stage3FingerprintPreflight, /acl\.grantee=\(SELECT oid FROM pg_catalog\.pg_roles WHERE rolname='anon'\)/);
+assert.match(stage3FingerprintPreflight, /v_acl_anon_entries NOT IN \(0,1\)/);
+assert.match(tranche37Review, /\{postgres=X\/postgres,anon=X\/postgres,authenticated=X\/postgres,service_role=X\/postgres\}/);
+assert.match(tranche37Review, /sole extra entry was a direct `anon` EXECUTE grant/i);
 const tranche37AclNormalization = supplemental.slice(
   supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;"),
   supplemental.indexOf("DO $user_rpc_preflight$"),
