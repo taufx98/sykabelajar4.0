@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 37, Tranche 38 and Tranche 39 are pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 1 December 2026; 163/202 exact signatures individually reviewed (39 remain); Tranche 37, Tranche 38, Tranche 39 and Tranche 40 are pending protected acceptance; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -527,3 +527,14 @@ Three exact user-owned read RPCs have been reviewed against the immutable Produc
 Five exact Production signatures were reviewed: `check_registration_eligibility(uuid,text)`, `get_organizer_payment_config()`, `list_claimable_organizer_vouchers()`, and the two `validate_organizer_voucher` overloads. Details and catalog fingerprints are recorded in [Tranche 37](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md). Four functions are protected by the Stage 3 issuer draft; the eligibility function is the one Stage 7 post-Stage-3 replacement. The one-argument voucher validator is legacy/informational only; it has no current frontend caller and cannot bypass the complete server-side checks in `create_organizer_plan_order(...)`. The Admin payment-config writer whitelists only public display settings; it does not store a secret key in the returned configuration.
 
 **Tranche 37 is not accepted yet.** PRs #403 and #404 are merged and their PR checks passed, but the protected baseline on an exact commit containing the later Stage 3 identity/referral changes has not been verified. Keep the cumulative accepted count at **163/202** until the protected baseline passes. Tranche 38 and Tranche 39 remain pending the same protected acceptance requirement; Production DB2 remains **NO-GO**.
+
+
+## Tranche 40 teacher collective monitoring RPC — 1 December 2026 (pending acceptance)
+
+The exact Production signature `list_teacher_collective_participants(uuid)` was inspected read-only. Fingerprints are `prosrc=297245260db7874235edbf619414276f` and `pg_get_functiondef=7bef3c6b500b98dab9db0f84cf3bbffa`; the function is postgres-owned SECURITY DEFINER with `search_path=public, private`, and its exact ACL denies anon/PUBLIC while allowing authenticated/service_role.
+
+The original definition had a manager filter but no Better Auth issuer check or active teacher/Admin role gate, and did not exclude preview attempts. [Tranche 40](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-40-2026-12-01.md) documents the review. The Stage 7 post-Stage-3 draft now verifies Better Auth before resolving UID, requires active teacher/Admin authority, preserves the exact manager-owned row filter and private live-score/status behavior, and excludes preview attempts. The rollback-only regression checks a non-teacher denial and two-teacher IDOR isolation.
+
+The post-Stage-3 SQL snapshot now has **14** functions (ten Stage 7 post-Stage-3 RPCs plus four Stage 3-owned Tranche 37 functions retained for ACL postflight); the separately replaced/ACL-restored set is ten. This also corrects a pre-existing count assertion of 9 that did not match the actual catalog snapshot.
+
+**Tranche 40 is not accepted yet.** Keep cumulative accepted manual review at **163/202** until PR CI and the protected Auth Production Schema Baseline pass on the exact merged commit. Tranches 37–39 remain pending the same protected acceptance. Production DB2 remains **NO-GO**.
