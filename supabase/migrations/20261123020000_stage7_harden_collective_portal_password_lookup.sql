@@ -47,6 +47,9 @@ BEGIN
     RAISE EXCEPTION 'STAGE7_PORTAL_LOOKUP_PRIVATE_SCHEMA_USAGE_DRIFT';
   END IF;
 
+  -- These two public RPCs were already replaced by the Stage 3 issuer-first drafts.
+  -- Expect their post-Stage-3 body fingerprints here; original Production hashes
+  -- are verified earlier by the Stage 3 preflight before this migration runs.
   FOR v_signature,v_expected_md5,v_expected_acl,v_expected_search_path IN
     SELECT expected.signature,expected.source_md5,expected.execute_acl,expected.search_path_setting
     FROM (VALUES
