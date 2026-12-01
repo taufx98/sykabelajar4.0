@@ -14,6 +14,7 @@ const shopVoucherMigration = read("supabase/migrations/20261103074001_shop_vouch
 const adBannerPaymentMigration = read("supabase/migrations/20261029100000_unify_ad_banner_payments.sql");
 const adBannerSchemaMigration = read("supabase/migrations/20260828_ad_banners.sql");
 const runtime = read("scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql");
+const tranche40Review = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-40-2026-12-01.md");
 const stage3Regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
 const workflow = read(".github/workflows/auth-schema-baseline.yml");
 const prWorkflow = read(".github/workflows/auth-schema-pr-contracts.yml");
@@ -199,9 +200,9 @@ assert.doesNotMatch(draft, /b\.signature\s*=/,
   "Trigger preflight must not depend on search_path-sensitive regprocedure display text.");
 
 
-assert.equal(draft.split("REVOKE ALL PRIVILEGES ON FUNCTION public.").length - 1, 9,
+assert.equal(draft.split("REVOKE ALL PRIVILEGES ON FUNCTION public.").length - 1, 10,
   "Reconstruct only nine reviewed user RPC ACLs in the disposable restore.");
-assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 9);
+assert.equal(draft.split("GRANT EXECUTE ON FUNCTION public.").length - 1, 10);
 assert.ok(draft.includes("FROM PUBLIC, anon, authenticated, service_role;"));
 assert.ok(draft.includes("TO authenticated, service_role;"));
 assert.ok(draft.includes("STAGE7_POST_STAGE3_RPC_ACL_RESTORE_POSTCONDITION_FAILED"));
@@ -274,4 +275,70 @@ assert.match(workflow, /Verify Stage 7 post-Stage-3 user RPC issuer guards and r
 assert.match(workflow, /Run Stage 7 post-Stage-3 user RPC issuer acceptance on disposable restore only/);
 assert.ok(prWorkflow.includes("stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs"));
 
-console.log("Stage 7 post-Stage-3 user RPC issuer guard contract passed: exact Production fingerprints, preserved RPC ACL/signatures, restricted trigger ACL, and rollback-only legacy/Better Auth acceptance.");
+
+const tranche40Signature = "list_teacher_collective_participants(uuid)";
+const tranche40SourceMd5 = "297245260db7874235edbf619414276f";
+const tranche40DefinitionMd5 = "7bef3c6b500b98dab9db0f84cf3bbffa";
+const tranche40Anchor = "CREATE OR REPLACE FUNCTION public.list_teacher_collective_participants(";
+const tranche40Start = draft.indexOf(tranche40Anchor);
+assert.ok(tranche40Start >= 0, "Missing Tranche 40 teacher monitoring replacement");
+const tranche40BodyStart = draft.indexOf("AS $function$", tranche40Start);
+const tranche40BodyEnd = draft.indexOf("$function$;", tranche40BodyStart);
+assert.ok(tranche40BodyStart >= 0 && tranche40BodyEnd > tranche40BodyStart,
+  "Tranche 40 teacher monitor definition delimiters missing");
+const tranche40Definition = draft.slice(tranche40Start, tranche40BodyEnd + "$function$;".length);
+const tranche40Body = draft.slice(tranche40BodyStart + "AS $function$".length, tranche40BodyEnd);
+assert.ok(draft.includes(tranche40SourceMd5),
+  "Tranche 40 SQL preflight must pin the original Production source fingerprint");
+assert.ok(draft.includes(tranche40DefinitionMd5),
+  "Tranche 40 SQL preflight must pin the original Production definition fingerprint");
+assert.ok(tranche40Review.includes("`" + tranche40Signature + "`"),
+  "Tranche 40 report must name the exact Production signature");
+assert.ok(tranche40Review.includes(tranche40SourceMd5) && tranche40Review.includes(tranche40DefinitionMd5),
+  "Tranche 40 report must pin both Production fingerprints");
+const tranche40ReturnContract = tranche40Definition.slice(0,tranche40Definition.indexOf("LANGUAGE plpgsql"));
+assert.match(tranche40ReturnContract, /RETURNS TABLE \([\s\S]*attempt_status text,[\s\S]*score numeric,[\s\S]*attempt_expires_at timestamp with time zone/i);
+assert.ok(tranche40Definition.includes("LANGUAGE plpgsql"));
+assert.ok(tranche40Definition.includes("SET search_path TO 'public', 'private'"),
+  "Tranche 40 must preserve the Production search_path");
+const tranche40IssuerAt = tranche40Body.indexOf("private.current_user_is_better_auth()");
+const tranche40UidAt = tranche40Body.indexOf("auth.uid()");
+assert.ok(tranche40IssuerAt >= 0 && tranche40UidAt > tranche40IssuerAt,
+  "Tranche 40 must verify Better Auth issuer before resolving caller identity");
+assert.match(tranche40Body, /BETTER_AUTH_ISSUER_REQUIRED/);
+assert.match(tranche40Body, /v_is_admin := private.current_user_is_admin()/);
+assert.match(tranche40Body, /ur.role = 'teacher'::public.app_role[\s\S]*?ur.is_active = true/);
+assert.match(tranche40Body, /TEACHER_ROLE_REQUIRED/);
+assert.match(tranche40Body, /cp.managed_by_user_id = v_user_id/);
+assert.match(tranche40Body, /cp.competition_id = p_competition_id/);
+assert.match(tranche40Body, /a1.collective_participant_id = cp.id/);
+assert.match(tranche40Body, /a1.is_preview = false/);
+assert.match(tranche40Body, /ORDER BY a1.created_at DESC, a1.attempt_number DESC, a1.id DESC/);
+assert.doesNotMatch(tranche40Definition.slice(0,tranche40Definition.indexOf("LANGUAGE plpgsql")),
+  /password_hash/i, "Teacher monitoring must never return participant password hashes");
+assert.doesNotMatch(tranche40Body, /RESULT_PUBLISHED|ARCHIVED/,
+  "Private live monitoring keeps the existing live status/score payload independent of public result publication");
+assert.match(draft, /stage7_post_stage3_user_rpc_before\) <> 14/,
+  "Snapshot captures the 10 Stage 7 RPCs and four Stage 3-owned Tranche 37 ACLs");
+assert.match(draft, /list_teacher_collective_participants\(uuid\)[\s\S]*?297245260db7874235edbf619414276f[\s\S]*?search_path=public, private/);
+assert.match(draft, /REVOKE ALL PRIVILEGES ON FUNCTION public\.list_teacher_collective_participants\(uuid\)/);
+assert.match(draft, /GRANT EXECUTE ON FUNCTION public\.list_teacher_collective_participants\(uuid\) TO authenticated, service_role/);
+assert.match(runtime, /'SELECT \* FROM public\.list_teacher_collective_participants\(NULL\)'/);
+assert.match(runtime, /'TEACHER_ROLE_REQUIRED'/);
+for (const marker of [
+  "STAGE7_TRANCHE40_FIXTURE_COLLISION",
+  "STAGE7_TRANCHE40_NON_TEACHER_NOT_DENIED",
+  "STAGE7_TRANCHE40_TEACHER_A_CROSSED_OWNER_BOUNDARY",
+  "STAGE7_TRANCHE40_TEACHER_A_LIVE_MONITOR_RESULT_FAILED",
+  "STAGE7_TRANCHE40_TEACHER_B_CROSSED_OWNER_BOUNDARY",
+]) {
+  assert.ok(runtime.includes(marker), "Missing Tranche 40 runtime assertion: " + marker);
+}
+assert.match(runtime, /stage7_tranche40_teacher_monitor_runtime/);
+assert.match(runtime, /'IN_PROGRESS'::public\.attempt_status,47\.25/);
+assert.match(runtime, /'IN_PROGRESS'::public\.attempt_status,999,\s*true,v_teacher_a/);
+assert.match(runtime, /ROLLBACK;/);
+assert.match(tranche40Review, /Cumulative accepted count:\*\* remains \*\*163\/202/);
+assert.match(tranche40Review, /live score\/status remains visible only inside the manager-scoped teacher workspace/i);
+
+console.log("Stage 7 post-Stage-3 user RPC issuer guard contract passed: exact Production fingerprints, preserved RPC ACL/signatures, restricted trigger ACL, Tranche 40 teacher role/owner boundaries, and rollback-only Better Auth acceptance.");

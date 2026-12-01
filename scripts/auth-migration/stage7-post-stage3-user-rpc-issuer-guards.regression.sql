@@ -17,6 +17,7 @@ DECLARE
     'SELECT * FROM public.list_shop_checkout_vouchers(''77777777-7777-4777-8777-777777777810''::uuid,0,0,0)',
     'SELECT public.mark_my_shop_vouchers_seen()',
     'SELECT public.check_registration_eligibility(''77777777-7777-4777-8777-777777777899''::uuid, ''10'')',
+    'SELECT * FROM public.list_teacher_collective_participants(NULL)'
   ];
   v_expected_better_auth_errors text[] := ARRAY[
     'AD_BANNER_REQUEST_NOT_FOUND',
@@ -27,7 +28,8 @@ DECLARE
     NULL,
     'INVALID_QUANTITY',
     NULL,
-    'COMPETITION_NOT_FOUND'
+    'COMPETITION_NOT_FOUND',
+    'TEACHER_ROLE_REQUIRED'
   ];
   v_index integer := 0;
   v_seen integer;
@@ -540,5 +542,193 @@ BEGIN
   END IF;
 END;
 $stage7_payment_and_voucher_owner_runtime$;
+
+-- Tranche 40: the teacher workspace may monitor only participants owned by
+-- the current active teacher (or Admin role), and it intentionally retains
+-- live score/status for that private owner-scoped workspace. Preview attempts
+-- are never joined to a real participant.
+DO $stage7_tranche40_teacher_monitor_runtime$
+DECLARE
+  v_teacher_a constant uuid := 'd4000000-0000-4000-8000-000000000040'::uuid;
+  v_teacher_b constant uuid := 'd4000000-0000-4000-8000-000000000041'::uuid;
+  v_student_user constant uuid := 'd4000000-0000-4000-8000-000000000042'::uuid;
+  v_competition constant uuid := 'd4000000-0000-4000-8000-000000000043'::uuid;
+  v_roster_a constant uuid := 'd4000000-0000-4000-8000-000000000044'::uuid;
+  v_roster_b constant uuid := 'd4000000-0000-4000-8000-000000000045'::uuid;
+  v_roster_student_a constant uuid := 'd4000000-0000-4000-8000-000000000046'::uuid;
+  v_roster_student_b constant uuid := 'd4000000-0000-4000-8000-000000000047'::uuid;
+  v_participant_a constant uuid := 'd4000000-0000-4000-8000-000000000048'::uuid;
+  v_participant_b constant uuid := 'd4000000-0000-4000-8000-000000000049'::uuid;
+  v_attempt_a constant uuid := 'd4000000-0000-4000-8000-000000000050'::uuid;
+  v_preview_a constant uuid := 'd4000000-0000-4000-8000-000000000051'::uuid;
+  v_count integer;
+  v_error text;
+  v_attempt_status text;
+  v_score numeric;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM private.app_users
+    WHERE id IN (v_teacher_a,v_teacher_b,v_student_user)
+  ) OR EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id IN (v_teacher_a,v_teacher_b,v_student_user)
+       OR username IN ('stage7_t40_teacher_a','stage7_t40_teacher_b','stage7_t40_student')
+  ) OR EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id IN (v_teacher_a,v_teacher_b,v_student_user)
+  ) OR EXISTS (
+    SELECT 1 FROM public.competitions
+    WHERE id=v_competition OR slug='stage7-tranche40-teacher-monitor'
+  ) OR EXISTS (
+    SELECT 1 FROM public.teacher_rosters WHERE id IN (v_roster_a,v_roster_b)
+  ) OR EXISTS (
+    SELECT 1 FROM public.roster_students WHERE id IN (v_roster_student_a,v_roster_student_b)
+  ) OR EXISTS (
+    SELECT 1 FROM public.collective_participants
+    WHERE id IN (v_participant_a,v_participant_b)
+       OR participant_code IN ('STAGE7-T40-A','STAGE7-T40-B')
+  ) OR EXISTS (
+    SELECT 1 FROM public.attempts WHERE id IN (v_attempt_a,v_preview_a)
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_FIXTURE_COLLISION';
+  END IF;
+
+  INSERT INTO private.app_users (id,identity_origin)
+  VALUES
+    (v_teacher_a,'better_auth'),
+    (v_teacher_b,'better_auth'),
+    (v_student_user,'better_auth');
+
+  INSERT INTO public.profiles (id,username,full_name,is_public)
+  VALUES
+    (v_teacher_a,'stage7_t40_teacher_a','Stage 7 Tranche 40 Teacher A',false),
+    (v_teacher_b,'stage7_t40_teacher_b','Stage 7 Tranche 40 Teacher B',false),
+    (v_student_user,'stage7_t40_student','Stage 7 Tranche 40 Non Teacher',false);
+
+  INSERT INTO public.user_roles (user_id,role,is_active)
+  VALUES
+    (v_teacher_a,'teacher'::public.app_role,true),
+    (v_teacher_b,'teacher'::public.app_role,true),
+    (v_student_user,'student'::public.app_role,true);
+
+  INSERT INTO public.competitions (
+    id,slug,title,category,status,visibility,participant_mode,config
+  ) VALUES (
+    v_competition,
+    'stage7-tranche40-teacher-monitor',
+    'Stage 7 Tranche 40 Teacher Monitor Probe',
+    'Stage 7 Test',
+    'DRAFT'::public.competition_status,
+    'PRIVATE',
+    'COLLECTIVE_TEACHER',
+    '{}'::jsonb
+  );
+
+  INSERT INTO public.teacher_rosters (id,teacher_user_id,name,is_active)
+  VALUES
+    (v_roster_a,v_teacher_a,'Stage 7 Tranche 40 Roster A',true),
+    (v_roster_b,v_teacher_b,'Stage 7 Tranche 40 Roster B',true);
+
+  INSERT INTO public.roster_students (
+    id,roster_id,full_name,class_name,grade,is_active
+  ) VALUES
+    (v_roster_student_a,v_roster_a,'Stage 7 Tranche 40 Student A','X-A','10',true),
+    (v_roster_student_b,v_roster_b,'Stage 7 Tranche 40 Student B','X-B','10',true);
+
+  INSERT INTO public.collective_participants (
+    id,competition_id,roster_student_id,managed_by_user_id,participant_code,
+    full_name,class_name,grade,status
+  ) VALUES
+    (v_participant_a,v_competition,v_roster_student_a,v_teacher_a,
+     'STAGE7-T40-A','Stage 7 Tranche 40 Student A','X-A','10','ACTIVE'),
+    (v_participant_b,v_competition,v_roster_student_b,v_teacher_b,
+     'STAGE7-T40-B','Stage 7 Tranche 40 Student B','X-B','10','ACTIVE');
+
+  INSERT INTO public.participant_access_credentials (
+    collective_participant_id,password_hash,password_version,failed_attempts,enabled
+  ) VALUES
+    (v_participant_a,'stage7-disposable-only-not-a-real-hash-a',3,0,true),
+    (v_participant_b,'stage7-disposable-only-not-a-real-hash-b',5,0,true);
+
+  INSERT INTO public.attempts (
+    id,competition_id,attempt_number,status,score,collective_participant_id,
+    is_preview,created_at
+  ) VALUES (
+    v_attempt_a,v_competition,1,'IN_PROGRESS'::public.attempt_status,47.25,
+    v_participant_a,false,clock_timestamp()-interval '2 minutes'
+  );
+
+  -- Preview attempts are deliberately unbound to a participant by the table
+  -- constraint. This high score must never replace the real participant's
+  -- private monitoring score.
+  INSERT INTO public.attempts (
+    id,competition_id,attempt_number,status,score,is_preview,preview_owner_id,created_at
+  ) VALUES (
+    v_preview_a,v_competition,99,'IN_PROGRESS'::public.attempt_status,999,
+    true,v_teacher_a,clock_timestamp()
+  );
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"d4000000-0000-4000-8000-000000000042","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub',v_student_user::text,TRUE);
+  v_error := NULL;
+  BEGIN
+    PERFORM * FROM public.list_teacher_collective_participants(v_competition);
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'TEACHER_ROLE_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_NON_TEACHER_NOT_DENIED:%',
+      coalesce(v_error,'<no error>');
+  END IF;
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"d4000000-0000-4000-8000-000000000040","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub',v_teacher_a::text,TRUE);
+
+  SELECT count(*) INTO v_count
+  FROM public.list_teacher_collective_participants(v_competition)
+  WHERE participant_id IN (v_participant_a,v_participant_b);
+  IF v_count <> 1 OR EXISTS (
+    SELECT 1 FROM public.list_teacher_collective_participants(v_competition)
+    WHERE participant_id=v_participant_b
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_TEACHER_A_CROSSED_OWNER_BOUNDARY:%',v_count;
+  END IF;
+
+  SELECT attempt_status,score
+  INTO v_attempt_status,v_score
+  FROM public.list_teacher_collective_participants(v_competition)
+  WHERE participant_id=v_participant_a;
+  IF v_attempt_status IS DISTINCT FROM 'IN_PROGRESS'
+     OR v_score IS DISTINCT FROM 47.25 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_TEACHER_A_LIVE_MONITOR_RESULT_FAILED:status=%:score=%',
+      coalesce(v_attempt_status,'<null>'),coalesce(v_score::text,'<null>');
+  END IF;
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    '{"sub":"d4000000-0000-4000-8000-000000000041","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+    TRUE
+  );
+  PERFORM set_config('request.jwt.claim.sub',v_teacher_b::text,TRUE);
+
+  SELECT count(*) INTO v_count
+  FROM public.list_teacher_collective_participants(v_competition)
+  WHERE participant_id IN (v_participant_a,v_participant_b);
+  IF v_count <> 1 OR EXISTS (
+    SELECT 1 FROM public.list_teacher_collective_participants(v_competition)
+    WHERE participant_id=v_participant_a
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_TEACHER_B_CROSSED_OWNER_BOUNDARY:%',v_count;
+  END IF;
+END;
+$stage7_tranche40_teacher_monitor_runtime$;
 
 ROLLBACK;

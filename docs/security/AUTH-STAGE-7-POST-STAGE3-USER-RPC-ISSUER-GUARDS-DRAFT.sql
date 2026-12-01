@@ -1,7 +1,8 @@
 -- Stage 7 post-Stage-3 user-bound RPC issuer hardening.
--- Stage 3's user-RPC issuer draft runs before this file and replaces eight
--- existing definitions. This file additionally installs one Tranche 37
--- issuer-first replacements after pinning their exact Production fingerprints.
+-- Stage 3's user-RPC issuer draft runs before this file. This post-Stage-3
+-- draft installs Tranche 37 eligibility and Tranche 40 teacher-monitor guards
+-- after pinning their exact Production fingerprints. The snapshot also keeps
+-- four Stage 3-owned Tranche 37 functions for unchanged ACL postflight.
 -- This file is only mounted into the isolated PostgreSQL 17.6 schema restore.
 -- Never execute this draft against a Production database.
 
@@ -34,7 +35,8 @@ WHERE p.oid IN (
   pg_catalog.to_regprocedure('get_organizer_payment_config()'),
   pg_catalog.to_regprocedure('list_claimable_organizer_vouchers()'),
   pg_catalog.to_regprocedure('validate_organizer_voucher(text,text,text)'),
-  pg_catalog.to_regprocedure('validate_organizer_voucher(text)')
+  pg_catalog.to_regprocedure('validate_organizer_voucher(text)'),
+  pg_catalog.to_regprocedure('list_teacher_collective_participants(uuid)')
 );
 
 CREATE TEMP TABLE stage7_voucher_trigger_before ON COMMIT DROP AS
@@ -60,7 +62,7 @@ DECLARE
   v_search_path text;
   v_source_md5 text;
 BEGIN
-  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 9 THEN
+  IF (SELECT count(*) FROM stage7_post_stage3_user_rpc_before) <> 14 THEN
     RAISE EXCEPTION 'STAGE7_POST_STAGE3_RPC_COUNT_MISMATCH';
   END IF;
 
@@ -75,6 +77,7 @@ BEGIN
       ('list_shop_checkout_vouchers(uuid,integer,numeric,numeric)', '9b9fa2aafc79cde0ea5e16b81cebce62', 'search_path=""'),
       ('mark_my_shop_vouchers_seen()', 'c315de321fcd77bf43474254aa9509ee', 'search_path=""'),
       ('check_registration_eligibility(uuid,text)', '7349b86c555079f55d6dc560e4dde55a', 'search_path=public'),
+      ('list_teacher_collective_participants(uuid)', '297245260db7874235edbf619414276f', 'search_path=public, private')
     ) AS expected(signature, source_md5, search_path_config)
   LOOP
     v_oid := pg_catalog.to_regprocedure(v_expected.signature);
@@ -201,6 +204,24 @@ BEGIN
 END;
 $stage7_tranche37_definition_preflight$
 
+DO $stage7_tranche40_definition_preflight$
+DECLARE v_actual_md5 text; v_oid oid;
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('list_teacher_collective_participants(uuid)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_DEFINITION_TARGET_MISSING:list_teacher_collective_participants(uuid)';
+  END IF;
+  SELECT md5(pg_catalog.pg_get_functiondef(p.oid))
+  INTO v_actual_md5
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid=v_oid;
+  IF v_actual_md5 IS DISTINCT FROM '7bef3c6b500b98dab9db0f84cf3bbffa' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE40_DEFINITION_FINGERPRINT_DRIFT:list_teacher_collective_participants(uuid):actual=%:expected=%',
+      v_actual_md5,'7bef3c6b500b98dab9db0f84cf3bbffa';
+  END IF;
+END;
+$stage7_tranche40_definition_preflight$;
+
 -- Tranche 37: one user-bound RPC not rewritten by Stage 3.
 CREATE OR REPLACE FUNCTION public.check_registration_eligibility(p_competition_id uuid, p_grade text DEFAULT NULL::text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
@@ -251,6 +272,99 @@ FROM pg_catalog.pg_proc p
 WHERE p.oid=b.oid
   AND p.oid=pg_catalog.to_regprocedure('check_registration_eligibility(uuid,text)');
 
+-- Tranche 40 teacher collective live-monitor guard.
+CREATE OR REPLACE FUNCTION public.list_teacher_collective_participants(p_competition_id uuid DEFAULT NULL::uuid)
+RETURNS TABLE (
+  participant_id uuid,
+  competition_id uuid,
+  competition_title text,
+  roster_student_id uuid,
+  participant_code text,
+  full_name text,
+  class_name text,
+  grade text,
+  photo_url text,
+  status text,
+  enabled boolean,
+  password_version integer,
+  last_login_at timestamp with time zone,
+  created_at timestamp with time zone,
+  attempt_status text,
+  score numeric,
+  attempt_expires_at timestamp with time zone
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'private'
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_is_admin boolean;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+
+  v_user_id := auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'AUTH_REQUIRED';
+  END IF;
+
+  v_is_admin := private.current_user_is_admin();
+  IF NOT v_is_admin AND NOT EXISTS (
+    SELECT 1
+    FROM public.user_roles ur
+    WHERE ur.user_id = v_user_id
+      AND ur.role = 'teacher'::public.app_role
+      AND ur.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'TEACHER_ROLE_REQUIRED';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    cp.id,
+    cp.competition_id,
+    c.title,
+    cp.roster_student_id,
+    cp.participant_code,
+    cp.full_name,
+    cp.class_name,
+    cp.grade,
+    cp.photo_url,
+    cp.status,
+    pac.enabled,
+    pac.password_version,
+    pac.last_login_at,
+    cp.created_at,
+    a.status::text,
+    a.score,
+    a.expires_at
+  FROM public.collective_participants cp
+  JOIN public.competitions c
+    ON c.id = cp.competition_id
+  LEFT JOIN public.participant_access_credentials pac
+    ON pac.collective_participant_id = cp.id
+  LEFT JOIN LATERAL (
+    SELECT a1.status, a1.score, a1.expires_at
+    FROM public.attempts a1
+    WHERE a1.collective_participant_id = cp.id
+      AND a1.is_preview = false
+    ORDER BY a1.created_at DESC, a1.attempt_number DESC, a1.id DESC
+    LIMIT 1
+  ) a ON true
+  WHERE cp.managed_by_user_id = v_user_id
+    AND (p_competition_id IS NULL OR cp.competition_id = p_competition_id)
+  ORDER BY cp.created_at DESC;
+END;
+$function$;
+
+UPDATE stage7_post_stage3_user_rpc_before b
+SET source_md5=md5(p.prosrc)
+FROM pg_catalog.pg_proc p
+WHERE p.oid=b.oid
+  AND p.oid=pg_catalog.to_regprocedure('list_teacher_collective_participants(uuid)');
+
 -- Schema-only export omits grants for these functions because they are
 -- outside the original Stage 3 ACL allowlist. A read-only Production catalog
 -- check verified: postgres owner + EXECUTE for authenticated/service_role;
@@ -273,6 +387,8 @@ REVOKE ALL PRIVILEGES ON FUNCTION public.mark_my_shop_vouchers_seen() FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.mark_my_shop_vouchers_seen() TO authenticated, service_role;
 REVOKE ALL PRIVILEGES ON FUNCTION public.check_registration_eligibility(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.check_registration_eligibility(uuid,text) TO authenticated, service_role;
+REVOKE ALL PRIVILEGES ON FUNCTION public.list_teacher_collective_participants(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_teacher_collective_participants(uuid) TO authenticated, service_role;
 
 UPDATE stage7_post_stage3_user_rpc_before b
 SET proacl = p.proacl
