@@ -191,6 +191,8 @@ assert.match(regression, /STAGE7_PORTAL_LOOKUP_SAME_PREFIX_VALID_PASSWORDS_FAILE
 assert.match(regression, /STAGE7_PORTAL_LOOKUP_WRONG_SUFFIX_NOT_COUNTED/);
 assert.match(regression, /STAGE7_PORTAL_LOOKUP_FIVE_FAILURE_LOCKOUT_NOT_SET/);
 assert.match(regression, /STAGE7_PORTAL_LOOKUP_LOCKOUT_NOT_ENFORCED/);
+assert.match(regression, /STAGE7_PORTAL_REGENERATE_LEGACY_ISSUER_NOT_REJECTED/);
+assert.match(regression, /STAGE7_PORTAL_PROVISION_LEGACY_ISSUER_NOT_REJECTED/);
 assert.match(regression, /STAGE7_PORTAL_LOOKUP_ONE_ACCOUNT_LOCKOUT_AFFECTED_OTHER/);
 assert.match(regression, /FOR attempt_no IN 1..5 LOOP/);
 assert.match(regression, /RESET ROLE;\s*DO \$stage7_portal_lookup_lockout_state\$/);
