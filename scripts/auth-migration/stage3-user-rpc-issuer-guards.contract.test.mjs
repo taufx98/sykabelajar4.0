@@ -248,7 +248,7 @@ assert.match(stage3FingerprintPreflight, /v_acl_service_role_entries <> 1/);
 assert.match(stage3FingerprintPreflight, /v_acl_entries NOT IN \(3,4\)/);
 assert.match(stage3FingerprintPreflight, /cardinality\(p\.proacl\)/);
 const tranche37AclNormalization = supplemental.slice(
-  supplemental.indexOf("-- A schema-only restore may reintroduce PostgreSQL's default PUBLIC EXECUTE grant"),
+  supplemental.indexOf("REVOKE ALL PRIVILEGES ON FUNCTION public.get_organizer_payment_config() FROM PUBLIC;"),
   supplemental.indexOf("DO $user_rpc_preflight$"),
 );
 for (const signature of [
