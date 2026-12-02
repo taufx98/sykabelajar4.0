@@ -2532,12 +2532,12 @@ for (const target of tranche42Targets) {
     "i",
   ))?.[0] ?? "";
   assert.ok(definition, "Stage 3 SECURITY DEFINER draft missing Tranche 42 replacement: " + target.signature);
-  assert.match(definition, /private\\.current_user_is_better_auth\\(\\)/,
+  assert.match(definition, /private\.current_user_is_better_auth\(\)/,
     "Tranche 42 replacement missing Better Auth issuer check: " + target.signature);
-  const beginIndex = definition.search(/\\bBEGIN\\b/i);
+  const beginIndex = definition.search(/\bBEGIN\b/i);
   assert.ok(beginIndex >= 0, "Tranche 42 replacement missing executable block: " + target.signature);
   const declaration = definition.slice(0, beginIndex);
-  assert.doesNotMatch(declaration, /auth\\.uid\\s*\\(/i,
+  assert.doesNotMatch(declaration, /auth\.uid\s*\(/i,
     "Tranche 42 must not resolve auth.uid() in DECLARE: " + target.signature);
   const issuerIndex = definition.indexOf("private.current_user_is_better_auth()");
   const uidIndex = definition.toLowerCase().indexOf("auth.uid()");
@@ -2550,14 +2550,14 @@ for (const target of tranche42Targets) {
 
 const tranche42Quote = tranche42Definitions.get("quote_collective_registration");
 assert.match(tranche42Quote, /v_uid uuid;/i);
-assert.match(tranche42Quote, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?v_uid := auth\\.uid\\(\\)/i);
+assert.match(tranche42Quote, /private\.current_user_is_better_auth\(\)[\s\S]*?v_uid := auth\.uid\(\)/i);
 const tranche42Save = tranche42Definitions.get("save_organizer_competition");
 assert.match(tranche42Save, /v_uid uuid;/i);
 assert.match(tranche42Save, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?v_uid := auth\\.uid\\(\\)/i);
 const tranche42Profile = tranche42Definitions.get("set_profile_verification");
-assert.match(tranche42Profile, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?auth\\.uid\\(\\)[\\s\\S]*?private\\.current_user_is_admin\\(\\)/i);
+assert.match(tranche42Profile, /private\.current_user_is_better_auth\(\)[\s\S]*?auth\.uid\(\)[\s\S]*?private\.current_user_is_admin\(\)/i);
 const tranche42Prepare = tranche42Definitions.get("prepare_collective_certificate");
-assert.match(tranche42Prepare, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?SELECT \\* INTO cp/i);
+assert.match(tranche42Prepare, /private\.current_user_is_better_auth\(\)[\s\S]*?SELECT \* INTO cp/i);
 
 for (const marker of [
   "STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:prepare_collective_certificate",
