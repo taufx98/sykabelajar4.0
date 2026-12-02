@@ -7210,4 +7210,113 @@ BEGIN
 END;
 $stage7_tranche38_referral_postflight$;
 RESET ROLE;
+
+-- Stage 7 Tranche 42: legacy issuer must be denied before identity resolution,
+-- participant/competition reads, or Admin checks in four owner/Admin RPCs.
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","iss":"https://mvdczyitbkxkldjughor.supabase.co/auth/v1"}',
+  TRUE
+);
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
+
+DO $stage7_tranche42_legacy_issuer$
+DECLARE
+  v_denied boolean;
+BEGIN
+  v_denied:=false;
+  BEGIN
+    PERFORM public.prepare_collective_certificate('99999999-9999-4999-8999-999999999991'::uuid);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN v_denied:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:prepare_collective_certificate'; END IF;
+
+  v_denied:=false;
+  BEGIN
+    PERFORM public.quote_collective_registration(NULL::uuid,ARRAY[]::uuid[],NULL::text);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN v_denied:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:quote_collective_registration'; END IF;
+
+  v_denied:=false;
+  BEGIN
+    PERFORM public.save_organizer_competition(
+      NULL::uuid,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,
+      NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,
+      NULL::text[],NULL::text[],NULL::text[],NULL::text[],NULL::text,NULL::text,NULL::text
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN v_denied:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:save_organizer_competition'; END IF;
+
+  v_denied:=false;
+  BEGIN
+    PERFORM public.set_profile_verification('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,'gold');
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN v_denied:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_denied THEN RAISE EXCEPTION 'STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:set_profile_verification'; END IF;
+END;
+$stage7_tranche42_legacy_issuer$;
+RESET ROLE;
+
+-- A valid Better Auth Admin remains authorized. The profile update is synthetic
+-- and is rolled back with the enclosing transaction.
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claims',
+  '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated","iss":"https://auth-prod.sykabelajar.my.id/api/auth"}',
+  TRUE
+);
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',TRUE);
+
+DO $stage7_tranche42_better_auth_admin$
+BEGIN
+  PERFORM public.set_profile_verification(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,
+    'gold'
+  );
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+      AND verification_type='gold'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE42_BETTER_AUTH_ADMIN_PROFILE_UPDATE_FAILED';
+  END IF;
+
+  -- These domain-specific errors prove the Better Auth issuer check passed
+  -- before either function reached its business lookup/validation path.
+  BEGIN
+    PERFORM public.prepare_collective_certificate('99999999-9999-4999-8999-999999999991'::uuid);
+    RAISE EXCEPTION 'STAGE7_TRANCHE42_PREPARE_CERTIFICATE_PROBE_DID_NOT_REJECT';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT IN ('PARTICIPANT_NOT_FOUND') THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.quote_collective_registration(NULL::uuid,ARRAY[]::uuid[],NULL::text);
+    RAISE EXCEPTION 'STAGE7_TRANCHE42_QUOTE_PROBE_DID_NOT_REJECT';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT IN ('COMPETITION_NOT_FOUND') THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.save_organizer_competition(
+      NULL::uuid,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,
+      NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,NULL::timestamptz,
+      NULL::text[],NULL::text[],NULL::text[],NULL::text[],NULL::text,NULL::text,NULL::text
+    );
+    RAISE EXCEPTION 'STAGE7_TRANCHE42_SAVE_COMPETITION_PROBE_DID_NOT_REJECT';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT IN ('COMPETITION_ID_REQUIRED') THEN RAISE; END IF;
+  END;
+END;
+$stage7_tranche42_better_auth_admin$;
+RESET ROLE;
+
 ROLLBACK;
