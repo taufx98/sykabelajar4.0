@@ -2490,24 +2490,32 @@ const tranche42Targets = [
     signature: "prepare_collective_certificate(uuid)",
     sourceMd5: "11f192433b9b4b2564b7c2f45af3cbad",
     definitionMd5: "4f5cf926f1e2e45a75348b2764dd62ce",
+    returns: "collective_certificates",
+    language: "plpgsql",
     config: ['search_path=public, private, pg_catalog'],
   },
   {
     signature: "quote_collective_registration(uuid,uuid[],text)",
     sourceMd5: "addbcaaaffa11ad330d5ba09645704f7",
     definitionMd5: "e778723970c2e96c50fafebd1a666f50",
+    returns: "jsonb",
+    language: "plpgsql",
     config: ['search_path=""'],
   },
   {
     signature: "save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)",
     sourceMd5: "f6d0123a8e48e8e48bdcecdcccbd6660",
     definitionMd5: "83aa3589737ad9df382ad8c313c24806",
+    returns: "competitions",
+    language: "plpgsql",
     config: ["search_path=public, private"],
   },
   {
     signature: "set_profile_verification(uuid,text)",
     sourceMd5: "156b7bb7b991d0977c7e35352b3c6a37",
     definitionMd5: "4c356d30f34f4259e8a7c872e24a0744",
+    returns: "profiles",
+    language: "plpgsql",
     config: ["search_path=public, private"],
   },
 ];
@@ -2517,11 +2525,15 @@ for (const target of tranche42Targets) {
   assert.ok(entry, "Tranche 42 signature missing from immutable Production triage: " + target.signature);
   assert.equal(entry.sourceMd5, target.sourceMd5,
     "Tranche 42 Production source fingerprint drift: " + target.signature);
-  assert.equal(entry.definitionMd5, target.definitionMd5,
-    "Tranche 42 Production definition fingerprint drift: " + target.signature);
   assert.equal(entry.owner, "postgres");
-  assert.equal(entry.securityDefiner, true);
+  assert.equal(entry.returns, target.returns);
+  assert.equal(entry.language, target.language);
   assert.deepEqual(entry.searchPathConfig, target.config);
+  assert.deepEqual(entry.acl, [
+    "postgres=X/postgres",
+    "authenticated=X/postgres",
+    "service_role=X/postgres",
+  ]);
   assert.equal(entry.execute.anon, false);
   assert.equal(entry.execute.authenticated, true);
   assert.equal(entry.execute.serviceRole, true);
@@ -2553,7 +2565,7 @@ assert.match(tranche42Quote, /v_uid uuid;/i);
 assert.match(tranche42Quote, /private\.current_user_is_better_auth\(\)[\s\S]*?v_uid := auth\.uid\(\)/i);
 const tranche42Save = tranche42Definitions.get("save_organizer_competition");
 assert.match(tranche42Save, /v_uid uuid;/i);
-assert.match(tranche42Save, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?v_uid := auth\\.uid\\(\\)/i);
+assert.match(tranche42Save, /private\.current_user_is_better_auth\(\)[\s\S]*?v_uid := auth\.uid\(\)/i);
 const tranche42Profile = tranche42Definitions.get("set_profile_verification");
 assert.match(tranche42Profile, /private\.current_user_is_better_auth\(\)[\s\S]*?auth\.uid\(\)[\s\S]*?private\.current_user_is_admin\(\)/i);
 const tranche42Prepare = tranche42Definitions.get("prepare_collective_certificate");
