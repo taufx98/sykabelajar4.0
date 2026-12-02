@@ -2525,6 +2525,10 @@ for (const target of tranche42Targets) {
   assert.ok(entry, "Tranche 42 signature missing from immutable Production triage: " + target.signature);
   assert.equal(entry.sourceMd5, target.sourceMd5,
     "Tranche 42 Production source fingerprint drift: " + target.signature);
+  assert.ok(draft.includes(target.sourceMd5),
+    "Tranche 42 exact Production source hash missing from disposable preflight: " + target.signature);
+  assert.ok(draft.includes(target.definitionMd5),
+    "Tranche 42 exact Production definition hash missing from disposable preflight: " + target.signature);
   assert.equal(entry.owner, "postgres");
   assert.equal(entry.returns, target.returns);
   assert.equal(entry.language, target.language);
@@ -2588,6 +2592,7 @@ assert.ok(tranche42Workflow.includes("Apply Stage 3 SECURITY DEFINER issuer guar
 assert.ok(tranche42Workflow.includes("Run Stage 3 trusted-issuer RLS acceptance on disposable restore"));
 assert.ok(tranche42Workflow.includes("stage3-issuer-guard-regression.sql"));
 assert.ok(draft.includes("$stage7_tranche42_production_preflight$"));
+assert.match(draft, /md5\(pg_catalog\.pg_get_functiondef\(p\.oid\)\)/);
 assert.ok(draft.includes("$stage7_tranche42_postflight$"));
 
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
