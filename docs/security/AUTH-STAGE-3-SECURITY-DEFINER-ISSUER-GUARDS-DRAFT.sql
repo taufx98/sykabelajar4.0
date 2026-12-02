@@ -7890,4 +7890,316 @@ AS $function$
 $function$;
 
 
+-- Stage 7 Tranche 42: pin the original Production signatures/metadata/ACL
+-- before adding Better Auth issuer-first guards. This runs only on the
+-- protected schema-only disposable restore.
+DO $stage7_tranche42_production_preflight$
+DECLARE
+  v_expected record;
+  v_oid oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_settings text;
+  v_acl text;
+  v_return_type text;
+  v_language text;
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('public.prepare_collective_certificate(uuid)', '11f192433b9b4b2564b7c2f45af3cbad', '4f5cf926f1e2e45a75348b2764dd62ce', 'search_path=public, private, pg_catalog', 'collective_certificates', 'plpgsql'),
+      ('public.quote_collective_registration(uuid,uuid[],text)', 'addbcaaaffa11ad330d5ba09645704f7', 'e778723970c2e96c50fafebd1a666f50', 'search_path=""', 'jsonb', 'plpgsql'),
+      ('public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)', 'f6d0123a8e48e8e48bdcecdcccbd6660', '83aa3589737ad9df382ad8c313c24806', 'search_path=public, private', 'competitions', 'plpgsql'),
+      ('public.set_profile_verification(uuid,text)', '156b7bb7b991d0977c7e35352b3c6a37', '4c356d30f34f4259e8a7c872e24a0744', 'search_path=public, private', 'profiles', 'plpgsql')
+    ) AS expected(signature,source_md5,definition_md5,settings,return_type,language)
+  LOOP
+    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
+    IF v_oid IS NULL THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE42_PRODUCTION_RPC_MISSING:%',v_expected.signature;
+    END IF;
+
+    SELECT
+      md5(p.prosrc),
+      md5(pg_catalog.pg_get_functiondef(p.oid)),
+      pg_catalog.pg_get_userbyid(p.proowner),
+      p.prosecdef,
+      COALESCE(array_to_string(p.proconfig, ', '),'(none)'),
+      COALESCE((
+        SELECT string_agg(
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+          || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor),
+          ',' ORDER BY
+            (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+            a.privilege_type
+        )
+        FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+      ),''),
+      pg_catalog.pg_get_function_result(p.oid),
+      l.lanname
+    INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,v_acl,v_return_type,v_language
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+    WHERE p.oid=v_oid;
+
+    IF v_source_md5 IS DISTINCT FROM v_expected.source_md5
+       OR v_definition_md5 IS DISTINCT FROM v_expected.definition_md5
+       OR v_owner IS DISTINCT FROM 'postgres'
+       OR v_security_definer IS DISTINCT FROM TRUE
+       OR v_settings IS DISTINCT FROM v_expected.settings
+       OR v_acl IS DISTINCT FROM 'authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres'
+       OR v_return_type IS DISTINCT FROM v_expected.return_type
+       OR v_language IS DISTINCT FROM v_expected.language THEN
+      RAISE EXCEPTION
+        'STAGE7_TRANCHE42_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:%:source=%:definition=%:owner=%:definer=%:settings=%:acl=%:return=%:language=%',
+        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,v_acl,v_return_type,v_language;
+    END IF;
+  END LOOP;
+END;
+$stage7_tranche42_production_preflight$;
+
+-- Stage 7 Tranche 42: user/Admin/organizer RPC issuer-first replacements.
+CREATE OR REPLACE FUNCTION public.prepare_collective_certificate(p_participant_id uuid)
+ RETURNS collective_certificates
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'private', 'pg_catalog'
+AS $function$
+declare
+  cp public.collective_participants%rowtype;
+  a public.attempts%rowtype;
+  c public.competitions%rowtype;
+  out_cert public.collective_certificates%rowtype;
+  v_canonical uuid;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED'; end if;
+  select * into cp from public.collective_participants where id=p_participant_id;
+  if cp.id is null then raise exception 'PARTICIPANT_NOT_FOUND'; end if;
+  if not (cp.managed_by_user_id=auth.uid() or cp.user_id=auth.uid() or private.current_user_is_admin()) then raise exception 'FORBIDDEN'; end if;
+  select * into c from public.competitions where id=cp.competition_id;
+  select * into a from public.attempts where collective_participant_id=cp.id and status='FINALIZED' order by finalized_at desc nulls last,created_at desc limit 1;
+  if a.id is null then raise exception 'RESULT_NOT_FINALIZED'; end if;
+  if c.status not in ('RESULT_PUBLISHED','ARCHIVED') then raise exception 'RESULT_NOT_PUBLISHED'; end if;
+  v_canonical:=private.ensure_canonical_participant_for_collective(cp.id);
+  select * into out_cert from public.collective_certificates where collective_participant_id=cp.id;
+  if out_cert.id is not null then
+    update public.collective_certificates set canonical_participant_id=coalesce(canonical_participant_id,v_canonical), updated_at=now() where id=out_cert.id returning * into out_cert;
+    return out_cert;
+  end if;
+  insert into public.collective_certificates(collective_participant_id,canonical_participant_id,competition_id,status,serial_number,verification_code)
+  values(cp.id,v_canonical,c.id,'ELIGIBLE',null,'VC-COL-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,14)))
+  returning * into out_cert;
+  return out_cert;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.quote_collective_registration(p_competition_id uuid, p_roster_student_ids uuid[], p_certificate_policy text DEFAULT 'EVENT_DEFAULT'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_uid uuid;
+  v_comp public.competitions%rowtype;
+  v_rule public.registration_rules%rowtype;
+  v_unit numeric := 0;
+  v_count integer;
+  v_eligible integer;
+  v_student_ids uuid[];
+  v_invalid integer;
+  v_reserved_count integer;
+  v_effective_maximum integer;
+BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+  v_uid := auth.uid();
+  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
+  if p_certificate_policy not in ('EVENT_DEFAULT', 'INCLUDED', 'OPTIONAL', 'NONE') then
+    raise exception 'INVALID_CERTIFICATE_POLICY';
+  end if;
+
+  select c.* into v_comp
+  from public.competitions c
+  where c.id = p_competition_id
+  for update;
+
+  if not found then raise exception 'COMPETITION_NOT_FOUND'; end if;
+  if not private.competition_allows_collective(v_comp.participant_mode, v_comp.config) then
+    raise exception 'COMPETITION_NOT_COLLECTIVE';
+  end if;
+  if v_comp.status not in ('PUBLISHED', 'REGISTRATION_OPEN') then
+    raise exception 'REGISTRATION_NOT_OPEN';
+  end if;
+  if v_comp.registration_starts_at is not null and now() < v_comp.registration_starts_at then
+    raise exception 'REGISTRATION_NOT_OPEN';
+  end if;
+  if v_comp.registration_ends_at is not null and now() > v_comp.registration_ends_at then
+    raise exception 'REGISTRATION_CLOSED';
+  end if;
+
+  v_student_ids := coalesce(p_roster_student_ids, '{}'::uuid[]);
+  v_count := coalesce(array_length(v_student_ids, 1), 0);
+  if v_count < 1 then raise exception 'NO_STUDENTS_SELECTED'; end if;
+  if v_count > 500 then raise exception 'TOO_MANY_STUDENTS'; end if;
+
+  select count(*) into v_invalid
+  from public.roster_students rs
+  join public.teacher_rosters tr on tr.id = rs.roster_id
+  where rs.id = any(v_student_ids)
+    and rs.is_active = true
+    and tr.is_active = true
+    and tr.teacher_user_id = v_uid;
+
+  if v_invalid <> v_count then raise exception 'ROSTER_ACCESS_DENIED'; end if;
+
+  select rr.* into v_rule
+  from public.registration_rules rr
+  where rr.competition_id = p_competition_id
+  limit 1;
+
+  select coalesce(
+    nullif(v_comp.config->>'collective_price_per_participant', '')::numeric,
+    nullif(v_comp.config->>'registration_price_per_participant', '')::numeric,
+    nullif(v_rule.config->>'collective_price_per_participant', '')::numeric,
+    nullif(v_rule.config->>'registration_price_per_participant', '')::numeric,
+    0
+  ) into v_unit;
+
+  select count(*) into v_eligible
+  from public.roster_students rs
+  join public.teacher_rosters tr on tr.id = rs.roster_id
+  where rs.id = any(v_student_ids)
+    and rs.is_active = true
+    and tr.is_active = true
+    and tr.teacher_user_id = v_uid
+    and (
+      coalesce(array_length(v_comp.target_grades, 1), 0) = 0
+      or rs.grade = any(v_comp.target_grades)
+    )
+    and not (
+      coalesce(array_length(v_comp.excluded_grades, 1), 0) > 0
+      and rs.grade = any(v_comp.excluded_grades)
+    )
+    and not exists (
+      select 1 from public.collective_participants cp
+      where cp.competition_id = p_competition_id
+        and cp.roster_student_id = rs.id
+        and cp.status in ('ACTIVE', 'PROVISIONED')
+    )
+    and not exists (
+      select 1 from public.collective_registrations cr
+      where cr.competition_id = p_competition_id
+        and cr.status in ('PENDING_PAYMENT', 'PAID')
+        and rs.id = any(cr.roster_student_ids)
+    );
+
+  if v_eligible <> v_count then
+    raise exception 'STUDENT_NOT_ELIGIBLE_OR_ALREADY_REGISTERED';
+  end if;
+
+  v_reserved_count := private.competition_reserved_participant_count(p_competition_id);
+  if private.current_user_is_admin() then
+    v_effective_maximum := v_rule.max_participants;
+  else
+    v_effective_maximum := private.competition_effective_participant_limit(p_competition_id);
+  end if;
+  if v_effective_maximum is not null and v_reserved_count + v_count > v_effective_maximum then
+    raise exception 'PARTICIPANT_LIMIT_REACHED';
+  end if;
+
+  return jsonb_build_object(
+    'competition_id', p_competition_id,
+    'student_count', v_count,
+    'student_ids', to_jsonb(v_student_ids),
+    'unit_price', v_unit,
+    'subtotal', v_unit * v_count,
+    'total', v_unit * v_count,
+    'currency', 'IDR',
+    'certificate_policy', p_certificate_policy
+  );
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.save_organizer_competition(p_competition_id uuid, p_title text, p_slug text, p_category text, p_short_description text, p_description text, p_poster_url text, p_poster_public_id text, p_visibility text, p_registration_starts_at timestamp with time zone, p_registration_ends_at timestamp with time zone, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_announcement_at timestamp with time zone, p_category_codes text[], p_excluded_category_codes text[], p_target_grades text[], p_excluded_grades text[], p_twibbon_mode text, p_twibbon_frame_url text, p_twibbon_frame_public_id text)
+ RETURNS competitions
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'private'
+AS $function$ declare v_uid uuid; v_org uuid; v_plan text; v_competition public.competitions; BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+  v_uid := auth.uid(); if v_uid is null then raise exception 'AUTH_REQUIRED'; end if; if p_competition_id is null then raise exception 'COMPETITION_ID_REQUIRED'; end if; select c.organizer_id into v_org from public.competitions c where c.id=p_competition_id; if v_org is null then raise exception 'COMPETITION_NOT_FOUND'; end if; if not private.current_user_is_admin() and not private.current_user_is_organizer_for(v_org) then raise exception 'FORBIDDEN'; end if; if p_twibbon_mode='canvas' then select op.plan_code into v_plan from public.organizer_plans op where op.organizer_id=v_org and op.is_active=true and op.starts_at<=now() and (op.ends_at is null or op.ends_at>now()) order by op.starts_at desc limit 1; if not exists(select 1 from public.plan_entitlements pe where pe.plan_code=v_plan and pe.capability='twibbon_canvas' and coalesce(pe.limit_value,0)>0) then raise exception 'PREMIUM_REQUIRED'; end if; end if; update public.competitions set title=p_title,slug=p_slug,category=p_category,short_description=p_short_description,description=p_description,poster_url=p_poster_url,poster_public_id=p_poster_public_id,visibility=coalesce(p_visibility,'PUBLIC'),registration_starts_at=p_registration_starts_at,registration_ends_at=p_registration_ends_at,starts_at=p_starts_at,ends_at=p_ends_at,announcement_at=p_announcement_at,category_codes=p_category_codes,excluded_category_codes=p_excluded_category_codes,target_grades=p_target_grades,excluded_grades=p_excluded_grades,twibbon_mode=coalesce(p_twibbon_mode,'external'),twibbon_frame_url=p_twibbon_frame_url,twibbon_frame_public_id=p_twibbon_frame_public_id,updated_at=now() where id=p_competition_id returning * into v_competition; if not found then raise exception 'COMPETITION_NOT_FOUND'; end if; return v_competition; end; $function$;
+
+CREATE OR REPLACE FUNCTION public.set_profile_verification(p_user_id uuid, p_type text)
+ RETURNS profiles
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'private'
+AS $function$ declare v_profile public.profiles;BEGIN
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF; if auth.uid() is null or not private.current_user_is_admin() then raise exception 'ACCESS_DENIED';end if;if p_type is not null and p_type not in('blue','gold','orange','admin-shield') then raise exception 'INVALID_VERIFICATION_TYPE';end if;update public.profiles set verification_type=p_type,updated_at=now() where id=p_user_id returning * into v_profile;if not found then raise exception 'USER_NOT_FOUND';end if;return v_profile;end;$function$;
+
+-- CREATE OR REPLACE must preserve the exact Production owner, ACL,
+-- SECURITY DEFINER, function setting, return type and language metadata.
+DO $stage7_tranche42_postflight$
+DECLARE
+  v_expected record;
+  v_oid oid;
+  v_owner text;
+  v_security_definer boolean;
+  v_settings text;
+  v_acl text;
+  v_return_type text;
+  v_language text;
+BEGIN
+  FOR v_expected IN
+    SELECT * FROM (VALUES
+      ('public.prepare_collective_certificate(uuid)', 'search_path=public, private, pg_catalog', 'collective_certificates', 'plpgsql'),
+      ('public.quote_collective_registration(uuid,uuid[],text)', 'search_path=""', 'jsonb', 'plpgsql'),
+      ('public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)', 'search_path=public, private', 'competitions', 'plpgsql'),
+      ('public.set_profile_verification(uuid,text)', 'search_path=public, private', 'profiles', 'plpgsql')
+    ) AS expected(signature,settings,return_type,language)
+  LOOP
+    v_oid := pg_catalog.to_regprocedure(v_expected.signature);
+    SELECT
+      pg_catalog.pg_get_userbyid(p.proowner),
+      p.prosecdef,
+      COALESCE(array_to_string(p.proconfig, ', '),'(none)'),
+      COALESCE((
+        SELECT string_agg(
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+          || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor),
+          ',' ORDER BY
+            (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+            a.privilege_type
+        )
+        FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+      ),''),
+      pg_catalog.pg_get_function_result(p.oid),
+      l.lanname
+    INTO v_owner,v_security_definer,v_settings,v_acl,v_return_type,v_language
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+    WHERE p.oid=v_oid;
+
+    IF v_owner IS DISTINCT FROM 'postgres'
+       OR v_security_definer IS DISTINCT FROM TRUE
+       OR v_settings IS DISTINCT FROM v_expected.settings
+       OR v_acl IS DISTINCT FROM 'authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres'
+       OR v_return_type IS DISTINCT FROM v_expected.return_type
+       OR v_language IS DISTINCT FROM v_expected.language THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE42_POSTFLIGHT_METADATA_OR_ACL_DRIFT:%',v_expected.signature;
+    END IF;
+  END LOOP;
+END;
+$stage7_tranche42_postflight$;
+
+
 COMMIT;
