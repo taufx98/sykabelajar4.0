@@ -2480,4 +2480,102 @@ for (const compactAclEntry of [
     "aclexplode returns EXECUTE, not the compact pg_proc ACL letter X");
 }
 
+
+const tranche42Triage = JSON.parse(readFileSync(
+  path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"),
+  "utf8",
+));
+const tranche42Targets = [
+  {
+    signature: "prepare_collective_certificate(uuid)",
+    sourceMd5: "11f192433b9b4b2564b7c2f45af3cbad",
+    definitionMd5: "4f5cf926f1e2e45a75348b2764dd62ce",
+    config: ['search_path=public, private, pg_catalog'],
+  },
+  {
+    signature: "quote_collective_registration(uuid,uuid[],text)",
+    sourceMd5: "addbcaaaffa11ad330d5ba09645704f7",
+    definitionMd5: "e778723970c2e96c50fafebd1a666f50",
+    config: ['search_path=""'],
+  },
+  {
+    signature: "save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)",
+    sourceMd5: "f6d0123a8e48e8e48bdcecdcccbd6660",
+    definitionMd5: "83aa3589737ad9df382ad8c313c24806",
+    config: ["search_path=public, private"],
+  },
+  {
+    signature: "set_profile_verification(uuid,text)",
+    sourceMd5: "156b7bb7b991d0977c7e35352b3c6a37",
+    definitionMd5: "4c356d30f34f4259e8a7c872e24a0744",
+    config: ["search_path=public, private"],
+  },
+];
+const tranche42Definitions = new Map();
+for (const target of tranche42Targets) {
+  const entry = tranche42Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 42 signature missing from immutable Production triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5,
+    "Tranche 42 Production source fingerprint drift: " + target.signature);
+  assert.equal(entry.definitionMd5, target.definitionMd5,
+    "Tranche 42 Production definition fingerprint drift: " + target.signature);
+  assert.equal(entry.owner, "postgres");
+  assert.equal(entry.securityDefiner, true);
+  assert.deepEqual(entry.searchPathConfig, target.config);
+  assert.equal(entry.execute.anon, false);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+
+  const name = target.signature.slice(0, target.signature.indexOf("("));
+  const definition = draft.match(new RegExp(
+    "CREATE OR REPLACE FUNCTION public\\." + name + "\\([\\s\\S]*?\\$function\\$;",
+    "i",
+  ))?.[0] ?? "";
+  assert.ok(definition, "Stage 3 SECURITY DEFINER draft missing Tranche 42 replacement: " + target.signature);
+  assert.match(definition, /private\\.current_user_is_better_auth\\(\\)/,
+    "Tranche 42 replacement missing Better Auth issuer check: " + target.signature);
+  const beginIndex = definition.search(/\\bBEGIN\\b/i);
+  assert.ok(beginIndex >= 0, "Tranche 42 replacement missing executable block: " + target.signature);
+  const declaration = definition.slice(0, beginIndex);
+  assert.doesNotMatch(declaration, /auth\\.uid\\s*\\(/i,
+    "Tranche 42 must not resolve auth.uid() in DECLARE: " + target.signature);
+  const issuerIndex = definition.indexOf("private.current_user_is_better_auth()");
+  const uidIndex = definition.toLowerCase().indexOf("auth.uid()");
+  assert.ok(issuerIndex >= 0 && uidIndex > issuerIndex,
+    "Tranche 42 issuer guard must precede identity resolution: " + target.signature);
+  assert.ok(regression.includes(target.signature.slice(0, target.signature.indexOf("("))),
+    "Tranche 42 runtime regression must call the exact RPC name: " + target.signature);
+  tranche42Definitions.set(name, definition);
+}
+
+const tranche42Quote = tranche42Definitions.get("quote_collective_registration");
+assert.match(tranche42Quote, /v_uid uuid;/i);
+assert.match(tranche42Quote, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?v_uid := auth\\.uid\\(\\)/i);
+const tranche42Save = tranche42Definitions.get("save_organizer_competition");
+assert.match(tranche42Save, /v_uid uuid;/i);
+assert.match(tranche42Save, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?v_uid := auth\\.uid\\(\\)/i);
+const tranche42Profile = tranche42Definitions.get("set_profile_verification");
+assert.match(tranche42Profile, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?auth\\.uid\\(\\)[\\s\\S]*?private\\.current_user_is_admin\\(\\)/i);
+const tranche42Prepare = tranche42Definitions.get("prepare_collective_certificate");
+assert.match(tranche42Prepare, /private\\.current_user_is_better_auth\\(\\)[\\s\\S]*?SELECT \\* INTO cp/i);
+
+for (const marker of [
+  "STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:prepare_collective_certificate",
+  "STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:quote_collective_registration",
+  "STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:save_organizer_competition",
+  "STAGE7_TRANCHE42_LEGACY_ISSUER_ALLOWED:set_profile_verification",
+  "STAGE7_TRANCHE42_BETTER_AUTH_ADMIN_PROFILE_UPDATE_FAILED",
+]) {
+  assert.ok(regression.includes(marker), "Tranche 42 rollback regression missing marker: " + marker);
+}
+const tranche42Workflow = readFileSync(
+  path.join(here, "../../.github/workflows/auth-schema-baseline.yml"),
+  "utf8",
+);
+assert.ok(tranche42Workflow.includes("Apply Stage 3 SECURITY DEFINER issuer guards to disposable restore only"));
+assert.ok(tranche42Workflow.includes("Run Stage 3 trusted-issuer RLS acceptance on disposable restore"));
+assert.ok(tranche42Workflow.includes("stage3-issuer-guard-regression.sql"));
+assert.ok(draft.includes("$stage7_tranche42_production_preflight$"));
+assert.ok(draft.includes("$stage7_tranche42_postflight$"));
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
