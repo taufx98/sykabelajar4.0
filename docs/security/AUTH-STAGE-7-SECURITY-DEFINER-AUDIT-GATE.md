@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 1 December 2026; 187/202 exact signatures individually reviewed (15 remain); Tranches 37–40 accepted on their exact protected baseline gates; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 2 December 2026; 187/202 exact signatures individually reviewed (15 remain); Tranches 37–41 accepted on their exact protected baseline gates; Tranche 42 source/ACL review pending protected acceptance; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -651,3 +651,12 @@ All ten are owned by `postgres` and are `SECURITY DEFINER`. The nine non-public 
 Protected Auth Production Schema Baseline [#46705006160](https://github.com/taufx98/sykabelajar4.0/actions/runs/46705006160) passed **90/90 steps** on exact merge commit `17d081b707a97a57018f8049b1d126cc23a449e5`. The Stage 3 SECURITY DEFINER issuer draft and exact `get_follow_status(uuid,uuid)` Production source/metadata/ACL preflight passed at step 49; the Stage 3 trusted-issuer RLS/runtime regression passed at step 58. All remaining issuer, ACL, RLS, rollback, portal, payment-edge, and disposable-cleanup gates passed. Tranche 41 contributes ten additional accepted signatures, raising cumulative manual review to **187/202 (92.6%); 15 remain**. Production DB2 remains **NO-GO**.
 
 The ten-signature [Tranche 41](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-41-2026-12-01.md) review is accepted after protected baseline #46705006160 passed 90/90 on exact merge commit `17d081b7`.
+
+
+## Tranche 42 — four Admin/organizer RPCs — 2 December 2026 (pending protected acceptance)
+
+Four remaining authenticated Admin/organizer SECURITY DEFINER functions were inspected against the immutable triage and current read-only Production catalog: `prepare_collective_certificate(uuid)`, `quote_collective_registration(uuid,uuid[],text)`, `save_organizer_competition(...)`, and `set_profile_verification(uuid,text)`. Exact Production source and `pg_get_functiondef` fingerprints, return types, language, owner, `search_path`, and three-role ACL are documented in [Tranche 42](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-42-2026-12-02.md).
+
+The Stage 3 SECURITY DEFINER draft now pins all four original Production definitions/metadata/ACLs before replacing them, adds Better Auth issuer-first checks, and verifies the exact metadata/ACL postflight. In particular, the two caller-owned functions that initialized `v_uid := auth.uid()` in DECLARE now defer identity resolution until after issuer validation. The rollback-only Stage 3 regression tests legacy-issuer rejection for all four and preserves the Better Auth Admin positive path.
+
+Tranche 42 is **not yet accepted**. Keep cumulative accepted manual review at **187/202 (92.6%); 15 remain** until PR CI and the protected Auth Production Schema Baseline pass on the exact merge commit. If accepted, the total becomes **191/202 (94.6%); 11 remain**. Production DB2 remains **NO-GO**; all SQL execution remains confined to the protected schema-only disposable restore.
