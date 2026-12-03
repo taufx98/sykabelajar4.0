@@ -2768,4 +2768,107 @@ assert.match(regression,
   /public\.sync_competition_registration_status\('22222222-2222-4222-8222-222222222222'::uuid\)[\s\S]*?STAGE3_ANON_PRIVATE_COMPETITION_STATUS_SYNC_ALLOWED/);
 
 
+
+const tranche44Triage = JSON.parse(readFileSync(
+  path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"),
+  "utf8",
+));
+const tranche44OrganizerEntry = tranche44Triage.functions.find(
+  (fn) => fn.signature === "create_organizer(text,text)",
+);
+assert.ok(tranche44OrganizerEntry, "create_organizer signature missing from immutable Production triage");
+assert.equal(tranche44OrganizerEntry.sourceMd5, "c9a87e60225fb902882bbc19db568eda");
+assert.equal(tranche44OrganizerEntry.owner, "postgres");
+assert.equal(tranche44OrganizerEntry.suggestedClassification, "admin_organizer");
+assert.deepEqual(tranche44OrganizerEntry.searchPathConfig, ["search_path=public, private"]);
+assert.equal(tranche44OrganizerEntry.execute.anon, false);
+assert.equal(tranche44OrganizerEntry.execute.authenticated, true);
+assert.equal(tranche44OrganizerEntry.execute.serviceRole, true);
+assert.ok(tranche44OrganizerEntry.acl.includes("authenticated=X/postgres"));
+assert.ok(tranche44OrganizerEntry.acl.includes("service_role=X/postgres"));
+
+const tranche44OrganizerDefinition = draft.match(
+  /CREATE OR REPLACE FUNCTION public\\.create_organizer\\(p_name text, p_slug text\\)[\\s\\S]*?\\$function\\$;/i,
+)?.[0] ?? "";
+assert.ok(tranche44OrganizerDefinition, "missing Better Auth create_organizer replacement");
+const tranche44OrganizerBegin = tranche44OrganizerDefinition.toLowerCase().indexOf("begin");
+assert.ok(tranche44OrganizerBegin > 0, "create_organizer executable body missing");
+const tranche44OrganizerDeclaration = tranche44OrganizerDefinition.slice(0,tranche44OrganizerBegin);
+assert.doesNotMatch(tranche44OrganizerDeclaration,/auth\\.uid\\s*\\(/i,
+  "create_organizer must not resolve caller UID during DECLARE");
+const tranche44OrganizerIssuer = tranche44OrganizerDefinition.toLowerCase().indexOf("private.current_user_is_better_auth()");
+const tranche44OrganizerUid = tranche44OrganizerDefinition.toLowerCase().indexOf("v_uid := auth.uid()");
+assert.ok(tranche44OrganizerIssuer > 0 && tranche44OrganizerUid > tranche44OrganizerIssuer,
+  "create_organizer must validate the Better Auth issuer before resolving the caller UUID");
+assert.match(tranche44OrganizerDefinition,/private\\.current_user_has_role\\('organizer_member'::public\\.app_role\\)/i);
+assert.match(tranche44OrganizerDefinition,/FROM private\\.app_users AS au/i);
+assert.doesNotMatch(tranche44OrganizerDefinition,/FROM\\s+auth\\.users\\b|v_user\\s+auth\\.users/i);
+assert.match(tranche44OrganizerDefinition,/v_user\\.identity_origin IS DISTINCT FROM 'better_auth'/i);
+assert.match(tranche44OrganizerDefinition,/v_user\\.email_verified_at IS NULL/i);
+assert.match(tranche44OrganizerDefinition,/phone_verification_provider IS DISTINCT FROM 'telegram'/i);
+assert.match(tranche44OrganizerDefinition,/phone_verification_subject !~ '\\^\\[0-9\\]\\{1,32\\}\\
+/i);
+assert.match(tranche44OrganizerDefinition,/verified_phone_identity_hash !~ '\\^\\[a-f0-9\\]\\{64\\}\\
+/i);
+assert.match(tranche44OrganizerDefinition,/private\\.organizer_free_identity_claims/);
+assert.match(tranche44OrganizerDefinition,/extensions\\.crypt\\(v_code, extensions\\.gen_salt\\('bf', 10\\)\\)/i);
+assert.match(tranche44OrganizerDefinition,/RETURN QUERY[\\s\\S]*?v_code/i);
+
+const tranche44OrganizerPreflight = draft.match(
+  /DO \\$stage7_tranche44_create_organizer_preflight\\$[\\s\\S]*?\\$stage7_tranche44_create_organizer_preflight\\$;/i,
+)?.[0] ?? "";
+assert.ok(tranche44OrganizerPreflight, "missing exact Production create_organizer preflight");
+for (const marker of [
+  "c9a87e60225fb902882bbc19db568eda",
+  "9a66b8c115b6e490a0d3d8486101ba7f",
+  "TABLE(id uuid, name text, slug text, access_code text)",
+  "search_path=public, private",
+  "authenticated=EXECUTE/postgres",
+  "postgres=EXECUTE/postgres",
+  "service_role=EXECUTE/postgres",
+  "STAGE7_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(tranche44OrganizerPreflight.includes(marker),
+  "create_organizer Production preflight missing " + marker);
+
+const tranche44OrganizerPostflight = draft.match(
+  /DO \\$stage7_tranche44_create_organizer_postflight\\$[\\s\\S]*?\\$stage7_tranche44_create_organizer_postflight\\$;/i,
+)?.[0] ?? "";
+assert.ok(tranche44OrganizerPostflight, "missing create_organizer issuer/order/ACL postflight");
+assert.match(tranche44OrganizerPostflight,/v_uid := auth\\.uid\\(\)/);
+assert.match(tranche44OrganizerPostflight,/STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT/);
+
+for (const marker of [
+  "public.better_auth_complete_phone_verification",
+  "STAGE7_TRANCHE44_LEGACY_ISSUER_CREATED_ORGANIZER",
+  "STAGE7_TRANCHE44_BETTER_AUTH_ORGANIZER_RESULT_INVALID",
+  "STAGE7_TRANCHE44_DUPLICATE_FREE_IDENTITY_NOT_DENIED",
+  "STAGE7_TRANCHE44_UNVERIFIED_PHONE_NOT_DENIED",
+  "STAGE7_TRANCHE44_UNVERIFIED_EMAIL_NOT_DENIED",
+  "STAGE7_TRANCHE44_ACCESS_CODE_NOT_HASHED",
+  "STAGE7_TRANCHE44_GLOBAL_PHONE_IDENTITY_CLAIM_MISSING",
+  "SET LOCAL ROLE service_role",
+  "SET LOCAL ROLE authenticated",
+  "ROLLBACK;",
+]) assert.ok(regression.includes(marker), "Tranche 44 organizer regression missing " + marker);
+
+const tranche44TelegramWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/telegram-phone-verification.mjs"),
+  "utf8",
+);
+const tranche44AuthWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/worker.ts"),
+  "utf8",
+);
+const tranche44ProvisioningWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/supabase-provisioning.mjs"),
+  "utf8",
+);
+assert.match(tranche44TelegramWorker,/algorithms:\\s*\\["RS256"\\]/);
+assert.match(tranche44TelegramWorker,/phone_number_verified\\s*!==\\s*true/);
+assert.match(tranche44TelegramWorker,/nonce/);
+assert.match(tranche44AuthWorker,/isTelegramPhoneVerificationConfigured\\(env\\)/);
+assert.match(tranche44ProvisioningWorker,/better_auth_complete_phone_verification/);
+assert.match(tranche44ProvisioningWorker,/p_phone_hash:\\s*phoneHash/);
+assert.match(tranche44ProvisioningWorker,/p_provider:\\s*"telegram"/);
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
