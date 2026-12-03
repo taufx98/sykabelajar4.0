@@ -8537,14 +8537,14 @@ BEGIN
 
   v_code := pg_catalog.encode(extensions.gen_random_bytes(5), 'hex');
 
-  INSERT INTO public.organizers(name, slug, owner_user_id, status)
+  INSERT INTO public.organizers AS inserted_organizer(name, slug, owner_user_id, status)
   VALUES (
     pg_catalog.btrim(p_name),
     pg_catalog.btrim(v_slug, '-'),
     v_uid,
     'ACTIVE'
   )
-  RETURNING id INTO v_id;
+  RETURNING inserted_organizer.id INTO v_id;
 
   INSERT INTO public.organizer_members(
     organizer_id, user_id, member_role, is_active, role, status
