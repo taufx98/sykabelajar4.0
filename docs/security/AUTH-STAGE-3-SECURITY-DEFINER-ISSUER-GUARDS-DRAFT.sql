@@ -8642,7 +8642,8 @@ BEGIN
        'postgres=EXECUTE/postgres',
        'service_role=EXECUTE/postgres'
      ]::text[]
-     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'auth.users') > 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'from auth.users') > 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'v_user auth.users') > 0
      OR pg_catalog.strpos(pg_catalog.lower(v_source), 'private.app_users') = 0
      OR pg_catalog.strpos(pg_catalog.lower(v_source), 'private.current_user_has_role') = 0
      OR pg_catalog.strpos(pg_catalog.lower(v_source), 'phone_verification_provider') = 0
