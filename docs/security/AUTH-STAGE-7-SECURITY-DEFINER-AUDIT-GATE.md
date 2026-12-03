@@ -659,7 +659,7 @@ Four remaining authenticated Admin/organizer SECURITY DEFINER functions were ins
 
 The Stage 3 SECURITY DEFINER draft now pins all four original Production definitions/metadata/ACLs before replacing them, adds Better Auth issuer-first checks, and verifies the exact metadata/ACL postflight. In particular, the two caller-owned functions that initialized `v_uid := auth.uid()` in DECLARE now defer identity resolution until after issuer validation. The rollback-only Stage 3 regression tests legacy-issuer rejection for all four and preserves the Better Auth Admin positive path.
 
-Tranche 42 is **not yet accepted**. Keep cumulative accepted manual review at **187/202 (92.6%); 15 remain** until PR CI and the protected Auth Production Schema Baseline pass on the exact merge commit. If accepted, the total becomes **191/202 (94.6%); 11 remain**. Production DB2 remains **NO-GO**; all SQL execution remains confined to the protected schema-only disposable restore.
+Tranche 42 is **not yet accepted**. Keep cumulative accepted manual review at **187/202 (92.6%); 15 remain** until PR CI and the protected Auth Production Schema Baseline pass on the exact merge commit. `save_organizer_competition(...)` is a re-review of the exact signature already accepted in Tranche 36, so Tranche 42 can add only three new unique signatures. If accepted, the total becomes **190/202 (93.6%); 12 remain**. Production DB2 remains **NO-GO**; all SQL execution remains confined to the protected schema-only disposable restore.
 
 
 ### Tranche 42 protected-baseline finding — 3 December 2026
