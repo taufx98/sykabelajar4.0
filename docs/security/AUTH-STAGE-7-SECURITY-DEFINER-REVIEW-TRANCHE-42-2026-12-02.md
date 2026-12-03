@@ -59,7 +59,7 @@ This tranche remains **pending** until all of the following succeed:
 3. Supabase Local Auth Claims CI.
 4. Protected Auth Production Schema Baseline on the exact merge commit, including Stage 3 SECURITY DEFINER preflight/application and trusted-issuer runtime/RLS regression.
 
-If accepted, this tranche adds four unique signatures and raises cumulative manual review to **191/202 (94.6%); 11 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+`save_organizer_competition(...)` is a re-review of the exact signature and Production fingerprint already accepted in Tranche 36; it is not a new unique manual-review increment. If accepted, this tranche adds **three unique signatures** and raises cumulative manual review to **190/202 (93.6%); 12 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
 
 
 ## Protected baseline diagnostic and restore-only ACL correction — 3 December 2026
