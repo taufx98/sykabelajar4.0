@@ -116,6 +116,41 @@ BEGIN
   ) OR EXISTS (
     SELECT 1 FROM public.platform_settings
     WHERE key = 'collective_certificate_price'
+  ) OR EXISTS (
+    SELECT 1 FROM private.app_users
+    WHERE id IN (
+      'a1444444-4444-4444-8444-444444444441'::uuid,
+      'a1444444-4444-4444-8444-444444444442'::uuid,
+      'a1444444-4444-4444-8444-444444444443'::uuid,
+      'a1444444-4444-4444-8444-444444444444'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id IN (
+      'a1444444-4444-4444-8444-444444444441'::uuid,
+      'a1444444-4444-4444-8444-444444444442'::uuid,
+      'a1444444-4444-4444-8444-444444444443'::uuid,
+      'a1444444-4444-4444-8444-444444444444'::uuid
+    ) OR username IN (
+      'stage7_tr44_org_ok','stage7_tr44_org_dup',
+      'stage7_tr44_org_nophone','stage7_tr44_org_noemail'
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.organizers
+    WHERE slug IN (
+      'stage7-tranche44-organizer-ok',
+      'stage7-tranche44-organizer-duplicate',
+      'stage7-tranche44-organizer-no-phone',
+      'stage7-tranche44-organizer-no-email'
+    ) OR owner_user_id IN (
+      'a1444444-4444-4444-8444-444444444441'::uuid,
+      'a1444444-4444-4444-8444-444444444442'::uuid,
+      'a1444444-4444-4444-8444-444444444443'::uuid,
+      'a1444444-4444-4444-8444-444444444444'::uuid
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM private.organizer_free_identity_claims
+    WHERE identity_hash = 'dd752605096029a73495a91862983963e1947a834a4300808074185af10bb725'
   ) THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE10_FIXTURE_UUID_COLLISION';
   END IF;
@@ -7319,4 +7354,304 @@ END;
 $stage7_tranche42_better_auth_admin$;
 RESET ROLE;
 
+
+-- Tranche 44: Better Auth self-service organizer creation.
+-- All users are provisioned through the same trusted identity-root function as
+-- the Worker, and phone verification is projected only through the service-role
+-- phone-verification RPC. The fixture uses hashes and Telegram subjects only;
+-- no raw phone number or auth.users shadow row is written.
+SELECT private.provision_better_auth_user(
+  'a1444444-4444-4444-8444-444444444441'::uuid,
+  'organizer','Stage 7 Tranche 44 Organizer Verified','stage7_tr44_org_ok',
+  p_email_verified => true
+);
+SELECT private.provision_better_auth_user(
+  'a1444444-4444-4444-8444-444444444442'::uuid,
+  'organizer','Stage 7 Tranche 44 Organizer Duplicate','stage7_tr44_org_dup',
+  p_email_verified => true
+);
+SELECT private.provision_better_auth_user(
+  'a1444444-4444-4444-8444-444444444443'::uuid,
+  'organizer','Stage 7 Tranche 44 Organizer No Phone','stage7_tr44_org_nophone',
+  p_email_verified => true
+);
+SELECT private.provision_better_auth_user(
+  'a1444444-4444-4444-8444-444444444444'::uuid,
+  'organizer','Stage 7 Tranche 44 Organizer No Email','stage7_tr44_org_noemail',
+  p_email_verified => false
+);
+
+-- The Worker callback invokes this service_role-only wrapper after Telegram
+-- RS256/JWKS, issuer, audience, nonce and phone_number_verified checks succeed.
+SET LOCAL ROLE service_role;
+DO $stage7_tranche44_phone_projection$
+BEGIN
+  IF NOT public.better_auth_complete_phone_verification(
+    'a1444444-4444-4444-8444-444444444441'::uuid,
+    pg_catalog.clock_timestamp(),
+    'dd752605096029a73495a91862983963e1947a834a4300808074185af10bb725',
+    'telegram','987654321',13
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_PRIMARY_PHONE_PROJECTION_NOT_APPLIED';
+  END IF;
+
+  -- A second Better Auth identity may verify the same phone, but the global
+  -- free-organizer claim must still prevent a second free workspace.
+  IF NOT public.better_auth_complete_phone_verification(
+    'a1444444-4444-4444-8444-444444444442'::uuid,
+    pg_catalog.clock_timestamp(),
+    'dd752605096029a73495a91862983963e1947a834a4300808074185af10bb725',
+    'telegram','987654322',13
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_DUPLICATE_PHONE_FIXTURE_NOT_APPLIED';
+  END IF;
+END;
+$stage7_tranche44_phone_projection$;
+RESET ROLE;
+
+CREATE TEMP TABLE stage7_tranche44_created_organizer (
+  organizer_id uuid NOT NULL,
+  access_code text NOT NULL
+) ON COMMIT DROP;
+GRANT INSERT ON stage7_tranche44_created_organizer TO authenticated;
+
+SET LOCAL ROLE authenticated;
+DO $stage7_tranche44_create_organizer_runtime$
+DECLARE
+  v_user_id uuid := 'a1444444-4444-4444-8444-444444444441'::uuid;
+  v_duplicate_user_id uuid := 'a1444444-4444-4444-8444-444444444442'::uuid;
+  v_no_phone_user_id uuid := 'a1444444-4444-4444-8444-444444444443'::uuid;
+  v_no_email_user_id uuid := 'a1444444-4444-4444-8444-444444444444'::uuid;
+  v_id uuid;
+  v_name text;
+  v_slug text;
+  v_access_code text;
+  v_error text;
+  v_denied boolean;
+BEGIN
+  -- A legacy Supabase issuer with the exact same UUID and active role must
+  -- still be rejected before auth.uid() is resolved.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.jsonb_build_object(
+      'iss','https://legacy-auth.sykabelajar.my.id/api/auth',
+      'sub',v_user_id::text,
+      'role','authenticated'
+    )::text,
+    true
+  );
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_user_id::text,true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+  v_denied := false;
+  BEGIN
+    PERFORM * FROM public.create_organizer(
+      'Legacy issuer must not create a workspace',
+      'stage7-tranche44-legacy-denied'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='BETTER_AUTH_ISSUER_REQUIRED' THEN
+      v_denied:=true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_LEGACY_ISSUER_CREATED_ORGANIZER';
+  END IF;
+
+  -- Valid Better Auth user: active organizer_member, verified email and
+  -- Telegram-projected phone hash; no caller-supplied phone value exists.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.jsonb_build_object(
+      'iss','https://auth-prod.sykabelajar.my.id/api/auth',
+      'sub',v_user_id::text,
+      'role','authenticated'
+    )::text,
+    true
+  );
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_user_id::text,true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+  SELECT o.id,o.name,o.slug,o.access_code
+    INTO v_id,v_name,v_slug,v_access_code
+  FROM public.create_organizer(
+    'Stage 7 Tranche 44 Verified Organizer',
+    'stage7-tranche44-organizer-ok'
+  ) AS o;
+
+  IF v_id IS NULL
+     OR v_name IS DISTINCT FROM 'Stage 7 Tranche 44 Verified Organizer'
+     OR v_slug IS DISTINCT FROM 'stage7-tranche44-organizer-ok'
+     OR v_access_code !~ '^[a-f0-9]{10}
+ THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_BETTER_AUTH_ORGANIZER_RESULT_INVALID';
+  END IF;
+
+  INSERT INTO pg_temp.stage7_tranche44_created_organizer(organizer_id,access_code)
+  VALUES(v_id,v_access_code);
+
+  -- Duplicate phone hash owned by a different Better Auth identity must not
+  -- claim a second FREE organizer workspace.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.jsonb_build_object(
+      'iss','https://auth-prod.sykabelajar.my.id/api/auth',
+      'sub',v_duplicate_user_id::text,
+      'role','authenticated'
+    )::text,
+    true
+  );
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_duplicate_user_id::text,true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+  v_error := NULL;
+  BEGIN
+    PERFORM * FROM public.create_organizer(
+      'Duplicate verified phone must be denied',
+      'stage7-tranche44-organizer-duplicate'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'FREE_ORGANIZER_ALREADY_CLAIMED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_DUPLICATE_FREE_IDENTITY_NOT_DENIED:%',coalesce(v_error,'<no error>');
+  END IF;
+
+  -- A valid Better Auth account with no trusted Telegram projection cannot
+  -- substitute a client-supplied number or borrow another user's phone hash.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.jsonb_build_object(
+      'iss','https://auth-prod.sykabelajar.my.id/api/auth',
+      'sub',v_no_phone_user_id::text,
+      'role','authenticated'
+    )::text,
+    true
+  );
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_no_phone_user_id::text,true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+  v_error := NULL;
+  BEGIN
+    PERFORM * FROM public.create_organizer(
+      'Unverified phone must be denied',
+      'stage7-tranche44-organizer-no-phone'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'PHONE_VERIFICATION_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_UNVERIFIED_PHONE_NOT_DENIED:%',coalesce(v_error,'<no error>');
+  END IF;
+
+  -- Email verification remains mandatory independently of Telegram phone
+  -- verification. The identity exists and has the organizer role, but has no
+  -- trusted email_verified_at timestamp.
+  PERFORM pg_catalog.set_config(
+    'request.jwt.claims',
+    pg_catalog.jsonb_build_object(
+      'iss','https://auth-prod.sykabelajar.my.id/api/auth',
+      'sub',v_no_email_user_id::text,
+      'role','authenticated'
+    )::text,
+    true
+  );
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub',v_no_email_user_id::text,true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role','authenticated',true);
+
+  v_error := NULL;
+  BEGIN
+    PERFORM * FROM public.create_organizer(
+      'Unverified email must be denied',
+      'stage7-tranche44-organizer-no-email'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_error := SQLERRM;
+  END;
+  IF v_error IS DISTINCT FROM 'EMAIL_VERIFICATION_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_UNVERIFIED_EMAIL_NOT_DENIED:%',coalesce(v_error,'<no error>');
+  END IF;
+END;
+$stage7_tranche44_create_organizer_runtime$;
+RESET ROLE;
+
+-- Verify owner, six-month FREE plan, one-time access-code hashing and global
+-- identity claim from the privileged regression session, not from the browser.
+DO $stage7_tranche44_create_organizer_post_runtime$
+DECLARE
+  v_created record;
+BEGIN
+  SELECT * INTO v_created FROM pg_temp.stage7_tranche44_created_organizer LIMIT 1;
+  IF v_created.organizer_id IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ORGANIZER_FIXTURE_NOT_CAPTURED';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organizers o
+    WHERE o.id=v_created.organizer_id
+      AND o.owner_user_id='a1444444-4444-4444-8444-444444444441'::uuid
+      AND o.slug='stage7-tranche44-organizer-ok'
+      AND o.status='ACTIVE'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ORGANIZER_OWNER_OR_STATUS_INVALID';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organizer_members m
+    WHERE m.organizer_id=v_created.organizer_id
+      AND m.user_id='a1444444-4444-4444-8444-444444444441'::uuid
+      AND m.member_role='owner'
+      AND m.is_active=true
+      AND m.status='ACTIVE'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ORGANIZER_OWNER_MEMBERSHIP_MISSING';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.organizer_plans p
+    WHERE p.organizer_id=v_created.organizer_id
+      AND p.plan_code='FREE'
+      AND p.is_active=true
+      AND p.ends_at > p.starts_at
+      AND p.ends_at <= p.starts_at + interval '6 months 1 minute'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_FREE_PLAN_INVALID';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.organizer_access_codes c
+    WHERE c.organizer_id=v_created.organizer_id
+      AND c.code_hash IS NOT NULL
+      AND extensions.crypt(v_created.access_code,c.code_hash)=v_created.access_code
+      AND c.code_hash IS DISTINCT FROM v_created.access_code
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ACCESS_CODE_NOT_HASHED';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.organizer_free_identity_claims c
+    WHERE c.organizer_id=v_created.organizer_id
+      AND c.owner_user_id='a1444444-4444-4444-8444-444444444441'::uuid
+      AND c.identity_hash='dd752605096029a73495a91862983963e1947a834a4300808074185af10bb725'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_GLOBAL_PHONE_IDENTITY_CLAIM_MISSING';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.organizers
+    WHERE owner_user_id IN (
+      'a1444444-4444-4444-8444-444444444442'::uuid,
+      'a1444444-4444-4444-8444-444444444443'::uuid,
+      'a1444444-4444-4444-8444-444444444444'::uuid
+    )
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_DENIED_ORGANIZER_SIDE_EFFECT';
+  END IF;
+END;
+$stage7_tranche44_create_organizer_post_runtime$;
+
+
+RESET ROLE;
 ROLLBACK;

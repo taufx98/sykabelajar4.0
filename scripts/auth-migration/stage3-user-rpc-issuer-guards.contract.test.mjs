@@ -495,4 +495,37 @@ for (const [name, variable] of issuerBeforeIdentityTargets) {
     name + " must resolve auth.uid() only after the Better Auth issuer guard");
 }
 
+
+
+const frontendHealthRpcTargets = [
+  "claim_rpc_recovery",
+  "mark_rpc_healthy",
+  "report_rpc_failure",
+];
+const frontendHealthRpcSignatures = [
+  "claim_rpc_recovery(text)",
+  "mark_rpc_healthy(text)",
+  "report_rpc_failure(text,text,text)",
+];
+for (let i = 0; i < frontendHealthRpcTargets.length; i++) {
+  const name = frontendHealthRpcTargets[i];
+  const definition = definitionsFor(supplemental,name)[0] ?? "";
+  assert.ok(definition, "Missing Better Auth replacement for frontend health RPC: " + name);
+  const beginIndex = definition.toLowerCase().indexOf("begin");
+  assert.ok(beginIndex > 0, "Missing executable body for health RPC: " + name);
+  const declaration = definition.slice(0,beginIndex);
+  assert.equal(declaration.toLowerCase().includes("auth.uid()"),false,
+    name + " must not resolve identity in DECLARE");
+  const issuerPosition = definition.toLowerCase().indexOf("private.current_user_is_better_auth()");
+  const uidPosition = definition.toLowerCase().indexOf("auth.uid()");
+  assert.ok(issuerPosition >= 0 && uidPosition > issuerPosition,
+    name + " must validate Better Auth issuer before reading auth.uid()");
+  assert.ok(regression.includes("'public." + frontendHealthRpcSignatures[i] + "'"),
+    "Trusted-issuer runtime matrix missing frontend health RPC: " + frontendHealthRpcSignatures[i]);
+}
+assert.ok(issuerBeforeIdentityTargets.some(([name]) => name === "report_system_error"),
+  "report_system_error remains covered by the issuer-before-identity 23-RPC contract");
+assert.ok(regression.includes("'public.report_system_error(text,text,text,text,jsonb,text,text)'"),
+  "Trusted-issuer runtime matrix missing report_system_error");
+
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");

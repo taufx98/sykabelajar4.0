@@ -687,3 +687,16 @@ The existing Stage 3 contract preserves the public time-driven state sync for PU
 ### Tranche43 final acceptance — 3 December 2026
 
 Protected Auth Production Schema Baseline [#47008461147](https://github.com/taufx98/sykabelajar4.0/actions/runs/47008461147) passed **90/90** on exact merge commit `13caeb87e403db9b9093914d0e823d59b3bfdbb5`. The Stage3 public/private state-sync fingerprint/ACL preflight and runtime regression passed, as did certificate legacy RPC retirement/projection (steps73–74), 23 RLS table gates, portal token/session acceptance, 69-FK rollback, final disposable integration and cleanup. Tranche43 adds seven new unique signatures; cumulative accepted manual review is now **197/202 (97.5%); five remain**. The overall Stage7 activation manifest remains **blocked** until those final five exact signatures have completed manual classification and post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+
+
+## Tranche 44 — five final signatures reviewed; protected acceptance pending — 3 December 2026
+
+The final five signatures in the immutable 202-function inventory are recorded in [Tranche 44](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-44-2026-12-03.md). Read-only Production catalog queries pinned exact source/definition fingerprints, owner, SECURITY DEFINER, language, return type, search_path and the three-role EXECUTE ACL for all five. The Stage 3 draft now replaces `create_organizer(text,text)` with Better Auth issuer-first identity/role/email/Telegram-phone checks against `private.app_users`; its rollback-only regression exercises legacy issuer denial, verified/unverified/duplicate-phone outcomes, one-time hashed access code and FREE workspace ownership. The four frontend-invoked RPC-health diagnostics already have Better Auth issuer-first definitions and are explicitly classified as user-session calls.
+
+**Tranche 44 is pending** its PR CI and exact-merge protected 90/90 baseline. Accepted manual review remains **197/202 (97.5%); five remain** until those gates pass.
+
+### Explicit global RPC-health authorization blocker
+
+The four diagnostic RPCs can mutate global backend state even when called by an otherwise valid Better Auth user. `report_rpc_failure(text,text,text)` can block a caller-selected RPC circuit, `mark_rpc_healthy(text)` can clear a global PROBING state without a server-owned probe lease, and `report_system_error(...)` can mutate deduplicated global error groups by a caller-supplied fingerprint. Issuer validation alone is not sufficient authorization for these global effects. Their current callers are frontend/session code; Tranche 44 does not restrict them to service_role or make an untested UI change. This risk remains a **Production release/activation blocker** until a tested trusted-server or equivalent authorization design is implemented.
+
+Telegram phone verification also remains disabled until BotFather OIDC credentials, callback registration and hosted acceptance are complete. No Worker secret/configuration or route activation was changed by Tranche 44. Production DB2 remains **NO-GO**.
