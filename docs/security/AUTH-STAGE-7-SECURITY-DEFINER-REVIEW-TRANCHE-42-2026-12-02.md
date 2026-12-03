@@ -59,7 +59,7 @@ This tranche remains **pending** until all of the following succeed:
 3. Supabase Local Auth Claims CI.
 4. Protected Auth Production Schema Baseline on the exact merge commit, including Stage 3 SECURITY DEFINER preflight/application and trusted-issuer runtime/RLS regression.
 
-If accepted, this tranche adds four unique signatures and raises cumulative manual review to **191/202 (94.6%); 11 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+`save_organizer_competition(...)` is a re-review of the exact signature and Production fingerprint already accepted in Tranche 36; it is not a new unique manual-review increment. If accepted, this tranche adds **three unique signatures** and raises cumulative manual review to **190/202 (93.6%); 12 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
 
 
 ## Protected baseline diagnostic and restore-only ACL correction — 3 December 2026
@@ -73,3 +73,12 @@ Source MD5, full definition MD5, owner, SECURITY DEFINER, function settings, ret
 The draft now follows the already accepted Tranche 37 restore normalization: its preflight permits exactly the three required Production grantees plus at most one direct non-grantable `anon` and at most one direct non-grantable `PUBLIC` entry, each granted by postgres. It rejects every unknown grantee, extra privilege, grantable entry, missing/duplicate expected grantee, wrong grantor, or metadata/source fingerprint drift. It then revokes PUBLIC and anon from these four functions **only on the disposable restore**, before the issuer-first replacements run. The existing postflight still requires exactly the three Production grantees and therefore proves normalization succeeded.
 
 This correction does not expand Production access or alter the reviewed Production ACL. Tranche 42 remains pending until PR CI and the exact-merge protected baseline pass. Cumulative accepted manual review remains **187/202 (92.6%); 15 remain**. Production DB2 remains **NO-GO**.
+
+
+## Step 50 follow-up — post-Stage-3 fingerprint ordering — 3 December 2026
+
+After PR #419, protected baseline [#47004894185](https://github.com/taufx98/sykabelajar4.0/actions/runs/47004894185) passed the Stage 3 SECURITY DEFINER preflight and issuer replacements at step 49, including Tranche42's original Production source/definition verification for `save_organizer_competition(...)`. The next step (50) then reapplied the organizer/serial draft, whose older Tranche36 preflight still expected the original pre-Stage-3 source/definition hashes `f6d0123a8e48e8e48bdcecdcccbd6660` / `83aa3589737ad9df382ad8c313c24806`. The actual disposable function now correctly had the Stage3 issuer-first replacement hashes `cb54294642b431237d14a987b89bc643` / `dc7028b1f99b6b1a2b185822b159d849`, so the downstream preflight failed closed.
+
+The organizer/serial preflight and its contract now pin these exact post-Stage-3 hashes for `save_organizer_competition(...)` only. The immutable original Production hashes remain checked before replacement by the Tranche42 Stage3 preflight at step49 and remain recorded in the accepted Tranche36 report and immutable triage. The other five Tranche36 organizer/serial functions retain their original Production fingerprint checks. No ACL is loosened and no Production SQL is executed by this correction.
+
+Tranche42 remains pending until PR CI and a new exact-merge protected baseline pass the full gates. Because `save_organizer_competition(...)` was already accepted as a unique signature in Tranche36, Tranche42 can add only **three new unique signatures**. If accepted, cumulative manual review will be **190/202 (93.6%); 12 remain**, not 191/202. Production DB2 remains **NO-GO**.

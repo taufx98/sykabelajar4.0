@@ -2,6 +2,9 @@
 -- Applied only to the schema-only PostgreSQL 17.6 disposable restore by
 -- auth-schema-baseline.yml. Never execute this file against Production.
 --
+-- save_organizer_competition has already passed Stage 3 Tranche42 Production preflight/application
+-- earlier in this same baseline. Pin the exact post-Stage-3 body here; its immutable
+-- original Production hashes remain checked by stage7_tranche42_production_preflight.
 -- Preserve the six Production function signatures, return types, ownership,
 -- SECURITY DEFINER mode, search_path, and existing authenticated/service_role
 -- ACLs. The fail-closed preflight pins both original source and definition
@@ -34,8 +37,8 @@ BEGIN
       ),
       (
         'public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)',
-        'f6d0123a8e48e8e48bdcecdcccbd6660',
-        '83aa3589737ad9df382ad8c313c24806',
+        'cb54294642b431237d14a987b89bc643',
+        'dc7028b1f99b6b1a2b185822b159d849',
         'competitions',
         ARRAY['search_path=public, private']::text[]
       ),

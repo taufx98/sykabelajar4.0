@@ -28,7 +28,9 @@ const targets = [
     name: "save_organizer_competition",
     signature: "save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)",
     sourceMd5: "f6d0123a8e48e8e48bdcecdcccbd6660",
+    stage3PostIssuerSourceMd5: "cb54294642b431237d14a987b89bc643",
     definitionMd5: "83aa3589737ad9df382ad8c313c24806",
+    stage3PostIssuerDefinitionMd5: "dc7028b1f99b6b1a2b185822b159d849",
   },
   {
     name: "transition_competition",
@@ -102,8 +104,22 @@ for (const target of targets) {
   assert.ok(tranche36Report.content.includes("`" + target.signature + "`"),
     "Accepted Tranche 36 report is missing exact signature: " + target.signature);
 
-  assert.ok(draft.includes(target.sourceMd5), "Missing source fingerprint preflight: " + target.name);
-  assert.ok(draft.includes(target.definitionMd5), "Missing definition fingerprint preflight: " + target.name);
+  if (target.stage3PostIssuerSourceMd5) {
+    // The Stage 3 issuer guard draft runs earlier in the same protected restore.
+    // Production's original hash stays pinned in immutable triage/Tranche 36 and
+    // Stage 3 Tranche 42 preflight; this downstream preflight pins the replacement.
+    assert.ok(draft.includes(target.stage3PostIssuerSourceMd5),
+      "Missing post-Stage-3 source fingerprint preflight: " + target.name);
+    assert.ok(draft.includes(target.stage3PostIssuerDefinitionMd5),
+      "Missing post-Stage-3 definition fingerprint preflight: " + target.name);
+    assert.ok(tranche36Report.content.includes(target.sourceMd5),
+      "Original Production source hash must remain in accepted Tranche 36 report: " + target.name);
+    assert.ok(tranche36Report.content.includes(target.definitionMd5),
+      "Original Production definition hash must remain in accepted Tranche 36 report: " + target.name);
+  } else {
+    assert.ok(draft.includes(target.sourceMd5), "Missing source fingerprint preflight: " + target.name);
+    assert.ok(draft.includes(target.definitionMd5), "Missing definition fingerprint preflight: " + target.name);
+  }
   assert.ok(draft.includes(target.signature.replaceAll("competition_status", "public.competition_status")) ||
     target.name !== "transition_competition",
     "Missing exact signature preflight: " + target.name);
