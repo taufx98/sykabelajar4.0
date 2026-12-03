@@ -8376,4 +8376,284 @@ END;
 $stage7_tranche42_postflight$;
 
 
+
+-- Tranche 44: replace legacy create_organizer() auth.users verification with
+-- Better Auth identity + trusted Telegram verification already projected to
+-- private.app_users by the service-role-only Worker callback.
+DO $stage7_tranche44_create_organizer_preflight$
+DECLARE
+  v_oid oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_config text[];
+  v_language text;
+  v_return_type text;
+  v_acl_entries text[];
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.create_organizer(text,text)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_CREATE_ORGANIZER_MISSING';
+  END IF;
+
+  SELECT
+    pg_catalog.md5(p.prosrc),
+    pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)),
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    COALESCE(p.proconfig, ARRAY[]::text[]),
+    l.lanname,
+    pg_catalog.pg_get_function_result(p.oid),
+    COALESCE((
+      SELECT array_agg(
+        (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+        || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor)
+        || CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+        ORDER BY
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+          a.privilege_type,
+          pg_catalog.pg_get_userbyid(a.grantor)
+      )
+      FROM pg_catalog.aclexplode(
+        COALESCE(p.proacl, pg_catalog.acldefault('f',p.proowner))
+      ) a
+    ), ARRAY[]::text[])
+  INTO
+    v_source_md5,
+    v_definition_md5,
+    v_owner,
+    v_security_definer,
+    v_config,
+    v_language,
+    v_return_type,
+    v_acl_entries
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+  WHERE p.oid=v_oid;
+
+  IF v_source_md5 IS DISTINCT FROM 'c9a87e60225fb902882bbc19db568eda'
+     OR v_definition_md5 IS DISTINCT FROM '9a66b8c115b6e490a0d3d8486101ba7f'
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
+     OR v_language IS DISTINCT FROM 'plpgsql'
+     OR v_return_type IS DISTINCT FROM 'TABLE(id uuid, name text, slug text, access_code text)'
+     OR v_acl_entries IS DISTINCT FROM ARRAY[
+       'authenticated=EXECUTE/postgres',
+       'postgres=EXECUTE/postgres',
+       'service_role=EXECUTE/postgres'
+     ]::text[] THEN
+    RAISE EXCEPTION
+      'STAGE7_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
+      v_source_md5,v_definition_md5,v_owner,v_security_definer,v_config,v_language,v_return_type,v_acl_entries;
+  END IF;
+END;
+$stage7_tranche44_create_organizer_preflight$;
+
+CREATE OR REPLACE FUNCTION public.create_organizer(p_name text, p_slug text)
+RETURNS TABLE(id uuid, name text, slug text, access_code text)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'private'
+AS $function$
+DECLARE
+  v_uid uuid;
+  v_user private.app_users%rowtype;
+  v_id uuid;
+  v_code text;
+  v_slug text;
+  v_identity_hash text;
+BEGIN
+  -- Reject Supabase Auth and foreign issuers before resolving caller identity.
+  IF NOT private.current_user_is_better_auth() THEN
+    RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
+  END IF;
+
+  v_uid := auth.uid();
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'UNAUTHORIZED';
+  END IF;
+
+  IF NOT private.current_user_has_role('organizer_member'::public.app_role) THEN
+    RAISE EXCEPTION 'ORGANIZER_ROLE_REQUIRED';
+  END IF;
+
+  IF p_name IS NULL OR pg_catalog.btrim(p_name) = '' THEN
+    RAISE EXCEPTION 'ORGANIZER_NAME_REQUIRED';
+  END IF;
+  IF p_slug IS NULL OR pg_catalog.btrim(p_slug) = '' THEN
+    RAISE EXCEPTION 'ORGANIZER_SLUG_REQUIRED';
+  END IF;
+
+  v_slug := pg_catalog.lower(
+    pg_catalog.regexp_replace(pg_catalog.btrim(p_slug), '[^a-zA-Z0-9]+', '-', 'g')
+  );
+  IF pg_catalog.btrim(v_slug, '-') = '' THEN
+    RAISE EXCEPTION 'ORGANIZER_SLUG_REQUIRED';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.organizers
+    WHERE owner_user_id = v_uid
+  ) THEN
+    RAISE EXCEPTION 'ORGANIZER_LIMIT_REACHED';
+  END IF;
+
+  -- Never use auth.users or a client-supplied phone number as verification.
+  -- Only the Worker-verified Telegram projection in private.app_users is trusted.
+  SELECT au.*
+    INTO v_user
+  FROM private.app_users AS au
+  WHERE au.id = v_uid
+  FOR SHARE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'USER_NOT_FOUND';
+  END IF;
+  IF v_user.identity_origin IS DISTINCT FROM 'better_auth' THEN
+    RAISE EXCEPTION 'BETTER_AUTH_IDENTITY_REQUIRED';
+  END IF;
+  IF v_user.email_verified_at IS NULL THEN
+    RAISE EXCEPTION 'EMAIL_VERIFICATION_REQUIRED';
+  END IF;
+  IF v_user.phone_verified_at IS NULL
+     OR v_user.phone_verification_provider IS DISTINCT FROM 'telegram'
+     OR v_user.phone_verification_subject IS NULL
+     OR v_user.phone_verification_subject !~ '^[0-9]{1,32}$'
+     OR v_user.verified_phone_identity_hash IS NULL
+     OR v_user.verified_phone_identity_hash !~ '^[a-f0-9]{64}$' THEN
+    RAISE EXCEPTION 'PHONE_VERIFICATION_REQUIRED';
+  END IF;
+
+  v_identity_hash := v_user.verified_phone_identity_hash;
+  IF EXISTS (
+    SELECT 1
+    FROM private.organizer_free_identity_claims AS c
+    WHERE c.identity_hash = v_identity_hash
+  ) THEN
+    RAISE EXCEPTION 'FREE_ORGANIZER_ALREADY_CLAIMED';
+  END IF;
+
+  v_code := pg_catalog.encode(extensions.gen_random_bytes(5), 'hex');
+
+  INSERT INTO public.organizers(name, slug, owner_user_id, status)
+  VALUES (
+    pg_catalog.btrim(p_name),
+    pg_catalog.btrim(v_slug, '-'),
+    v_uid,
+    'ACTIVE'
+  )
+  RETURNING public.organizers.id INTO v_id;
+
+  INSERT INTO public.organizer_members(
+    organizer_id, user_id, member_role, is_active, role, status
+  )
+  VALUES (v_id, v_uid, 'owner', true, 'owner', 'ACTIVE')
+  ON CONFLICT (organizer_id, user_id) DO UPDATE
+    SET member_role = 'owner',
+        is_active = true,
+        role = 'owner',
+        status = 'ACTIVE',
+        updated_at = pg_catalog.now();
+
+  INSERT INTO public.organizer_plans(
+    organizer_id, plan_code, starts_at, ends_at, is_active
+  )
+  VALUES (
+    v_id, 'FREE', pg_catalog.now(),
+    pg_catalog.now() + interval '6 months', true
+  );
+
+  INSERT INTO private.organizer_access_codes(organizer_id, code_hash, rotated_by)
+  VALUES (
+    v_id,
+    extensions.crypt(v_code, extensions.gen_salt('bf', 10)),
+    v_uid
+  );
+
+  INSERT INTO private.organizer_free_identity_claims(
+    identity_hash, owner_user_id, organizer_id
+  )
+  VALUES (v_identity_hash, v_uid, v_id);
+
+  RETURN QUERY
+  SELECT o.id, o.name, o.slug, v_code
+  FROM public.organizers AS o
+  WHERE o.id = v_id;
+EXCEPTION
+  WHEN unique_violation THEN
+    RAISE EXCEPTION 'FREE_ORGANIZER_ALREADY_CLAIMED';
+END;
+$function$;
+
+DO $stage7_tranche44_create_organizer_postflight$
+DECLARE
+  v_oid oid;
+  v_source text;
+  v_owner text;
+  v_security_definer boolean;
+  v_config text[];
+  v_language text;
+  v_return_type text;
+  v_acl_entries text[];
+  v_begin_position integer;
+  v_issuer_position integer;
+  v_uid_position integer;
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.create_organizer(text,text)');
+  SELECT
+    p.prosrc,
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    COALESCE(p.proconfig, ARRAY[]::text[]),
+    l.lanname,
+    pg_catalog.pg_get_function_result(p.oid),
+    COALESCE((
+      SELECT array_agg(
+        (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+        || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor)
+        ORDER BY
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+          a.privilege_type,
+          pg_catalog.pg_get_userbyid(a.grantor)
+      )
+      FROM pg_catalog.aclexplode(
+        COALESCE(p.proacl, pg_catalog.acldefault('f',p.proowner))
+      ) a
+    ), ARRAY[]::text[])
+  INTO v_source,v_owner,v_security_definer,v_config,v_language,v_return_type,v_acl_entries
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+  WHERE p.oid=v_oid;
+
+  v_begin_position := pg_catalog.position('begin' IN pg_catalog.lower(v_source));
+  v_issuer_position := pg_catalog.position('private.current_user_is_better_auth()' IN pg_catalog.lower(v_source));
+  v_uid_position := pg_catalog.position('v_uid := auth.uid()' IN pg_catalog.lower(v_source));
+
+  IF v_source IS NULL
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
+     OR v_language IS DISTINCT FROM 'plpgsql'
+     OR v_return_type IS DISTINCT FROM 'TABLE(id uuid, name text, slug text, access_code text)'
+     OR v_acl_entries IS DISTINCT FROM ARRAY[
+       'authenticated=EXECUTE/postgres',
+       'postgres=EXECUTE/postgres',
+       'service_role=EXECUTE/postgres'
+     ]::text[]
+     OR pg_catalog.position('auth.users' IN pg_catalog.lower(v_source)) > 0
+     OR pg_catalog.position('private.app_users' IN pg_catalog.lower(v_source)) = 0
+     OR pg_catalog.position('private.current_user_has_role' IN pg_catalog.lower(v_source)) = 0
+     OR pg_catalog.position('phone_verification_provider' IN pg_catalog.lower(v_source)) = 0
+     OR pg_catalog.position('verified_phone_identity_hash' IN pg_catalog.lower(v_source)) = 0
+     OR v_begin_position <= 0
+     OR pg_catalog.position('auth.uid()' IN pg_catalog.lower(pg_catalog.substr(v_source,1,v_begin_position-1))) > 0
+     OR v_issuer_position <= 0
+     OR v_uid_position <= v_issuer_position THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT';
+  END IF;
+END;
+$stage7_tranche44_create_organizer_postflight$;
+
 COMMIT;
