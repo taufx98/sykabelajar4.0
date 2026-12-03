@@ -8380,7 +8380,7 @@ $stage7_tranche42_postflight$;
 -- Tranche 44: replace legacy create_organizer() auth.users verification with
 -- Better Auth identity + trusted Telegram verification already projected to
 -- private.app_users by the service-role-only Worker callback.
-DO $stage7_tranche44_create_organizer_preflight$
+DO $stage7_tranche44_create_organizer_post_identity_preflight$
 DECLARE
   v_oid oid;
   v_source_md5 text;
@@ -8394,7 +8394,7 @@ DECLARE
 BEGIN
   v_oid := pg_catalog.to_regprocedure('public.create_organizer(text,text)');
   IF v_oid IS NULL THEN
-    RAISE EXCEPTION 'STAGE7_TRANCHE44_CREATE_ORGANIZER_MISSING';
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_CREATE_ORGANIZER_POST_IDENTITY_RPC_MISSING';
   END IF;
 
   SELECT
@@ -8432,11 +8432,11 @@ BEGIN
   JOIN pg_catalog.pg_language l ON l.oid=p.prolang
   WHERE p.oid=v_oid;
 
-  IF v_source_md5 IS DISTINCT FROM 'c9a87e60225fb902882bbc19db568eda'
-     OR v_definition_md5 IS DISTINCT FROM '9a66b8c115b6e490a0d3d8486101ba7f'
+  IF v_source_md5 IS DISTINCT FROM '0899d3b1e82956f67c2cdfb0f5a6e5e9'
+     OR v_definition_md5 IS DISTINCT FROM 'bdcda01eebf56e2e3251f6691a02c1f1'
      OR v_owner IS DISTINCT FROM 'postgres'
      OR v_security_definer IS DISTINCT FROM TRUE
-     OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
+     OR v_config IS DISTINCT FROM ARRAY['search_path=""']::text[]
      OR v_language IS DISTINCT FROM 'plpgsql'
      OR v_return_type IS DISTINCT FROM 'TABLE(id uuid, name text, slug text, access_code text)'
      OR v_acl_entries IS DISTINCT FROM ARRAY[
@@ -8445,11 +8445,11 @@ BEGIN
        'service_role=EXECUTE/postgres'
      ]::text[] THEN
     RAISE EXCEPTION
-      'STAGE7_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
+      'STAGE7_TRANCHE44_CREATE_ORGANIZER_POST_IDENTITY_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
       v_source_md5,v_definition_md5,v_owner,v_security_definer,v_config,v_language,v_return_type,v_acl_entries;
   END IF;
 END;
-$stage7_tranche44_create_organizer_preflight$;
+$stage7_tranche44_create_organizer_post_identity_preflight$;
 
 CREATE OR REPLACE FUNCTION public.create_organizer(p_name text, p_slug text)
 RETURNS TABLE(id uuid, name text, slug text, access_code text)
