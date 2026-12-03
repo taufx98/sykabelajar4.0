@@ -148,6 +148,30 @@ const competitionStatusSync = draft.match(
   /CREATE OR REPLACE FUNCTION public\.sync_competition_registration_status\(p_competition_id uuid\)[\s\S]*?\$function\$;/i,
 )?.[0] ?? "";
 assert.ok(competitionStatusSync, "missing guarded public competition state-sync RPC");
+
+const competitionStatusSyncPreflight = draft.match(
+  /DO \$stage3_competition_status_sync_fingerprint_preflight\$[\s\S]*?\$stage3_competition_status_sync_fingerprint_preflight\$;/i,
+)?.[0] ?? "";
+assert.ok(competitionStatusSyncPreflight,
+  "missing exact Production fingerprint/metadata/ACL preflight for competition state sync");
+for (const marker of [
+  "75cff1a0e5dc243fa6442d58ea153d35",
+  "425e612136698af95a8d069646e857ef",
+  'search_path=""',
+  "anon=EXECUTE/postgres,authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres",
+  "STAGE3_COMPETITION_STATUS_SYNC_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(competitionStatusSyncPreflight.includes(marker),
+  "competition sync preflight must pin exact Production metadata: " + marker);
+assert.ok(
+  draft.indexOf("$stage3_competition_status_sync_fingerprint_preflight$;") <
+    draft.indexOf("CREATE OR REPLACE FUNCTION public.sync_competition_registration_status("),
+  "Production preflight must run before the competition state-sync replacement",
+);
+assert.match(regression,
+  /sync_competition_registration_status\('11111111-1111-4111-8111-111111111111'::uuid\)[\s\S]*?STAGE3_ANON_PUBLIC_COMPETITION_STATUS_SYNC_FAILED/);
+assert.match(regression,
+  /sync_competition_registration_status\('22222222-2222-4222-8222-222222222222'::uuid\)[\s\S]*?STAGE3_ANON_PRIVATE_COMPETITION_STATUS_SYNC_ALLOWED/);
+
 assert.match(competitionStatusSync, /visibility IS DISTINCT FROM 'PUBLIC'/);
 assert.match(competitionStatusSync, /private\.current_user_is_better_auth\(\)/);
 assert.match(competitionStatusSync, /private\.current_user_is_admin\(\)/);
