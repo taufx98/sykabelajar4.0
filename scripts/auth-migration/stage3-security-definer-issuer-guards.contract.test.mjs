@@ -2592,6 +2592,42 @@ assert.ok(tranche42Workflow.includes("Apply Stage 3 SECURITY DEFINER issuer guar
 assert.ok(tranche42Workflow.includes("Run Stage 3 trusted-issuer RLS acceptance on disposable restore"));
 assert.ok(tranche42Workflow.includes("stage3-issuer-guard-regression.sql"));
 assert.ok(draft.includes("$stage7_tranche42_production_preflight$"));
+
+const tranche42Preflight = draft.match(
+  /DO \$stage7_tranche42_production_preflight\$[\s\S]*?\$stage7_tranche42_production_preflight\$;/i,
+)?.[0] ?? "";
+assert.ok(tranche42Preflight, "missing Tranche 42 exact Production preflight");
+for (const marker of [
+  "v_acl_entries <> 3 + v_acl_public_entries + v_acl_anon_entries",
+  "v_acl_public_entries NOT IN (0,1)",
+  "v_acl_anon_entries NOT IN (0,1)",
+  "v_acl_postgres_entries <> 1",
+  "v_acl_authenticated_entries <> 1",
+  "v_acl_service_role_entries <> 1",
+  "STAGE7_TRANCHE42_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(tranche42Preflight.includes(marker),
+  "Tranche 42 preflight must fail closed on unexpected ACLs: " + marker);
+for (const signature of [
+  "prepare_collective_certificate(uuid)",
+  "quote_collective_registration(uuid,uuid[],text)",
+  "save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text)",
+  "set_profile_verification(uuid,text)",
+]) {
+  assert.ok(draft.includes("REVOKE ALL PRIVILEGES ON FUNCTION public." + signature + " FROM PUBLIC;"),
+    "missing disposable PUBLIC restore-ACL cleanup: " + signature);
+  assert.ok(draft.includes("REVOKE ALL PRIVILEGES ON FUNCTION public." + signature + " FROM anon;"),
+    "missing disposable anon restore-ACL cleanup: " + signature);
+}
+const tranche42Postflight = draft.match(
+  /DO \$stage7_tranche42_postflight\$[\s\S]*?\$stage7_tranche42_postflight\$;/i,
+)?.[0] ?? "";
+assert.ok(tranche42Postflight, "missing Tranche 42 exact ACL postflight");
+assert.ok(tranche42Postflight.includes(
+  "authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres",
+), "postflight must restore exactly the three Production grantees");
+assert.ok(!tranche42Postflight.includes("anon=EXECUTE") && !tranche42Postflight.includes("PUBLIC=EXECUTE"),
+  "postflight must reject both restore-only principals");
+
 assert.match(draft, /md5\(pg_catalog\.pg_get_functiondef\(p\.oid\)\)/);
 assert.ok(draft.includes("$stage7_tranche42_postflight$"));
 
