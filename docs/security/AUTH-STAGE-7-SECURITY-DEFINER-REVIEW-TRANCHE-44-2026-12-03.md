@@ -65,3 +65,10 @@ Required before the five signatures can be marked accepted:
 3. The RPC-health global-state authorization risk remains recorded as a Stage 7 release blocker until its mitigation/design is independently verified.
 
 Production DB2 remains **NO-GO**. No Production function, grant, policy, role, account or application data was changed. No Worker deployment, Telegram secret configuration, DNS or staging routing change was performed.
+
+
+## Protected baseline finding — preflight sequencing — 3 December 2026
+
+Protected Auth Production Schema Baseline [#47144615497](https://github.com/taufx98/sykabelajar4.0/actions/runs/47144615497) failed at Stage 3 SECURITY DEFINER application step 49 on the disposable restore. The earlier identity-root step 48 had already replaced `create_organizer(text,text)` with its intermediate Better Auth identity-root definition (`prosrc=0899d3b1e82956f67c2cdfb0f5a6e5e9`, definition `bdcda01eebf56e2e3251f6691a02c1f1`, `search_path=""`). Step 49 incorrectly compared that intermediate state against the original Production fingerprint (`c9a87e...` / `9a66b8...`).
+
+The fail-closed correction separates the two stages: the identity-root draft now checks the exact original Production source/definition/metadata/ACL **before** replacing the function; the later Stage 3 SECURITY DEFINER draft checks the exact post-identity-root source/definition/metadata/ACL before installing the issuer-first final definition. Original Production fingerprints remain unchanged and pinned. This is a sequencing correction only; no Production DDL/DML or ACL was applied. Tranche 44 remains pending and accepted manual review remains **197/202 (97.5%); five remain** until the corrected exact-merge 90/90 baseline passes. The separate RPC-health authorization risk remains a Production release blocker. Production DB2 remains **NO-GO**.
