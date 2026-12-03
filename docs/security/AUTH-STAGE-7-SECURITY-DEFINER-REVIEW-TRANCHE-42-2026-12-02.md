@@ -60,3 +60,16 @@ This tranche remains **pending** until all of the following succeed:
 4. Protected Auth Production Schema Baseline on the exact merge commit, including Stage 3 SECURITY DEFINER preflight/application and trusted-issuer runtime/RLS regression.
 
 If accepted, this tranche adds four unique signatures and raises cumulative manual review to **191/202 (94.6%); 11 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+
+
+## Protected baseline diagnostic and restore-only ACL correction — 3 December 2026
+
+The first exact-merge protected baseline attempt [#46915321388](https://github.com/taufx98/sykabelajar4.0/actions/runs/46915321388), commit `6c37f319e0e74d0011f68624819261bff3efef05`, passed all earlier preflight, export/restore and identity-root checks, then failed at Stage 3 SECURITY DEFINER application step 49. The error was:
+
+`STAGE7_TRANCHE42_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:public.prepare_collective_certificate(uuid)`
+
+Source MD5, full definition MD5, owner, SECURITY DEFINER, function settings, return type and language all matched the read-only Production snapshot. The restored ACL had the three expected Production grants plus a direct non-grantable `anon=EXECUTE/postgres` entry. Production itself still has exactly `postgres`, `authenticated`, and `service_role` EXECUTE; no anon or PUBLIC grant. The failure is therefore a schema-only restore artifact, not a Production ACL change and not an issuer-guard logic failure.
+
+The draft now follows the already accepted Tranche 37 restore normalization: its preflight permits exactly the three required Production grantees plus at most one direct non-grantable `anon` and at most one direct non-grantable `PUBLIC` entry, each granted by postgres. It rejects every unknown grantee, extra privilege, grantable entry, missing/duplicate expected grantee, wrong grantor, or metadata/source fingerprint drift. It then revokes PUBLIC and anon from these four functions **only on the disposable restore**, before the issuer-first replacements run. The existing postflight still requires exactly the three Production grantees and therefore proves normalization succeeded.
+
+This correction does not expand Production access or alter the reviewed Production ACL. Tranche 42 remains pending until PR CI and the exact-merge protected baseline pass. Cumulative accepted manual review remains **187/202 (92.6%); 15 remain**. Production DB2 remains **NO-GO**.
