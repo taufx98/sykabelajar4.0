@@ -1,9 +1,9 @@
 # Stage 7 SECURITY DEFINER review — Tranche 42
 
 Date: 2 December 2026  
-Status: **Source/ACL review complete; pending PR CI and exact-merge protected disposable-baseline acceptance.**  
+Status: **Accepted after exact-merge protected Auth Production Schema Baseline #47006166997 passed 90/90 on commit `5d90f0203126ae0fca3d6076f042610d4fbb1734`.**  
 Scope: four Admin/organizer SECURITY DEFINER RPCs from the immutable 202-function Production triage.  
-Cumulative accepted manual review remains **187/202 (92.6%); 15 remain** until this tranche passes the protected baseline gates.
+Cumulative accepted manual review is **190/202 (93.6%); 12 remain**. This tranche contributes three unique signatures; `save_organizer_competition(...)` was re-reviewed but was already accepted in Tranche 36.
 
 ## Production source and metadata snapshot
 
@@ -59,7 +59,7 @@ This tranche remains **pending** until all of the following succeed:
 3. Supabase Local Auth Claims CI.
 4. Protected Auth Production Schema Baseline on the exact merge commit, including Stage 3 SECURITY DEFINER preflight/application and trusted-issuer runtime/RLS regression.
 
-`save_organizer_competition(...)` is a re-review of the exact signature and Production fingerprint already accepted in Tranche 36; it is not a new unique manual-review increment. If accepted, this tranche adds **three unique signatures** and raises cumulative manual review to **190/202 (93.6%); 12 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+`save_organizer_competition(...)` is a re-review of the exact signature and Production fingerprint already accepted in Tranche 36; it is not a new unique manual-review increment. This tranche is accepted by protected baseline #47006166997 and adds **three unique signatures**, raising cumulative manual review to **190/202 (93.6%); 12 remain**. The all-202 activation manifest remains blocked until every signature has its final classification and exact post-Stage-3 evidence. Production DB2 remains **NO-GO**.
 
 
 ## Protected baseline diagnostic and restore-only ACL correction — 3 December 2026
@@ -72,7 +72,7 @@ Source MD5, full definition MD5, owner, SECURITY DEFINER, function settings, ret
 
 The draft now follows the already accepted Tranche 37 restore normalization: its preflight permits exactly the three required Production grantees plus at most one direct non-grantable `anon` and at most one direct non-grantable `PUBLIC` entry, each granted by postgres. It rejects every unknown grantee, extra privilege, grantable entry, missing/duplicate expected grantee, wrong grantor, or metadata/source fingerprint drift. It then revokes PUBLIC and anon from these four functions **only on the disposable restore**, before the issuer-first replacements run. The existing postflight still requires exactly the three Production grantees and therefore proves normalization succeeded.
 
-This correction does not expand Production access or alter the reviewed Production ACL. Tranche 42 remains pending until PR CI and the exact-merge protected baseline pass. Cumulative accepted manual review remains **187/202 (92.6%); 15 remain**. Production DB2 remains **NO-GO**.
+This correction does not expand Production access or alter the reviewed Production ACL. The follow-up exact-merge baseline #47006166997 passed the Tranche 42 Stage3 issuer/ACL gate at step49 and the downstream organizer/serial sequencing gate at step50. Cumulative accepted manual review is **190/202 (93.6%); 12 remain**. Production DB2 remains **NO-GO**.
 
 
 ## Step 50 follow-up — post-Stage-3 fingerprint ordering — 3 December 2026
@@ -81,4 +81,13 @@ After PR #419, protected baseline [#47004894185](https://github.com/taufx98/syka
 
 The organizer/serial preflight and its contract now pin these exact post-Stage-3 hashes for `save_organizer_competition(...)` only. The immutable original Production hashes remain checked before replacement by the Tranche42 Stage3 preflight at step49 and remain recorded in the accepted Tranche36 report and immutable triage. The other five Tranche36 organizer/serial functions retain their original Production fingerprint checks. No ACL is loosened and no Production SQL is executed by this correction.
 
-Tranche42 remains pending until PR CI and a new exact-merge protected baseline pass the full gates. Because `save_organizer_competition(...)` was already accepted as a unique signature in Tranche36, Tranche42 can add only **three new unique signatures**. If accepted, cumulative manual review will be **190/202 (93.6%); 12 remain**, not 191/202. Production DB2 remains **NO-GO**.
+Protected baseline #47006166997 passed the exact-merge 90/90 gates on commit `5d90f0203126ae0fca3d6076f042610d4fbb1734`. Because `save_organizer_competition(...)` was already accepted as a unique signature in Tranche36, Tranche42 adds only **three new unique signatures**. Cumulative manual review is therefore **190/202 (93.6%); 12 remain**, not 191/202. Production DB2 remains **NO-GO**.
+
+
+## Final acceptance — 3 December 2026
+
+<https://github.com/taufx98/sykabelajar4.0/actions/runs/47006166997> Protected Auth Production Schema Baseline passed **90/90** on exact merge commit `5d90f0203126ae0fca3d6076f042610d4fbb1734`. The required Tranche42 checks passed, including Stage3 SECURITY DEFINER issuer application (step49), organizer/serial issuer draft application with post-Stage-3 source fingerprint (step50), all remaining user-bound issuer guards (step51), post-Stage3 issuer/ACL verification (step55), user-RPC issuer runtime acceptance (step56), trusted-issuer RLS (step58), and the end-to-end final disposable restore checks. The legacy certificate verification RPC retirement (steps73–74) also passed.
+
+**Unique acceptance:** three new signatures are added: `prepare_collective_certificate(uuid)`, `quote_collective_registration(uuid,uuid[],text)`, and `set_profile_verification(uuid,text)`. `save_organizer_competition(...)` was source/ACL reviewed again, but is the same exact Production signature/fingerprint already accepted in Tranche36; it is not counted twice.
+
+Cumulative accepted manual review is **190/202 (93.6%); 12 signatures remain**. The final all-202 activation manifest remains blocked pending review and classification of those 12 signatures. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts, or user data were changed.
