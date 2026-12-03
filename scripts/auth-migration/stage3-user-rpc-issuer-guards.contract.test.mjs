@@ -496,6 +496,7 @@ for (const [name, variable] of issuerBeforeIdentityTargets) {
 }
 
 
+
 const frontendHealthRpcTargets = [
   "claim_rpc_recovery",
   "mark_rpc_healthy",
@@ -513,7 +514,7 @@ for (let i = 0; i < frontendHealthRpcTargets.length; i++) {
   const beginIndex = definition.toLowerCase().indexOf("begin");
   assert.ok(beginIndex > 0, "Missing executable body for health RPC: " + name);
   const declaration = definition.slice(0,beginIndex);
-  assert.doesNotMatch(declaration,/auth\\.uid\\s*\\(/i,
+  assert.equal(declaration.toLowerCase().includes("auth.uid()"),false,
     name + " must not resolve identity in DECLARE");
   const issuerPosition = definition.toLowerCase().indexOf("private.current_user_is_better_auth()");
   const uidPosition = definition.toLowerCase().indexOf("auth.uid()");
