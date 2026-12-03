@@ -7653,4 +7653,5 @@ END;
 $stage7_tranche44_create_organizer_post_runtime$;
 
 
+RESET ROLE;
 ROLLBACK;
