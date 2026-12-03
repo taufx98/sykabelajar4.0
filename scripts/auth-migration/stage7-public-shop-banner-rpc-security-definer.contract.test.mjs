@@ -117,7 +117,7 @@ assert.match(prWorkflow, /stage7-public-shop-banner-rpc-security-definer\.contra
 assert.match(baselineWorkflow, /stage7-public-shop-banner-rpc-security-definer\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Test Stage 7 public shop-promo banner RPC contract/);
 assert.match(baselineWorkflow, /Run Stage 7 public shop-promo banner RPC acceptance on disposable restore/);
-assert.ok(gate.includes("190/202 exact signatures individually reviewed (12 remain)"));
+assert.ok(gate.includes("197/202 exact signatures individually reviewed (five remain)"));
 assert.match(report, /visitor key is client-supplied/i);
 assert.match(report, /not an authenticated identity/i);
 assert.match(report, /step 57/);
