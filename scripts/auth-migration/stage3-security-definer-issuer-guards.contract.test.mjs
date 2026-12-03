@@ -1903,7 +1903,7 @@ for (const target of tranche23Targets) {
   assert.ok(entry, "Tranche 23 signature missing from immutable triage: " + target.signature);
   assert.equal(entry.sourceMd5, target.sourceMd5);
   assert.equal(entry.owner, "postgres");
-  assert.equal(entry.searchPathConfig[0], "search_path=public, private");
+  assert.equal(entry.searchPathConfig[0], "search_path=\"\"");
   assert.equal(entry.execute.anon, false);
   assert.equal(entry.execute.authenticated, true);
   assert.equal(entry.execute.serviceRole, true);
@@ -2778,7 +2778,7 @@ const tranche44OrganizerEntry = tranche44Triage.functions.find(
   (fn) => fn.signature === "create_organizer(text,text)",
 );
 assert.ok(tranche44OrganizerEntry, "create_organizer signature missing from immutable Production triage");
-assert.equal(tranche44OrganizerEntry.sourceMd5, "c9a87e60225fb902882bbc19db568eda");
+assert.equal(tranche44OrganizerEntry.sourceMd5, "0899d3b1e82956f67c2cdfb0f5a6e5e9");
 assert.equal(tranche44OrganizerEntry.owner, "postgres");
 assert.equal(tranche44OrganizerEntry.suggestedClassification, "admin_organizer");
 assert.deepEqual(tranche44OrganizerEntry.searchPathConfig, ["search_path=public, private"]);
@@ -2827,20 +2827,21 @@ assert.ok(
 );
 
 
-const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_preflight$");
+const tranche44IdentityRootDraft = readFileSync(path.join(here, "../../docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql"), "utf8");
+const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_post_identity_preflight$");
 const tranche44OrganizerPreflightEnd = draft.indexOf(
-  "$stage7_tranche44_create_organizer_preflight$;",
+  "$stage7_tranche44_create_organizer_post_identity_preflight$;",
   tranche44OrganizerPreflightStart,
 );
 assert.ok(tranche44OrganizerPreflightStart >= 0 && tranche44OrganizerPreflightEnd > tranche44OrganizerPreflightStart,
-  "missing exact Production create_organizer preflight");
+  "missing exact post-identity-root create_organizer preflight");
 const tranche44OrganizerPreflight = draft.slice(
   tranche44OrganizerPreflightStart,
-  tranche44OrganizerPreflightEnd + "$stage7_tranche44_create_organizer_preflight$;".length,
+  tranche44OrganizerPreflightEnd + "$stage7_tranche44_create_organizer_post_identity_preflight$;".length,
 );
 for (const marker of [
   "c9a87e60225fb902882bbc19db568eda",
-  "9a66b8c115b6e490a0d3d8486101ba7f",
+  "bdcda01eebf56e2e3251f6691a02c1f1",
   "TABLE(id uuid, name text, slug text, access_code text)",
   "search_path=public, private",
   "authenticated=EXECUTE/postgres",
@@ -2848,7 +2849,29 @@ for (const marker of [
   "service_role=EXECUTE/postgres",
   "STAGE7_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
 ]) assert.ok(tranche44OrganizerPreflight.includes(marker),
-  "create_organizer Production preflight missing " + marker);
+  "create_organizer post-identity-root preflight missing " + marker);
+
+
+const tranche44OriginalProductionPreflightStart = tranche44IdentityRootDraft.indexOf(
+  "DO $stage3_tranche44_create_organizer_production_preflight$",
+);
+const tranche44OriginalProductionPreflightEnd = tranche44IdentityRootDraft.indexOf(
+  "$stage3_tranche44_create_organizer_production_preflight$;",
+  tranche44OriginalProductionPreflightStart,
+);
+const tranche44IdentityRootReplacement = tranche44IdentityRootDraft.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  tranche44OriginalProductionPreflightStart >= 0 &&
+  tranche44OriginalProductionPreflightEnd > tranche44OriginalProductionPreflightStart &&
+  tranche44OriginalProductionPreflightStart < tranche44IdentityRootReplacement,
+  "original Production fingerprint must be checked before the identity-root replacement",
+);
+assert.ok(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"));
+assert.ok(tranche44IdentityRootDraft.includes("9a66b8c115b6e490a0d3d8486101ba7f"));
+assert.ok(tranche44OriginalProductionPreflightEnd < tranche44OrganizerPreflightStart,
+  "post-identity-root fingerprint must be checked only after the Production preflight and identity-root application");
 
 const tranche44OrganizerPostflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_postflight$");
 const tranche44OrganizerPostflightEnd = draft.indexOf(
