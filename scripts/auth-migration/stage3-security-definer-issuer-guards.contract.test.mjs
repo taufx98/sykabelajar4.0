@@ -2820,6 +2820,10 @@ for (const marker of [
 assert.equal(tranche44OrganizerDefinition.toLowerCase().includes("from auth.users"), false);
 assert.equal(tranche44OrganizerDefinition.toLowerCase().includes("v_user auth.users"), false);
 assert.ok(tranche44OrganizerDefinition.includes("RETURN QUERY"));
+assert.match(tranche44OrganizerDefinition,
+  /INSERT INTO public\\.organizers AS inserted_organizer[\\s\\S]*?RETURNING inserted_organizer\\.id INTO v_id/i,
+  "create_organizer must return its inserted organizer via the explicit target alias");
+
 
 const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_preflight$");
 const tranche44OrganizerPreflightEnd = draft.indexOf(
