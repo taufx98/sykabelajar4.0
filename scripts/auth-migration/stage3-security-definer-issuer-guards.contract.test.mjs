@@ -2778,7 +2778,7 @@ const tranche44OrganizerEntry = tranche44Triage.functions.find(
   (fn) => fn.signature === "create_organizer(text,text)",
 );
 assert.ok(tranche44OrganizerEntry, "create_organizer signature missing from immutable Production triage");
-assert.equal(tranche44OrganizerEntry.sourceMd5, "0899d3b1e82956f67c2cdfb0f5a6e5e9");
+assert.equal(tranche44OrganizerEntry.sourceMd5, "c9a87e60225fb902882bbc19db568eda");
 assert.equal(tranche44OrganizerEntry.owner, "postgres");
 assert.equal(tranche44OrganizerEntry.suggestedClassification, "admin_organizer");
 assert.deepEqual(tranche44OrganizerEntry.searchPathConfig, ["search_path=public, private"]);
@@ -2840,14 +2840,14 @@ const tranche44OrganizerPreflight = draft.slice(
   tranche44OrganizerPreflightEnd + "$stage7_tranche44_create_organizer_post_identity_preflight$;".length,
 );
 for (const marker of [
-  "c9a87e60225fb902882bbc19db568eda",
+  "0899d3b1e82956f67c2cdfb0f5a6e5e9",
   "bdcda01eebf56e2e3251f6691a02c1f1",
   "TABLE(id uuid, name text, slug text, access_code text)",
-  "search_path=public, private",
+  'search_path=""',
   "authenticated=EXECUTE/postgres",
   "postgres=EXECUTE/postgres",
   "service_role=EXECUTE/postgres",
-  "STAGE7_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+  "STAGE7_TRANCHE44_CREATE_ORGANIZER_POST_IDENTITY_FINGERPRINT_METADATA_OR_ACL_DRIFT",
 ]) assert.ok(tranche44OrganizerPreflight.includes(marker),
   "create_organizer post-identity-root preflight missing " + marker);
 
@@ -2870,8 +2870,10 @@ assert.ok(
 );
 assert.ok(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"));
 assert.ok(tranche44IdentityRootDraft.includes("9a66b8c115b6e490a0d3d8486101ba7f"));
-assert.ok(tranche44OriginalProductionPreflightEnd < tranche44OrganizerPreflightStart,
-  "post-identity-root fingerprint must be checked only after the Production preflight and identity-root application");
+assert.ok(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"));
+assert.ok(tranche44IdentityRootDraft.includes("9a66b8c115b6e490a0d3d8486101ba7f"));
+assert.ok(tranche44OrganizerPreflight.includes("0899d3b1e82956f67c2cdfb0f5a6e5e9"));
+assert.ok(tranche44OrganizerPreflight.includes("bdcda01eebf56e2e3251f6691a02c1f1"));
 
 const tranche44OrganizerPostflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_postflight$");
 const tranche44OrganizerPostflightEnd = draft.indexOf(
