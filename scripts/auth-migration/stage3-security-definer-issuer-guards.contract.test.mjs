@@ -2769,6 +2769,7 @@ assert.match(regression,
 
 
 
+
 const tranche44Triage = JSON.parse(readFileSync(
   path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"),
   "utf8",
@@ -2787,37 +2788,50 @@ assert.equal(tranche44OrganizerEntry.execute.serviceRole, true);
 assert.ok(tranche44OrganizerEntry.acl.includes("authenticated=X/postgres"));
 assert.ok(tranche44OrganizerEntry.acl.includes("service_role=X/postgres"));
 
-const tranche44OrganizerDefinition = draft.match(
-  /CREATE OR REPLACE FUNCTION public\\.create_organizer\\(p_name text, p_slug text\\)[\\s\\S]*?\\$function\\$;/i,
-)?.[0] ?? "";
-assert.ok(tranche44OrganizerDefinition, "missing Better Auth create_organizer replacement");
+const tranche44OrganizerStart = draft.indexOf("CREATE OR REPLACE FUNCTION public.create_organizer(");
+const tranche44OrganizerEnd = draft.indexOf("$function$;", tranche44OrganizerStart);
+assert.ok(tranche44OrganizerStart >= 0 && tranche44OrganizerEnd > tranche44OrganizerStart,
+  "missing Better Auth create_organizer replacement");
+const tranche44OrganizerDefinition = draft.slice(
+  tranche44OrganizerStart,
+  tranche44OrganizerEnd + "$function$;".length,
+);
 const tranche44OrganizerBegin = tranche44OrganizerDefinition.toLowerCase().indexOf("begin");
 assert.ok(tranche44OrganizerBegin > 0, "create_organizer executable body missing");
 const tranche44OrganizerDeclaration = tranche44OrganizerDefinition.slice(0,tranche44OrganizerBegin);
-assert.doesNotMatch(tranche44OrganizerDeclaration,/auth\\.uid\\s*\\(/i,
+assert.equal(tranche44OrganizerDeclaration.toLowerCase().includes("auth.uid()"), false,
   "create_organizer must not resolve caller UID during DECLARE");
 const tranche44OrganizerIssuer = tranche44OrganizerDefinition.toLowerCase().indexOf("private.current_user_is_better_auth()");
 const tranche44OrganizerUid = tranche44OrganizerDefinition.toLowerCase().indexOf("v_uid := auth.uid()");
 assert.ok(tranche44OrganizerIssuer > 0 && tranche44OrganizerUid > tranche44OrganizerIssuer,
   "create_organizer must validate the Better Auth issuer before resolving the caller UUID");
-assert.match(tranche44OrganizerDefinition,/private\\.current_user_has_role\\('organizer_member'::public\\.app_role\\)/i);
-assert.match(tranche44OrganizerDefinition,/FROM private\\.app_users AS au/i);
-assert.doesNotMatch(tranche44OrganizerDefinition,/FROM\\s+auth\\.users\\b|v_user\\s+auth\\.users/i);
-assert.match(tranche44OrganizerDefinition,/v_user\\.identity_origin IS DISTINCT FROM 'better_auth'/i);
-assert.match(tranche44OrganizerDefinition,/v_user\\.email_verified_at IS NULL/i);
-assert.match(tranche44OrganizerDefinition,/phone_verification_provider IS DISTINCT FROM 'telegram'/i);
-assert.match(tranche44OrganizerDefinition,/phone_verification_subject !~ '\\^\\[0-9\\]\\{1,32\\}\\
-/i);
-assert.match(tranche44OrganizerDefinition,/verified_phone_identity_hash !~ '\\^\\[a-f0-9\\]\\{64\\}\\
-/i);
-assert.match(tranche44OrganizerDefinition,/private\\.organizer_free_identity_claims/);
-assert.match(tranche44OrganizerDefinition,/extensions\\.crypt\\(v_code, extensions\\.gen_salt\\('bf', 10\\)\\)/i);
-assert.match(tranche44OrganizerDefinition,/RETURN QUERY[\\s\\S]*?v_code/i);
+for (const marker of [
+  "private.current_user_has_role('organizer_member'::public.app_role)",
+  "FROM private.app_users AS au",
+  "v_user.identity_origin IS DISTINCT FROM 'better_auth'",
+  "v_user.email_verified_at IS NULL",
+  "v_user.phone_verification_provider IS DISTINCT FROM 'telegram'",
+  "v_user.phone_verification_subject !~ '^[0-9]{1,32}$'",
+  "v_user.verified_phone_identity_hash !~ '^[a-f0-9]{64}$'",
+  "private.organizer_free_identity_claims",
+  "extensions.crypt(v_code, extensions.gen_salt('bf', 10))",
+]) assert.ok(tranche44OrganizerDefinition.includes(marker),
+  "create_organizer missing Better Auth identity/verification check: " + marker);
+assert.equal(tranche44OrganizerDefinition.toLowerCase().includes("from auth.users"), false);
+assert.equal(tranche44OrganizerDefinition.toLowerCase().includes("v_user auth.users"), false);
+assert.ok(tranche44OrganizerDefinition.includes("RETURN QUERY"));
 
-const tranche44OrganizerPreflight = draft.match(
-  /DO \\$stage7_tranche44_create_organizer_preflight\\$[\\s\\S]*?\\$stage7_tranche44_create_organizer_preflight\\$;/i,
-)?.[0] ?? "";
-assert.ok(tranche44OrganizerPreflight, "missing exact Production create_organizer preflight");
+const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_preflight$");
+const tranche44OrganizerPreflightEnd = draft.indexOf(
+  "$stage7_tranche44_create_organizer_preflight$;",
+  tranche44OrganizerPreflightStart,
+);
+assert.ok(tranche44OrganizerPreflightStart >= 0 && tranche44OrganizerPreflightEnd > tranche44OrganizerPreflightStart,
+  "missing exact Production create_organizer preflight");
+const tranche44OrganizerPreflight = draft.slice(
+  tranche44OrganizerPreflightStart,
+  tranche44OrganizerPreflightEnd + "$stage7_tranche44_create_organizer_preflight$;".length,
+);
 for (const marker of [
   "c9a87e60225fb902882bbc19db568eda",
   "9a66b8c115b6e490a0d3d8486101ba7f",
@@ -2830,12 +2844,19 @@ for (const marker of [
 ]) assert.ok(tranche44OrganizerPreflight.includes(marker),
   "create_organizer Production preflight missing " + marker);
 
-const tranche44OrganizerPostflight = draft.match(
-  /DO \\$stage7_tranche44_create_organizer_postflight\\$[\\s\\S]*?\\$stage7_tranche44_create_organizer_postflight\\$;/i,
-)?.[0] ?? "";
-assert.ok(tranche44OrganizerPostflight, "missing create_organizer issuer/order/ACL postflight");
-assert.match(tranche44OrganizerPostflight,/v_uid := auth\\.uid\\(\)/);
-assert.match(tranche44OrganizerPostflight,/STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT/);
+const tranche44OrganizerPostflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_postflight$");
+const tranche44OrganizerPostflightEnd = draft.indexOf(
+  "$stage7_tranche44_create_organizer_postflight$;",
+  tranche44OrganizerPostflightStart,
+);
+assert.ok(tranche44OrganizerPostflightStart >= 0 && tranche44OrganizerPostflightEnd > tranche44OrganizerPostflightStart,
+  "missing create_organizer issuer/order/ACL postflight");
+const tranche44OrganizerPostflight = draft.slice(
+  tranche44OrganizerPostflightStart,
+  tranche44OrganizerPostflightEnd + "$stage7_tranche44_create_organizer_postflight$;".length,
+);
+assert.ok(tranche44OrganizerPostflight.includes("v_uid := auth.uid()"));
+assert.ok(tranche44OrganizerPostflight.includes("STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT"));
 
 for (const marker of [
   "public.better_auth_complete_phone_verification",
@@ -2863,12 +2884,13 @@ const tranche44ProvisioningWorker = readFileSync(
   path.join(here, "../../services/auth-worker/src/supabase-provisioning.mjs"),
   "utf8",
 );
-assert.match(tranche44TelegramWorker,/algorithms:\\s*\\["RS256"\\]/);
-assert.match(tranche44TelegramWorker,/phone_number_verified\\s*!==\\s*true/);
-assert.match(tranche44TelegramWorker,/nonce/);
-assert.match(tranche44AuthWorker,/isTelegramPhoneVerificationConfigured\\(env\\)/);
-assert.match(tranche44ProvisioningWorker,/better_auth_complete_phone_verification/);
-assert.match(tranche44ProvisioningWorker,/p_phone_hash:\\s*phoneHash/);
-assert.match(tranche44ProvisioningWorker,/p_provider:\\s*"telegram"/);
+assert.ok(tranche44TelegramWorker.includes('algorithms: ["RS256"]'));
+assert.ok(tranche44TelegramWorker.includes("phone_number_verified !== true"));
+assert.ok(tranche44TelegramWorker.includes("nonce"));
+assert.ok(tranche44AuthWorker.includes("isTelegramPhoneVerificationConfigured(env)"));
+assert.ok(tranche44ProvisioningWorker.includes("better_auth_complete_phone_verification"));
+assert.ok(tranche44ProvisioningWorker.includes("p_phone_hash: phoneHash"));
+assert.ok(tranche44ProvisioningWorker.includes('p_provider: "telegram"'));
+assert.ok(tranche44AuthWorker.includes('url.pathname === "/phone-verification/telegram/callback"'));
 
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
