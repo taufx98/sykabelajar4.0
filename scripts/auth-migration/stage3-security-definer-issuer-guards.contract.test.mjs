@@ -1903,7 +1903,7 @@ for (const target of tranche23Targets) {
   assert.ok(entry, "Tranche 23 signature missing from immutable triage: " + target.signature);
   assert.equal(entry.sourceMd5, target.sourceMd5);
   assert.equal(entry.owner, "postgres");
-  assert.equal(entry.searchPathConfig[0], "search_path=\"\"");
+  assert.equal(entry.searchPathConfig[0], "search_path=public, private");
   assert.equal(entry.execute.anon, false);
   assert.equal(entry.execute.authenticated, true);
   assert.equal(entry.execute.serviceRole, true);
