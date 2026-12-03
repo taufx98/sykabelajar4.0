@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **blocking; updated 2 December 2026; 187/202 exact signatures individually reviewed (15 remain); Tranches 37–41 accepted on their exact protected baseline gates; Tranche 42 source/ACL review pending protected acceptance; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **blocking; updated 3 December 2026; 190/202 exact signatures individually reviewed (12 remain); Tranches 37–42 accepted on their exact protected baseline gates; the overall Stage 7 activation manifest remains blocked; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -653,13 +653,13 @@ Protected Auth Production Schema Baseline [#46705006160](https://github.com/tauf
 The ten-signature [Tranche 41](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-41-2026-12-01.md) review is accepted after protected baseline #46705006160 passed 90/90 on exact merge commit `17d081b7`.
 
 
-## Tranche 42 — four Admin/organizer RPCs — 2 December 2026 (pending protected acceptance)
+## Tranche 42 — four Admin/organizer RPCs — 2 December 2026 (accepted 3 December 2026)
 
 Four remaining authenticated Admin/organizer SECURITY DEFINER functions were inspected against the immutable triage and current read-only Production catalog: `prepare_collective_certificate(uuid)`, `quote_collective_registration(uuid,uuid[],text)`, `save_organizer_competition(...)`, and `set_profile_verification(uuid,text)`. Exact Production source and `pg_get_functiondef` fingerprints, return types, language, owner, `search_path`, and three-role ACL are documented in [Tranche 42](AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-42-2026-12-02.md).
 
 The Stage 3 SECURITY DEFINER draft now pins all four original Production definitions/metadata/ACLs before replacing them, adds Better Auth issuer-first checks, and verifies the exact metadata/ACL postflight. In particular, the two caller-owned functions that initialized `v_uid := auth.uid()` in DECLARE now defer identity resolution until after issuer validation. The rollback-only Stage 3 regression tests legacy-issuer rejection for all four and preserves the Better Auth Admin positive path.
 
-Tranche 42 is **not yet accepted**. Keep cumulative accepted manual review at **187/202 (92.6%); 15 remain** until PR CI and the protected Auth Production Schema Baseline pass on the exact merge commit. `save_organizer_competition(...)` is a re-review of the exact signature already accepted in Tranche 36, so Tranche 42 can add only three new unique signatures. If accepted, the total becomes **190/202 (93.6%); 12 remain**. Production DB2 remains **NO-GO**; all SQL execution remains confined to the protected schema-only disposable restore.
+Tranche 42 is **accepted**: protected Auth Production Schema Baseline #47006166997 passed **90/90** on exact merge commit `5d90f0203126ae0fca3d6076f042610d4fbb1734`. It adds three new unique signatures and raises cumulative accepted manual review to **190/202 (93.6%); 12 remain**. `save_organizer_competition(...)` is a re-review of the exact signature already accepted in Tranche 36 and is not counted twice. Production DB2 remains **NO-GO**; all SQL execution remained confined to the protected schema-only disposable restore.
 
 
 ### Tranche 42 protected-baseline finding — 3 December 2026
@@ -670,3 +670,8 @@ Protected baseline [#46915321388](https://github.com/taufx98/sykabelajar4.0/acti
 ### Tranche 42 downstream preflight sequencing — 3 December 2026
 
 After Tranche42's Stage 3 issuer replacement passes at step49, the later organizer/serial step50 must compare `save_organizer_competition(...)` against its exact post-Stage-3 hashes (`cb54294642b431237d14a987b89bc643` / `dc7028b1f99b6b1a2b185822b159d849`), not the original Production hashes checked at step49. The step50 draft and static contract have been aligned accordingly; original Production hashes remain pinned in immutable triage, Tranche36 report and Stage3 preflight. Tranche42's `save_organizer_competition(...)` is a re-review of the already accepted Tranche36 signature and will not increment unique acceptance. If Tranche42 passes, its three new signatures raise the accepted count from **187/202 to 190/202 (93.6%); 12 remain**. Tranche42 remains pending until the next exact-merge baseline passes 90/90. Production remains **NO-GO**.
+
+
+### Tranche42 final acceptance — 3 December 2026
+
+Protected Auth Production Schema Baseline [#47006166997](https://github.com/taufx98/sykabelajar4.0/actions/runs/47006166997) passed **90/90** on merge commit `5d90f0203126ae0fca3d6076f042610d4fbb1734`. Steps49 and 50 both passed after the restore-only ACL normalization and post-Stage-3 fingerprint correction; steps51, 54–56, 58, 73–74, all RLS/portal gates, rollback and final disposable integration/cleanup passed. Tranche42 adds three unique signatures (prepare, quote, set profile); `save_organizer_competition(...)` was already accepted in Tranche36. The accepted cumulative count is now **190/202 (93.6%); 12 remain**. The global Stage7 activation manifest remains blocked until all 202 exact signatures have final accepted classification/evidence. Production DB2 remains **NO-GO**.
