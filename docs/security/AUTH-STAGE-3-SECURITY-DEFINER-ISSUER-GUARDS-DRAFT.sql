@@ -7893,6 +7893,11 @@ $function$;
 -- Stage 7 Tranche 42: pin the original Production signatures/metadata/ACL
 -- before adding Better Auth issuer-first guards. This runs only on the
 -- protected schema-only disposable restore.
+-- Stage 7 Tranche 42: exact Production fingerprint/metadata preflight.
+-- Supabase schema-only restores may add one direct anon EXECUTE and/or one
+-- PUBLIC EXECUTE default even when Production has the exact three-role ACL.
+-- Permit only those narrowly defined restore artifacts; the postflight below
+-- proves that they have been removed from this disposable restore.
 DO $stage7_tranche42_production_preflight$
 DECLARE
   v_expected record;
@@ -7902,7 +7907,15 @@ DECLARE
   v_owner text;
   v_security_definer boolean;
   v_settings text;
-  v_acl text;
+  v_acl_entries integer;
+  v_acl_bad_entries integer;
+  v_acl_public_entries integer;
+  v_acl_anon_entries integer;
+  v_acl_postgres_entries integer;
+  v_acl_authenticated_entries integer;
+  v_acl_service_role_entries integer;
+  v_acl_raw text;
+  v_acl_detail text;
   v_return_type text;
   v_language text;
 BEGIN
@@ -7925,19 +7938,84 @@ BEGIN
       pg_catalog.pg_get_userbyid(p.proowner),
       p.prosecdef,
       COALESCE(array_to_string(p.proconfig, ', '),'(none)'),
-      COALESCE((
+      COALESCE(cardinality(p.proacl),0),
+      COALESCE(p.proacl::text,'<null ACL>'),
+      (
         SELECT string_agg(
-          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
-          || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor),
-          ',' ORDER BY
-            (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
-            a.privilege_type
+          format(
+            'grantee=%s[oid=%s],grantor=%s[oid=%s],privilege=%s,grantable=%s',
+            CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE COALESCE(grantee.rolname,'<unknown>') END,
+            acl.grantee,
+            COALESCE(grantor.rolname,'<unknown>'),
+            acl.grantor,
+            acl.privilege_type,
+            acl.is_grantable
+          ),
+          '; ' ORDER BY acl.grantee
         )
-        FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
-      ),''),
+        FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        LEFT JOIN pg_catalog.pg_roles grantee ON grantee.oid=acl.grantee
+        LEFT JOIN pg_catalog.pg_roles grantor ON grantor.oid=acl.grantor
+      ),
+      (
+        SELECT count(*) FILTER (
+          WHERE NOT (
+            acl.grantee IN (
+              (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres'),
+              (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated'),
+              (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role'),
+              (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='anon')
+            )
+            OR acl.grantee=0
+          )
+          OR pg_catalog.pg_get_userbyid(acl.grantor) IS DISTINCT FROM 'postgres'
+          OR acl.privilege_type IS DISTINCT FROM 'EXECUTE'
+          OR acl.is_grantable
+        )
+        FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+      ),
+      (
+        SELECT count(*) FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=0
+          AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+          AND acl.privilege_type='EXECUTE'
+          AND NOT acl.is_grantable
+      ),
+      (
+        SELECT count(*) FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='anon')
+          AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+          AND acl.privilege_type='EXECUTE'
+          AND NOT acl.is_grantable
+      ),
+      (
+        SELECT count(*) FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
+          AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+          AND acl.privilege_type='EXECUTE'
+          AND NOT acl.is_grantable
+      ),
+      (
+        SELECT count(*) FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')
+          AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+          AND acl.privilege_type='EXECUTE'
+          AND NOT acl.is_grantable
+      ),
+      (
+        SELECT count(*) FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE acl.grantee=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='service_role')
+          AND pg_catalog.pg_get_userbyid(acl.grantor)='postgres'
+          AND acl.privilege_type='EXECUTE'
+          AND NOT acl.is_grantable
+      ),
       pg_catalog.pg_get_function_result(p.oid),
       l.lanname
-    INTO v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,v_acl,v_return_type,v_language
+    INTO
+      v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,
+      v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,v_acl_public_entries,
+      v_acl_anon_entries,v_acl_postgres_entries,v_acl_authenticated_entries,
+      v_acl_service_role_entries,v_return_type,v_language
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_language l ON l.oid=p.prolang
     WHERE p.oid=v_oid;
@@ -7947,16 +8025,39 @@ BEGIN
        OR v_owner IS DISTINCT FROM 'postgres'
        OR v_security_definer IS DISTINCT FROM TRUE
        OR v_settings IS DISTINCT FROM v_expected.settings
-       OR v_acl IS DISTINCT FROM 'authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres'
+       OR v_acl_entries <> 3 + v_acl_public_entries + v_acl_anon_entries
+       OR COALESCE(v_acl_bad_entries,1) <> 0
+       OR v_acl_public_entries NOT IN (0,1)
+       OR v_acl_anon_entries NOT IN (0,1)
+       OR v_acl_postgres_entries <> 1
+       OR v_acl_authenticated_entries <> 1
+       OR v_acl_service_role_entries <> 1
        OR v_return_type IS DISTINCT FROM v_expected.return_type
        OR v_language IS DISTINCT FROM v_expected.language THEN
       RAISE EXCEPTION
-        'STAGE7_TRANCHE42_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:%:source=%:definition=%:owner=%:definer=%:settings=%:acl=%:return=%:language=%',
-        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,v_acl,v_return_type,v_language;
+        'STAGE7_TRANCHE42_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:%:source=%:definition=%:owner=%:definer=%:settings=%:acl_count=%:acl_raw=%:acl_detail=%:acl_bad_entries=%:public_restore_entries=%:anon_restore_entries=%:postgres_entries=%:authenticated_entries=%:service_role_entries=%:return=%:language=%',
+        v_expected.signature,v_source_md5,v_definition_md5,v_owner,v_security_definer,
+        v_settings,v_acl_entries,v_acl_raw,v_acl_detail,v_acl_bad_entries,
+        v_acl_public_entries,v_acl_anon_entries,v_acl_postgres_entries,
+        v_acl_authenticated_entries,v_acl_service_role_entries,v_return_type,v_language;
     END IF;
   END LOOP;
 END;
 $stage7_tranche42_production_preflight$;
+
+-- Normalize only the two known schema-restore defaults in the disposable
+-- database. Production's exact three-role ACL is checked above and reconstructed
+-- by the postflight below; no Production GRANT/REVOKE is executed.
+REVOKE ALL PRIVILEGES ON FUNCTION public.prepare_collective_certificate(uuid) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.prepare_collective_certificate(uuid) FROM anon;
+REVOKE ALL PRIVILEGES ON FUNCTION public.quote_collective_registration(uuid,uuid[],text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.quote_collective_registration(uuid,uuid[],text) FROM anon;
+REVOKE ALL PRIVILEGES ON FUNCTION public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.save_organizer_competition(uuid,text,text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,timestamp with time zone,text[],text[],text[],text[],text,text,text) FROM anon;
+REVOKE ALL PRIVILEGES ON FUNCTION public.set_profile_verification(uuid,text) FROM PUBLIC;
+REVOKE ALL PRIVILEGES ON FUNCTION public.set_profile_verification(uuid,text) FROM anon;
+
+
 
 -- Stage 7 Tranche 42: user/Admin/organizer RPC issuer-first replacements.
 CREATE OR REPLACE FUNCTION public.prepare_collective_certificate(p_participant_id uuid)
