@@ -258,3 +258,38 @@ assert.match(workflow, /--file="\/plan\/\$phase"/);
 assert.match(workflow, /ROLLBACK/);
 
 console.log("Stage 3 identity-root contract passed: zero-start identity root, no legacy tombstones/backfill, Better Auth-only signup/verification lifecycle.");
+
+
+const createOrganizerProductionPreflightStart = draft.indexOf(
+  "DO $stage3_tranche44_create_organizer_production_preflight$",
+);
+const createOrganizerProductionPreflightEnd = draft.indexOf(
+  "$stage3_tranche44_create_organizer_production_preflight$;",
+  createOrganizerProductionPreflightStart,
+);
+const createOrganizerIdentityReplacementStart = draft.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  createOrganizerProductionPreflightStart >= 0 &&
+  createOrganizerProductionPreflightEnd > createOrganizerProductionPreflightStart &&
+  createOrganizerProductionPreflightStart < createOrganizerIdentityReplacementStart,
+  "original Production create_organizer preflight must run before identity-root replacement",
+);
+const createOrganizerProductionPreflight = draft.slice(
+  createOrganizerProductionPreflightStart,
+  createOrganizerProductionPreflightEnd + "$stage3_tranche44_create_organizer_production_preflight$;".length,
+);
+for (const marker of [
+  "c9a87e60225fb902882bbc19db568eda",
+  "9a66b8c115b6e490a0d3d8486101ba7f",
+  "search_path=public, private",
+  "TABLE(id uuid, name text, slug text, access_code text)",
+  "authenticated=EXECUTE/postgres",
+  "postgres=EXECUTE/postgres",
+  "service_role=EXECUTE/postgres",
+  "STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) {
+  assert.ok(createOrganizerProductionPreflight.includes(marker),
+    "identity-root original Production preflight missing " + marker);
+}

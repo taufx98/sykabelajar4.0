@@ -12,6 +12,80 @@
 
 BEGIN;
 
+-- Pin the exact original Production function before the identity-root
+-- draft replaces it. The later Stage 3 SECURITY DEFINER draft has a separate
+-- preflight for this exact post-identity-root intermediate definition.
+DO $stage3_tranche44_create_organizer_production_preflight$
+DECLARE
+  v_oid oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_config text[];
+  v_language text;
+  v_return_type text;
+  v_acl_entries text[];
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.create_organizer(text,text)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_RPC_MISSING';
+  END IF;
+
+  SELECT
+    pg_catalog.md5(p.prosrc),
+    pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)),
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    COALESCE(p.proconfig, ARRAY[]::text[]),
+    l.lanname,
+    pg_catalog.pg_get_function_result(p.oid),
+    COALESCE((
+      SELECT array_agg(
+        (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END)
+        || '=' || a.privilege_type || '/' || pg_catalog.pg_get_userbyid(a.grantor)
+        || CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END
+        ORDER BY
+          (CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(a.grantee) END),
+          a.privilege_type,
+          pg_catalog.pg_get_userbyid(a.grantor)
+      )
+      FROM pg_catalog.aclexplode(
+        COALESCE(p.proacl, pg_catalog.acldefault('f',p.proowner))
+      ) a
+    ), ARRAY[]::text[])
+  INTO
+    v_source_md5,
+    v_definition_md5,
+    v_owner,
+    v_security_definer,
+    v_config,
+    v_language,
+    v_return_type,
+    v_acl_entries
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+  WHERE p.oid=v_oid;
+
+  IF v_source_md5 IS DISTINCT FROM 'c9a87e60225fb902882bbc19db568eda'
+     OR v_definition_md5 IS DISTINCT FROM '9a66b8c115b6e490a0d3d8486101ba7f'
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
+     OR v_language IS DISTINCT FROM 'plpgsql'
+     OR v_return_type IS DISTINCT FROM 'TABLE(id uuid, name text, slug text, access_code text)'
+     OR v_acl_entries IS DISTINCT FROM ARRAY[
+       'authenticated=EXECUTE/postgres',
+       'postgres=EXECUTE/postgres',
+       'service_role=EXECUTE/postgres'
+     ]::text[] THEN
+    RAISE EXCEPTION
+      'STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
+      v_source_md5,v_definition_md5,v_owner,v_security_definer,v_config,v_language,v_return_type,v_acl_entries;
+  END IF;
+END;
+$stage3_tranche44_create_organizer_production_preflight$;
+
 CREATE TABLE private.app_users (
   id uuid PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
