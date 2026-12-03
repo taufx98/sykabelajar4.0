@@ -1,8 +1,8 @@
 # Stage 7 SECURITY DEFINER review — Tranche 43
 
 Date: 3 December 2026  
-Status: **Source/caller/ACL review complete; pending PR CI and exact-merge protected disposable-baseline acceptance.**  
-Cumulative accepted manual review: **190/202 (93.6%); 12 remain**.  
+Status: **Accepted after exact-merge protected Auth Production Schema Baseline #47008461147 passed 90/90 on commit `13caeb87e403db9b9093914d0e823d59b3bfdbb5`.**  
+Cumulative accepted manual review: **197/202 (97.5%); five remain**. This tranche contributes seven unique signatures.  
 Scope: seven remaining public/Admin/legacy-boundary signatures from the immutable Production triage. No Production changes.
 
 ## Exact Production catalog evidence
@@ -53,4 +53,13 @@ A new pre-replacement preflight now pins this function's exact Production source
 - The exact-merge protected Auth Production Schema Baseline must pass the Stage 3 preflight/replacement, public/private state-sync regression, certificate RPC retirement regression, and full 90-step disposable acceptance.
 - The immutable Production triage fingerprints remain unchanged. All SQL is executed only against the schema-only disposable restore.
 
-If accepted, this tranche adds seven unique signatures and raises cumulative manual review to **197/202 (97.5%); five remain**. The all-202 activation manifest remains blocked until every exact signature has final classification and post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+This tranche is accepted by protected baseline #47008461147 and adds seven unique signatures, raising cumulative manual review to **197/202 (97.5%); five remain**. The all-202 activation manifest remains blocked until every exact signature has final classification and post-Stage-3 evidence. Production DB2 remains **NO-GO**.
+
+
+## Final acceptance — 3 December 2026
+
+Protected Auth Production Schema Baseline [#47008461147](https://github.com/taufx98/sykabelajar4.0/actions/runs/47008461147) passed **90/90** on exact merge commit `13caeb87e403db9b9093914d0e823d59b3bfdbb5`. Tranche43's exact Production preflight for `sync_competition_registration_status(uuid)` and the public/private owner/Admin runtime regression passed; certificate RPC retirement/projection steps73–74 passed; all identity, RLS, portal, 69-FK rollback and disposable cleanup steps also passed.
+
+**Unique acceptance:** the seven Tranche43 signatures are accepted with their respective boundaries: Admin-only backend runtime bump via Better Auth role helper; read-only certificate price; active organizer payment display configuration with Better Auth Admin access to inactive settings; legacy certificate RPC retired in favor of the security-invoker public view; public competition time-based sync with Better Auth owner/Admin guard for private competitions; and an inert legacy collective-access no-op with no in-repository callers.
+
+Cumulative accepted manual review is now **197/202 (97.5%); five signatures remain**. The all-202 activation manifest remains blocked until the final five signatures are classified, reviewed and covered by exact post-Stage-3 evidence. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts or user data were changed.
