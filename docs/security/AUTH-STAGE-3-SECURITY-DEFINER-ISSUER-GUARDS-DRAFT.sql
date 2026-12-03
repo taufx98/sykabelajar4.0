@@ -8544,7 +8544,7 @@ BEGIN
     v_uid,
     'ACTIVE'
   )
-  RETURNING public.organizers.id INTO v_id;
+  RETURNING id INTO v_id;
 
   INSERT INTO public.organizer_members(
     organizer_id, user_id, member_role, is_active, role, status
@@ -8627,9 +8627,9 @@ BEGIN
   JOIN pg_catalog.pg_language l ON l.oid=p.prolang
   WHERE p.oid=v_oid;
 
-  v_begin_position := pg_catalog.position('begin' IN pg_catalog.lower(v_source));
-  v_issuer_position := pg_catalog.position('private.current_user_is_better_auth()' IN pg_catalog.lower(v_source));
-  v_uid_position := pg_catalog.position('v_uid := auth.uid()' IN pg_catalog.lower(v_source));
+  v_begin_position := pg_catalog.strpos(pg_catalog.lower(v_source), 'begin');
+  v_issuer_position := pg_catalog.strpos(pg_catalog.lower(v_source), 'private.current_user_is_better_auth()');
+  v_uid_position := pg_catalog.strpos(pg_catalog.lower(v_source), 'v_uid := auth.uid()');
 
   IF v_source IS NULL
      OR v_owner IS DISTINCT FROM 'postgres'
@@ -8642,13 +8642,13 @@ BEGIN
        'postgres=EXECUTE/postgres',
        'service_role=EXECUTE/postgres'
      ]::text[]
-     OR pg_catalog.position('auth.users' IN pg_catalog.lower(v_source)) > 0
-     OR pg_catalog.position('private.app_users' IN pg_catalog.lower(v_source)) = 0
-     OR pg_catalog.position('private.current_user_has_role' IN pg_catalog.lower(v_source)) = 0
-     OR pg_catalog.position('phone_verification_provider' IN pg_catalog.lower(v_source)) = 0
-     OR pg_catalog.position('verified_phone_identity_hash' IN pg_catalog.lower(v_source)) = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'auth.users') > 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'private.app_users') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'private.current_user_has_role') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'phone_verification_provider') = 0
+     OR pg_catalog.strpos(pg_catalog.lower(v_source), 'verified_phone_identity_hash') = 0
      OR v_begin_position <= 0
-     OR pg_catalog.position('auth.uid()' IN pg_catalog.lower(pg_catalog.substr(v_source,1,v_begin_position-1))) > 0
+     OR pg_catalog.strpos(pg_catalog.lower(pg_catalog.substr(v_source,1,v_begin_position-1)), 'auth.uid()') > 0
      OR v_issuer_position <= 0
      OR v_uid_position <= v_issuer_position THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT';
