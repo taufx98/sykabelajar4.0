@@ -530,6 +530,79 @@ $collective_options_acl_postflight$;
 -- pages: it only materializes timestamp-driven PUBLISHED -> REGISTRATION_OPEN
 -- and REGISTRATION_OPEN -> REGISTRATION_CLOSED transitions. SECURITY DEFINER
 -- must not let anon/legacy callers probe or advance a private competition.
+-- Pin the immutable Production source, function definition, metadata and
+-- direct ACL for the public/private competition registration state-sync RPC.
+-- This guard preserves anonymous time-based synchronization for PUBLIC
+-- competitions, while the function body below requires a trusted Better Auth
+-- owner/Admin before looking up a private competition.
+DO $stage3_competition_status_sync_fingerprint_preflight$
+DECLARE
+  v_oid oid;
+  v_source_md5 text;
+  v_definition_md5 text;
+  v_owner text;
+  v_security_definer boolean;
+  v_settings text;
+  v_acl text;
+  v_return_type text;
+  v_language text;
+BEGIN
+  v_oid := pg_catalog.to_regprocedure('public.sync_competition_registration_status(uuid)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'STAGE3_COMPETITION_STATUS_SYNC_FUNCTION_MISSING';
+  END IF;
+
+  SELECT
+    md5(p.prosrc),
+    md5(pg_catalog.pg_get_functiondef(p.oid)),
+    pg_catalog.pg_get_userbyid(p.proowner),
+    p.prosecdef,
+    COALESCE(array_to_string(p.proconfig, ', '),'(none)'),
+    COALESCE((
+      SELECT string_agg(
+        (CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(acl.grantee) END)
+        || '=' || acl.privilege_type || '/' || pg_catalog.pg_get_userbyid(acl.grantor),
+        ',' ORDER BY
+          (CASE WHEN acl.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.pg_get_userbyid(acl.grantee) END),
+          acl.privilege_type,
+          pg_catalog.pg_get_userbyid(acl.grantor)
+      )
+      FROM pg_catalog.aclexplode(
+        COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))
+      ) acl
+    ),'(none)'),
+    pg_catalog.pg_get_function_result(p.oid),
+    l.lanname
+  INTO
+    v_source_md5,
+    v_definition_md5,
+    v_owner,
+    v_security_definer,
+    v_settings,
+    v_acl,
+    v_return_type,
+    v_language
+  FROM pg_catalog.pg_proc p
+  JOIN pg_catalog.pg_language l ON l.oid=p.prolang
+  WHERE p.oid=v_oid;
+
+  IF v_source_md5 IS DISTINCT FROM '75cff1a0e5dc243fa6442d58ea153d35'
+     OR v_definition_md5 IS DISTINCT FROM '425e612136698af95a8d069646e857ef'
+     OR v_owner IS DISTINCT FROM 'postgres'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_settings IS DISTINCT FROM 'search_path=""'
+     OR v_acl IS DISTINCT FROM
+       'anon=EXECUTE/postgres,authenticated=EXECUTE/postgres,postgres=EXECUTE/postgres,service_role=EXECUTE/postgres'
+     OR v_return_type IS DISTINCT FROM 'text'
+     OR v_language IS DISTINCT FROM 'plpgsql' THEN
+    RAISE EXCEPTION
+      'STAGE3_COMPETITION_STATUS_SYNC_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:settings=%:acl=%:return=%:language=%',
+      v_source_md5,v_definition_md5,v_owner,v_security_definer,v_settings,v_acl,
+      v_return_type,v_language;
+  END IF;
+END;
+$stage3_competition_status_sync_fingerprint_preflight$;
+
 CREATE OR REPLACE FUNCTION public.sync_competition_registration_status(p_competition_id uuid)
 RETURNS text
 LANGUAGE plpgsql
