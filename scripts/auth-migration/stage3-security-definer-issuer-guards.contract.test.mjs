@@ -2655,4 +2655,117 @@ assert.ok(!tranche42Postflight.includes("anon=EXECUTE") && !tranche42Postflight.
 assert.match(draft, /md5\(pg_catalog\.pg_get_functiondef\(p\.oid\)\)/);
 assert.ok(draft.includes("$stage7_tranche42_postflight$"));
 
+const tranche43Triage = JSON.parse(readFileSync(
+  path.join(here, "../../docs/security/AUTH-STAGE-7-SECURITY-DEFINER-TRIAGE-2026-11-21.json"),
+  "utf8",
+));
+const tranche43Targets = [
+  {
+    signature: "bump_rpc_backend_runtime(text)",
+    sourceMd5: "dc48773e7a9d27a98e17b57cc09d4865",
+    classification: "admin_organizer",
+    searchPath: ["search_path=public, private"],
+    anon: false,
+  },
+  {
+    signature: "get_collective_certificate_price()",
+    sourceMd5: "825fd2e359c6f67aa9f0e909a9c8a2a7",
+    classification: "public_read",
+    searchPath: ["search_path=public"],
+    anon: false,
+  },
+  {
+    signature: "list_organizer_payment_field_settings()",
+    sourceMd5: "d3e75a17a11116217f2dfc654be25128",
+    classification: "admin_organizer",
+    searchPath: ["search_path=public, private"],
+    anon: false,
+  },
+  {
+    signature: "list_organizer_payment_methods()",
+    sourceMd5: "92833e057f06a59d1fa3570c567ca5ff",
+    classification: "admin_organizer",
+    searchPath: ["search_path=public, private"],
+    anon: false,
+  },
+  {
+    signature: "get_certificate_verification(text)",
+    sourceMd5: "84c0d4d474efa4077b1cdebd7f8503fb",
+    classification: "public_read",
+    searchPath: ["search_path=public, private"],
+    anon: true,
+  },
+  {
+    signature: "sync_competition_registration_status(uuid)",
+    sourceMd5: "75cff1a0e5dc243fa6442d58ea153d35",
+    classification: "public_state_sync",
+    searchPath: ['search_path=""'],
+    anon: true,
+  },
+  {
+    signature: "verify_collective_participant_access(text,text)",
+    sourceMd5: "1b6a510072eb6e036fc97e2c359ff6e9",
+    classification: "deprecated_unused",
+    searchPath: ["search_path=public, private"],
+    anon: true,
+  },
+];
+assert.equal(tranche43Triage.functions.length, 202);
+for (const target of tranche43Targets) {
+  const entry = tranche43Triage.functions.find((fn) => fn.signature === target.signature);
+  assert.ok(entry, "Tranche 43 signature missing from immutable Production triage: " + target.signature);
+  assert.equal(entry.sourceMd5, target.sourceMd5,
+    "Tranche 43 Production source fingerprint drift: " + target.signature);
+  assert.equal(entry.owner, "postgres");
+  assert.equal(entry.suggestedClassification, target.classification);
+  assert.deepEqual(entry.searchPathConfig, target.searchPath);
+  assert.equal(entry.execute.anon, target.anon);
+  assert.equal(entry.execute.authenticated, true);
+  assert.equal(entry.execute.serviceRole, true);
+  assert.ok(entry.acl.includes("postgres=X/postgres"));
+}
+const tranche43Bump = tranche43Triage.functions.find((fn) =>
+  fn.signature === "bump_rpc_backend_runtime(text)"
+);
+assert.match(tranche43Bump.sourceExcerpt, /private\.current_user_is_admin\(\)/);
+const tranche43Price = tranche43Triage.functions.find((fn) =>
+  fn.signature === "get_collective_certificate_price()"
+);
+assert.match(tranche43Price.sourceExcerpt, /platform_settings/);
+assert.match(tranche43Price.sourceExcerpt, /collective_certificate_price/);
+const tranche43PaymentFields = tranche43Triage.functions.find((fn) =>
+  fn.signature === "list_organizer_payment_field_settings()"
+);
+assert.match(tranche43PaymentFields.sourceExcerpt, /is_enabled = true or private\.current_user_is_admin\(\)/i);
+const tranche43PaymentMethods = tranche43Triage.functions.find((fn) =>
+  fn.signature === "list_organizer_payment_methods()"
+);
+assert.match(tranche43PaymentMethods.sourceExcerpt, /is_active = true or private\.current_user_is_admin\(\)/i);
+
+const tranche43CertificateRetirement = readFileSync(
+  path.join(here, "../../supabase/migrations/20261123030000_stage7_revoke_legacy_certificate_verification_rpc.sql"),
+  "utf8",
+);
+const tranche43CertificateContract = readFileSync(
+  path.join(here, "./stage7-public-certificate-verification-rpc.contract.test.mjs"),
+  "utf8",
+);
+assert.match(tranche43CertificateRetirement, /84c0d4d474efa4077b1cdebd7f8503fb/);
+assert.match(tranche43CertificateRetirement,
+  /REVOKE EXECUTE ON FUNCTION public\.get_certificate_verification\(text\)\s+FROM PUBLIC, anon, authenticated/i);
+assert.match(tranche43CertificateContract, /certificate_verifications_public/);
+assert.match(tranche43CertificateContract, /no in-repository frontend\/Edge Function callers should remain/);
+
+const tranche43LegacyCollective = tranche43Triage.functions.find((fn) =>
+  fn.signature === "verify_collective_participant_access(text,text)"
+);
+assert.match(tranche43LegacyCollective.sourceExcerpt, /LEGACY_FLOW_DISABLED/);
+assert.equal(tranche43LegacyCollective.suggestedClassification, "deprecated_unused");
+
+assert.match(regression,
+  /public\.sync_competition_registration_status\('11111111-1111-4111-8111-111111111111'::uuid\)[\s\S]*?STAGE3_ANON_PUBLIC_COMPETITION_STATUS_SYNC_FAILED/);
+assert.match(regression,
+  /public\.sync_competition_registration_status\('22222222-2222-4222-8222-222222222222'::uuid\)[\s\S]*?STAGE3_ANON_PRIVATE_COMPETITION_STATUS_SYNC_ALLOWED/);
+
+
 console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
