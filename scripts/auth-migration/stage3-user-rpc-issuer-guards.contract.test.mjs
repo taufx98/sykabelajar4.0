@@ -578,6 +578,6 @@ for (const marker of [
 assert.match(supabaseClientSource, /function isAdminRequiredRpcError\(error: unknown\)/);
 assert.match(supabaseClientSource, /isAdminRequiredRpcError\(result\.error\)[\s\S]{0,180}probeOwners\.add\(rpcName\)/);
 assert.match(supabaseClientSource, /state\?\.status === 'PROBING'[\s\S]{0,260}claimRecovery\(client, rpcName\)/);
-assert.match(supabaseClientSource, /async function markRpcHealthy[\s\S]{0,900}finally \{ probeOwners\.delete\(rpcName\) \}/);
+assert.match(supabaseClientSource, /async function markRpcHealthy[\s\S]{0,900}finally \{ probeOwners\.delete\(rpcName\); \}/);
 
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper; global health mutations are Admin-only and user telemetry is caller-scoped and rate-limited.");
