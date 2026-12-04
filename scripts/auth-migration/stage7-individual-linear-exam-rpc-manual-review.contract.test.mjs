@@ -183,6 +183,7 @@ for (const previousReport of priorManualReports) {
 assert.match(prWorkflow, /stage7-individual-linear-exam-rpc-manual-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-individual-linear-exam-rpc-manual-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Run Stage 7 individual linear-exam owner boundary acceptance on disposable restore only/);
-assert.ok(gate.includes("197/202 exact signatures individually reviewed (five remain)"));
+assert.ok(gate.includes("202/202 exact signatures accepted (100%)"),
+  "Individual linear-exam review contract must track completed Stage 7 manual review.");
 
 console.log("Stage 7 individual linear-exam six-RPC manual review contract passed.");
