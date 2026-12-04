@@ -13,6 +13,7 @@ const issuer = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-D
 const supplemental = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const tranche37Review = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const supabaseClientSource = read("src/lib/supabase.ts");
 const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
 const aclRestoreGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
 const baselineMetadataVerifier = read("scripts/auth-migration/verify-stage3-baseline-metadata.mjs");
@@ -570,5 +571,12 @@ for (const marker of [
   "STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_NOT_ENFORCED",
   "STAGE7_TRANCHE44_ADMIN_RECOVERY_CLAIM_FAILED",
 ]) assert.ok(regression.includes(marker), "Tranche 44 health authorization regression missing " + marker);
+
+// Admin-only global health mutations must not prevent a non-Admin Better Auth
+// user from performing an isolated browser-local recovery probe.
+assert.match(supabaseClientSource, /function isAdminRequiredRpcError\(error: unknown\)/);
+assert.match(supabaseClientSource, /isAdminRequiredRpcError\(result\.error\)[\s\S]{0,180}probeOwners\.add\(rpcName\)/);
+assert.match(supabaseClientSource, /state\?\.status === 'PROBING'[\s\S]{0,260}claimRecovery\(client, rpcName\)/);
+assert.match(supabaseClientSource, /async function markRpcHealthy[\s\S]{0,900}finally \{ probeOwners\.delete\(rpcName\) \}/);
 
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper; global health mutations are Admin-only and user telemetry is caller-scoped and rate-limited.");
