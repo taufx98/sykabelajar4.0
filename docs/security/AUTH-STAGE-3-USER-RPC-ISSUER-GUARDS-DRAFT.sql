@@ -1268,7 +1268,7 @@ CREATE OR REPLACE FUNCTION public.claim_rpc_recovery(p_rpc_name text)
 AS $function$
 DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
   v_value jsonb;
   v_status text;
   v_version bigint;
@@ -1281,6 +1281,7 @@ BEGIN
   IF NOT private.current_user_is_admin() THEN
     RAISE EXCEPTION 'ADMIN_REQUIRED';
   END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(v_key, 0));
@@ -3399,7 +3400,7 @@ AS $function$
 DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
   v_value jsonb;
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
 BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
@@ -3409,6 +3410,7 @@ BEGIN
   IF NOT private.current_user_is_admin() THEN
     RAISE EXCEPTION 'ADMIN_REQUIRED';
   END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
   SELECT value INTO v_value FROM public.global_settings WHERE key=v_key FOR UPDATE;
   IF v_value IS NULL OR v_value->>'status' <> 'PROBING' THEN RETURN false; END IF;
@@ -3891,7 +3893,7 @@ DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
   v_code text := nullif(left(trim(coalesce(p_error_code,'')), 32), '');
   v_message text := nullif(left(trim(coalesce(p_error_message,'')), 1000), '');
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
   v_existing jsonb;
   v_existing_status text;
   v_existing_version bigint;
@@ -3904,6 +3906,7 @@ BEGIN
   IF NOT private.current_user_is_admin() THEN
     RAISE EXCEPTION 'ADMIN_REQUIRED';
   END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
   IF v_code IS NULL OR v_code !~ '^(42|53|54|57|58|XX|08)' THEN
     RETURN jsonb_build_object('status','IGNORED','reason','NON_GLOBAL_ERROR');
