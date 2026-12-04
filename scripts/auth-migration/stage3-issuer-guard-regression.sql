@@ -7831,7 +7831,7 @@ BEGIN
     SELECT 1 FROM private.organizer_access_codes c
     WHERE c.organizer_id=v_created.organizer_id
       AND c.code_hash IS NOT NULL
-      AND extensions.crypt(v_created.access_code,c.code_hash)=v_created.access_code
+      AND extensions.crypt(v_created.access_code,c.code_hash)=c.code_hash
       AND c.code_hash IS DISTINCT FROM v_created.access_code
   ) THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ACCESS_CODE_NOT_HASHED';
