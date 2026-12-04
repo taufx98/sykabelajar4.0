@@ -69,7 +69,7 @@ BEGIN
   WHERE p.oid=v_oid;
 
   IF v_source_md5 IS DISTINCT FROM 'f64e8a3c50c53304529fe6a6c1357a16'
-     OR v_definition_md5 IS DISTINCT FROM '1c66130eebf56e2e3251f6691a02c1f1'
+     OR v_definition_md5 IS DISTINCT FROM '1c66130fa43ce4f9014016ae910c0da9'
      OR v_owner IS DISTINCT FROM 'postgres'
      OR v_security_definer IS DISTINCT FROM TRUE
      OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
