@@ -699,6 +699,17 @@ The final five signatures in the immutable 202-function inventory are recorded i
 
 The four diagnostic RPCs can mutate global backend state even when called by an otherwise valid Better Auth user. `report_rpc_failure(text,text,text)` can block a caller-selected RPC circuit, `mark_rpc_healthy(text)` can clear a global PROBING state without a server-owned probe lease, and `report_system_error(...)` can mutate deduplicated global error groups by a caller-supplied fingerprint. Issuer validation alone is not sufficient authorization for these global effects. Their current callers are frontend/session code; Tranche 44 does not restrict them to service_role or make an untested UI change. This risk remains a **Production release/activation blocker** until a tested trusted-server or equivalent authorization design is implemented.
 
+### Remediation draft — 4 December 2026
+
+The separate branch `fix/stage7-tranche44-health-rpc-admin-boundary` now contains a proposed mitigation, pending independent CI and disposable-runtime verification:
+
+- Three global circuit-breaker mutations are Admin-only after the Better Auth issuer check.
+- Non-Admin browser clients retain local-only probing/recovery when the Admin guard returns `ADMIN_REQUIRED`; they do not mutate the shared `global_settings` row.
+- User error telemetry remains supported but is keyed to the caller UUID, cannot escalate severity to `critical`, and is capped at 20 new groups per user per 10 minutes.
+- Rollback-only tests cover Admin success, student denial/no global mutation, isolated fingerprints, severity capping, and rate limiting.
+
+Do not clear this blocker or increase the 197/202 manual-review count until the mitigation's exact PR head passes Auth Schema PR Contracts, Auth Worker CI, Supabase Local Auth Claims CI, and an exact-merge protected 90/90 schema-only disposable baseline. No Production DDL/DML, deployment, DNS or secrets are part of this draft.
+
 Telegram phone verification also remains disabled until BotFather OIDC credentials, callback registration and hosted acceptance are complete. No Worker secret/configuration or route activation was changed by Tranche 44. Production DB2 remains **NO-GO**.
 
 
