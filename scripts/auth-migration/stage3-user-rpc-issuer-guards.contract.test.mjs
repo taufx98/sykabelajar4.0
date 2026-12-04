@@ -547,6 +547,9 @@ for (const name of ["claim_rpc_recovery", "mark_rpc_healthy", "report_rpc_failur
     name + " must verify the Better Auth issuer before resolving auth.uid()");
   assert.ok(adminPosition > uidPosition && adminPosition < firstMutation,
     name + " must require the Admin role before any circuit-breaker state access/mutation");
+  const runtimeVersionPosition = definition.indexOf("private.rpc_runtime_version()");
+  assert.ok(runtimeVersionPosition > adminPosition,
+    name + " must not read backend runtime state before the Admin authorization check");
   assert.match(definition, /RAISE EXCEPTION 'ADMIN_REQUIRED'/,
     name + " must fail closed for non-Admin Better Auth callers");
 }
@@ -579,5 +582,11 @@ assert.match(supabaseClientSource, /function isAdminRequiredRpcError\(error: unk
 assert.match(supabaseClientSource, /isAdminRequiredRpcError\(result\.error\)[\s\S]{0,180}probeOwners\.add\(rpcName\)/);
 assert.match(supabaseClientSource, /state\?\.status === 'PROBING'[\s\S]{0,260}claimRecovery\(client, rpcName\)/);
 assert.match(supabaseClientSource, /async function markRpcHealthy[\s\S]{0,900}finally \{ probeOwners\.delete\(rpcName\); \}/);
+assert.match(supabaseClientSource, /async function reportRpcFailure[\s\S]{0,220}Promise<boolean>/,
+  "global report result must distinguish an Admin-persisted circuit block from local-only failure state");
+assert.match(supabaseClientSource, /const persistedGlobalBlock = await reportRpcFailure\(client, rpcName, result\.error\)[\s\S]{0,500}status: persistedGlobalBlock \? 'BLOCKED' : 'RECOVERY_PENDING'/,
+  "non-Admin global failures must remain locally recoverable instead of blocking the user until a backend-version bump");
+assert.match(supabaseClientSource, /state\?\.status === 'RECOVERY_PENDING'[\s\S]{0,240}claimRecovery\(client, rpcName\)/,
+  "RECOVERY_PENDING must enter the local-only probe path when global mutation is Admin-only");
 
 console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper; global health mutations are Admin-only and user telemetry is caller-scoped and rate-limited.");
