@@ -1,7 +1,7 @@
 # Stage 7 SECURITY DEFINER review — Tranche 44
 
 Date: 3 December 2026  
-Status: **Accepted 4 December 2026 — all five exact signatures passed required CI and the exact-merge protected 90/90 disposable baseline. Cumulative manual review: 202/202 (100%). The RPC-health authorization risk is resolved in the reviewed draft and regression. Production activation remains NO-GO pending Telegram phone-verification prerequisites and explicit cutover approval.**  
+Status: **Accepted 4 December 2026 — all five exact signatures passed required CI and the exact-merge protected 90/90 disposable baseline. Cumulative manual review: 202/202 (100%). The RPC-health authorization risk is resolved in the reviewed draft and regression. Production activation remains NO-GO pending owner-approved cutover and remaining identity/email provisioning prerequisites. Google/Gmail and GitHub are the only social sign-in methods; Telegram is not a login provider.**  
 Immutable inventory: 21 November 2026, 202 exact Production signatures.  
 Cumulative accepted manual review is **202/202 (100%)** following the exact-merge acceptance recorded below.
 
@@ -105,4 +105,4 @@ The RPC-health mitigation is accepted at the reviewed code and disposable-runtim
 
 Therefore the cumulative unique manual security-definer review is **202/202 (100%)**. Earlier entries in this report describe the pending state before the 4 December run and are retained as historical records.
 
-Production activation is still **NO-GO**. Telegram phone verification remains disabled pending BotFather OIDC credentials, callback registration and hosted callback/consent acceptance, and Production cutover still requires explicit approval. The final activation manifest remains `status: blocked`; its `reviewedAuthenticatedFunctionCount: 0` is deliberately not changed by this manual review. No Production DDL/DML, grant, policy, role, account or application-row change was made. No Worker deployment, DNS change or secret update was performed.
+Production activation is still **NO-GO** pending explicit cutover approval and the remaining identity/email provisioning prerequisites. The only social sign-in providers are Google/Gmail and GitHub; Telegram is not a login option. Telegram OIDC is a separate phone-verification flow and is not required for users to sign in. The existing `create_organizer(text,text)` contract still requires a verified phone in `private.app_users`, so creating organizer accounts remains dependent on a separate approved phone-proof method. The final activation manifest remains `status: blocked`; its `reviewedAuthenticatedFunctionCount: 0` is deliberately not changed by this manual review. No Production DDL/DML, grant, policy, role, account or application-row change was made. No Worker deployment, DNS change or secret update was performed.
