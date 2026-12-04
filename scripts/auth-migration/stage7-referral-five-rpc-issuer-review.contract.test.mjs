@@ -187,7 +187,8 @@ for (const previousReport of priorManualReports) {
   }
 }
 
-assert.ok(gate.includes("197/202 exact signatures individually reviewed (five remain)"));
+assert.ok(gate.includes("202/202 exact signatures accepted (100%)"),
+  "Referral issuer review contract must track the completed Tranche 44 manual review.");
 assert.match(prWorkflow, /stage7-referral-five-rpc-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-referral-five-rpc-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Test Stage 7 five referral RPC issuer boundaries/);
