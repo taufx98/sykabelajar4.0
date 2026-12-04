@@ -2013,6 +2013,30 @@ VALUES
   ('__rpc_health:stage7_tranche44_student_failure',
    jsonb_build_object('status','OPEN','backend_version',1));
 
+-- Privileged read-only inspectors let this rollback-only regression verify
+-- protected global state without granting authenticated users table SELECT.
+CREATE FUNCTION pg_temp.stage7_tranche44_read_health_state(p_key text)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT gs.value FROM public.global_settings AS gs WHERE gs.key = p_key
+$function$;
+GRANT EXECUTE ON FUNCTION pg_temp.stage7_tranche44_read_health_state(text) TO authenticated;
+
+CREATE FUNCTION pg_temp.stage7_tranche44_read_error_event(p_id uuid)
+RETURNS TABLE(user_id uuid,severity text,occurrence_count integer,fingerprint text)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT e.user_id,e.severity,e.occurrence_count,e.fingerprint
+  FROM public.system_error_events AS e
+  WHERE e.id = p_id
+$function$;
+GRANT EXECUTE ON FUNCTION pg_temp.stage7_tranche44_read_error_event(uuid) TO authenticated;
+
 DO $stage3_exam_start_active_attempt_fixture_preflight$
 BEGIN
   -- Check the active attempt while this rollback-only regression is still
@@ -3301,18 +3325,14 @@ BEGIN
   IF public.claim_rpc_recovery('stage7_tranche44_admin_probe') IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_RECOVERY_CLAIM_FAILED';
   END IF;
-  SELECT value INTO v_health_value
-  FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_admin_probe';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_admin_probe');
   IF v_health_value->>'status' IS DISTINCT FROM 'PROBING' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_RECOVERY_NOT_PROBING:%',v_health_value;
   END IF;
   IF public.mark_rpc_healthy('stage7_tranche44_admin_probe') IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_HEALTHY_MARK_FAILED';
   END IF;
-  SELECT value INTO v_health_value
-  FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_admin_probe';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_admin_probe');
   IF v_health_value->>'status' IS DISTINCT FROM 'OPEN' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_HEALTHY_MARK_NOT_OPEN:%',v_health_value;
   END IF;
@@ -3323,9 +3343,7 @@ BEGIN
   IF v_result->>'status' IS DISTINCT FROM 'BLOCKED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_FAILURE_REPORT_FAILED:%',v_result;
   END IF;
-  SELECT value INTO v_health_value
-  FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_admin_failure';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_admin_failure');
   IF v_health_value->>'status' IS DISTINCT FROM 'BLOCKED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_FAILURE_REPORT_NOT_BLOCKED:%',v_health_value;
   END IF;
@@ -3376,8 +3394,7 @@ BEGIN
   IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
   END IF;
-  SELECT value INTO v_health_value FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_student_claim';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_student_claim');
   IF v_health_value->>'status' IS DISTINCT FROM 'BLOCKED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_MUTATED_STATE:%',v_health_value;
   END IF;
@@ -3391,8 +3408,7 @@ BEGIN
   IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
   END IF;
-  SELECT value INTO v_health_value FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_student_mark';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_student_mark');
   IF v_health_value->>'status' IS DISTINCT FROM 'PROBING' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_MUTATED_STATE:%',v_health_value;
   END IF;
@@ -3408,8 +3424,7 @@ BEGIN
   IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_FAILURE_REPORT_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
   END IF;
-  SELECT value INTO v_health_value FROM public.global_settings
-  WHERE key='__rpc_health:stage7_tranche44_student_failure';
+  v_health_value := pg_temp.stage7_tranche44_read_health_state('__rpc_health:stage7_tranche44_student_failure');
   IF v_health_value->>'status' IS DISTINCT FROM 'OPEN' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_FAILURE_REPORT_MUTATED_STATE:%',v_health_value;
   END IF;
@@ -3428,7 +3443,14 @@ BEGIN
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc:stage7-tranche44-shared-fingerprint'
   );
   SELECT user_id,severity,occurrence_count INTO v_event_user,v_event_severity,v_event_occurrences
-  FROM public.system_error_events WHERE id=v_student_error_id;
+  FROM pg_temp.stage7_tranche44_read_error_event(v_student_error_id);
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_temp.stage7_tranche44_read_error_event(v_student_error_id) AS event
+    WHERE event.fingerprint = v_student_fingerprint
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_SYSTEM_ERROR_FINGERPRINT_NOT_SCOPED';
+  END IF;
   IF v_event_user IS DISTINCT FROM 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
      OR v_event_severity IS DISTINCT FROM 'error'
      OR v_event_occurrences IS DISTINCT FROM 1 THEN
@@ -3436,10 +3458,10 @@ BEGIN
       v_event_user,v_event_severity,v_event_occurrences;
   END IF;
   SELECT user_id,occurrence_count INTO v_event_user,v_event_occurrences
-  FROM public.system_error_events WHERE id=v_admin_error_id;
+  FROM pg_temp.stage7_tranche44_read_error_event(v_admin_error_id);
   IF v_event_user IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
      OR v_event_occurrences IS DISTINCT FROM 1 THEN
-    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_REWRROTE_ADMIN_INCIDENT:%:%',
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_REWROTE_ADMIN_INCIDENT:%:%',
       v_event_user,v_event_occurrences;
   END IF;
 
