@@ -1268,7 +1268,7 @@ CREATE OR REPLACE FUNCTION public.claim_rpc_recovery(p_rpc_name text)
 AS $function$
 DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
   v_value jsonb;
   v_status text;
   v_version bigint;
@@ -1278,6 +1278,10 @@ BEGIN
   END IF;
 
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  IF NOT private.current_user_is_admin() THEN
+    RAISE EXCEPTION 'ADMIN_REQUIRED';
+  END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended(v_key, 0));
@@ -3396,13 +3400,17 @@ AS $function$
 DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
   v_value jsonb;
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
 BEGIN
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
   END IF;
 
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  IF NOT private.current_user_is_admin() THEN
+    RAISE EXCEPTION 'ADMIN_REQUIRED';
+  END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
   SELECT value INTO v_value FROM public.global_settings WHERE key=v_key FOR UPDATE;
   IF v_value IS NULL OR v_value->>'status' <> 'PROBING' THEN RETURN false; END IF;
@@ -3885,7 +3893,7 @@ DECLARE
   v_key text := '__rpc_health:' || lower(trim(coalesce(p_rpc_name,'')));
   v_code text := nullif(left(trim(coalesce(p_error_code,'')), 32), '');
   v_message text := nullif(left(trim(coalesce(p_error_message,'')), 1000), '');
-  v_runtime bigint := private.rpc_runtime_version();
+  v_runtime bigint;
   v_existing jsonb;
   v_existing_status text;
   v_existing_version bigint;
@@ -3895,6 +3903,10 @@ BEGIN
   END IF;
 
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED'; END IF;
+  IF NOT private.current_user_is_admin() THEN
+    RAISE EXCEPTION 'ADMIN_REQUIRED';
+  END IF;
+  v_runtime := private.rpc_runtime_version();
   IF p_rpc_name IS NULL OR p_rpc_name !~ '^[a-zA-Z0-9_]{1,120}$' THEN RAISE EXCEPTION 'INVALID_RPC_NAME'; END IF;
   IF v_code IS NULL OR v_code !~ '^(42|53|54|57|58|XX|08)' THEN
     RETURN jsonb_build_object('status','IGNORED','reason','NON_GLOBAL_ERROR');
@@ -3947,6 +3959,8 @@ declare
   v_context jsonb := case when jsonb_typeof(coalesce(p_context, '{}'::jsonb)) = 'object' then p_context else '{}'::jsonb end;
   v_id uuid;
   v_existing_status text;
+  v_is_admin boolean;
+  v_recent_count integer := 0;
 begin
   IF NOT private.current_user_is_better_auth() THEN
     RAISE EXCEPTION 'BETTER_AUTH_ISSUER_REQUIRED';
@@ -3955,12 +3969,34 @@ begin
   v_uid := auth.uid();
 
   if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
+  v_is_admin := private.current_user_is_admin();
   if v_source not in ('rpc','realtime','edge_function','cloudinary','frontend','network','database','other') then v_source := 'other'; end if;
   if v_severity not in ('info','warning','error','critical') then v_severity := 'error'; end if;
   if v_message is null then v_message := 'Unknown system error'; end if;
 
+  -- Non-admin clients may submit telemetry, but they cannot modify another
+  -- user's global incident group or raise its severity to CRITICAL.
+  -- Their dedupe key is scoped to their Better Auth UUID.
+  IF NOT v_is_admin THEN
+    IF v_severity = 'critical' THEN
+      v_severity := 'error';
+    END IF;
+    v_fingerprint := pg_catalog.md5(
+      v_uid::text || ':' || coalesce(
+        v_fingerprint,
+        v_source || ':' || coalesce(v_code, '') || ':' || v_message
+      )
+    );
+  END IF;
+
   if v_fingerprint is not null then
-    perform pg_advisory_xact_lock(hashtextextended(v_fingerprint, 0));
+    perform pg_advisory_xact_lock(hashtextextended(
+      CASE WHEN v_is_admin
+        THEN 'system-error:' || v_fingerprint
+        ELSE 'system-error-user:' || v_uid::text || ':' || v_fingerprint
+      END,
+      0
+    ));
   end if;
 
   select id, status into v_id, v_existing_status
@@ -3968,6 +4004,7 @@ begin
   where fingerprint = v_fingerprint
     and v_fingerprint is not null
     and status in ('new','investigating')
+    and (v_is_admin OR user_id = v_uid)
   order by last_seen_at desc
   limit 1
   for update;
@@ -3990,6 +4027,17 @@ begin
      where id = v_id;
     return jsonb_build_object('ok', true, 'id', v_id, 'grouped', true);
   end if;
+
+  IF NOT v_is_admin THEN
+    SELECT count(*) INTO v_recent_count
+    FROM public.system_error_events
+    WHERE user_id = v_uid
+      AND first_seen_at >= now() - interval '10 minutes';
+
+    IF v_recent_count >= 20 THEN
+      RETURN jsonb_build_object('ok', false, 'reason', 'RATE_LIMITED');
+    END IF;
+  END IF;
 
   insert into public.system_error_events(
     source, severity, error_code, error_message, context, user_id, path, fingerprint,

@@ -49,6 +49,17 @@ The four RPCs now remain explicitly classified as Better Auth **user-session dia
 
 This tranche does **not** silently solve that broader global-state authorization problem or change these RPCs to service-role-only, because their current callers are frontend session code. Keep the global Stage 7 release/activation gate **BLOCKED** until a separately tested design binds those mutations to trusted server-side evidence (or another explicitly reviewed authorization model) without breaking frontend error recovery. Do not count issuer-guard presence alone as sufficient authorization evidence.
 
+### Separate RPC-health authorization remediation — 4 December 2026
+
+A separate Stage 7 remediation draft now addresses the global-state risk while retaining browser recovery for ordinary users:
+
+- `claim_rpc_recovery(text)`, `mark_rpc_healthy(text)`, and `report_rpc_failure(text,text,text)` require the Better Auth issuer and active Admin role before reading or changing global circuit-breaker state.
+- A non-Admin Better Auth browser that receives `ADMIN_REQUIRED` performs a local-only recovery probe. It can use the RPC after a successful probe and clear its local circuit state, but cannot claim or clear the shared global circuit. Admin global state remains authoritative. A global failure that the browser cannot persist is stored locally as `RECOVERY_PENDING`, so the next call attempts that local probe instead of remaining blocked for the full backend version. `rpc_runtime_version()` is evaluated only after the Admin authorization check.
+- `report_system_error(...)` remains available for user telemetry. Non-Admin fingerprints are namespaced by `auth.uid()`, updates are restricted to that caller's own event rows, `critical` is capped to `error`, and creation of new groups is limited to 20 per user per 10 minutes.
+- The disposable regression adds Admin-positive checks, non-Admin global-state denial, per-user fingerprint isolation, severity capping, and rate-limit assertions. Temporary privileged readers verify protected rows without broadening application table access.
+
+This is a **draft under CI and protected-baseline validation**, not an accepted signature or a production change. Accepted manual review remains **197/202 (97.5%); five remain**. The global Stage 7 activation gate remains blocked until the exact-merge 90-step disposable baseline and all PR checks pass. Production DB2 remains **NO-GO**.
+
 ## Disposable regression and acceptance
 
 The rollback-only Stage 3 regression adds synthetic identities for:

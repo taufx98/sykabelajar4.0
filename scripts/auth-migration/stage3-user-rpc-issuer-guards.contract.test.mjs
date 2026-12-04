@@ -13,6 +13,7 @@ const issuer = read("docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-D
 const supplemental = read("docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql");
 const tranche37Review = read("docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-37-2026-12-01.md");
 const regression = read("scripts/auth-migration/stage3-issuer-guard-regression.sql");
+const supabaseClientSource = read("src/lib/supabase.ts");
 const baselineMetadata = read("scripts/auth-migration/stage3-baseline-metadata.sql");
 const aclRestoreGenerator = read("scripts/auth-migration/generate-stage3-function-acl-restore.mjs");
 const baselineMetadataVerifier = read("scripts/auth-migration/verify-stage3-baseline-metadata.mjs");
@@ -528,4 +529,64 @@ assert.ok(issuerBeforeIdentityTargets.some(([name]) => name === "report_system_e
 assert.ok(regression.includes("'public.report_system_error(text,text,text,text,jsonb,text,text)'"),
   "Trusted-issuer runtime matrix missing report_system_error");
 
-console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper and are covered by legacy-denial/Better Auth-acceptance fixtures.");
+// Three global circuit-breaker mutations require the shared, issuer-gated Admin
+// role helper before any lock or global_settings state change.
+for (const name of ["claim_rpc_recovery", "mark_rpc_healthy", "report_rpc_failure"]) {
+  const definition = definitionsFor(supplemental, name)[0] ?? "";
+  const issuerPosition = definition.indexOf("private.current_user_is_better_auth()");
+  const uidPosition = definition.indexOf("auth.uid()");
+  const adminPosition = definition.indexOf("private.current_user_is_admin()");
+  const mutationPositions = [
+    definition.indexOf("pg_advisory_xact_lock"),
+    definition.indexOf("UPDATE public.global_settings"),
+    definition.indexOf("INSERT INTO public.global_settings"),
+    definition.indexOf("SELECT value INTO v_value FROM public.global_settings"),
+  ].filter((position) => position >= 0);
+  const firstMutation = Math.min(...mutationPositions);
+  assert.ok(issuerPosition >= 0 && uidPosition > issuerPosition,
+    name + " must verify the Better Auth issuer before resolving auth.uid()");
+  assert.ok(adminPosition > uidPosition && adminPosition < firstMutation,
+    name + " must require the Admin role before any circuit-breaker state access/mutation");
+  const runtimeVersionPosition = definition.indexOf("private.rpc_runtime_version()");
+  assert.ok(runtimeVersionPosition > adminPosition,
+    name + " must not read backend runtime state before the Admin authorization check");
+  assert.match(definition, /RAISE EXCEPTION 'ADMIN_REQUIRED'/,
+    name + " must fail closed for non-Admin Better Auth callers");
+}
+
+// Error reporting remains available to users, but each non-Admin can only
+// update their own fingerprint namespace, cannot claim CRITICAL severity,
+// and is rate-limited when creating new incident groups.
+const reportSystemErrorDefinition = definitionsFor(supplemental, "report_system_error")[0] ?? "";
+assert.ok(reportSystemErrorDefinition, "missing report_system_error replacement");
+assert.match(reportSystemErrorDefinition, /v_is_admin\s*:=\s*private\.current_user_is_admin\(\)/);
+assert.match(reportSystemErrorDefinition, /v_severity\s*=\s*'critical'[\s\S]{0,100}v_severity\s*:=\s*'error'/i);
+assert.match(reportSystemErrorDefinition, /v_fingerprint\s*:=\s*pg_catalog\.md5\([\s\S]{0,220}v_uid::text/i);
+assert.match(reportSystemErrorDefinition, /AND\s*\(v_is_admin\s+OR\s+user_id\s*=\s*v_uid\)/i);
+assert.match(reportSystemErrorDefinition, /v_recent_count\s*>?=\s*20/);
+assert.match(reportSystemErrorDefinition, /first_seen_at\s*>=\s*now\(\)\s*-\s*interval\s+'10 minutes'/);
+for (const marker of [
+  "STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_ALLOWED",
+  "STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_ALLOWED",
+  "STAGE7_TRANCHE44_NON_ADMIN_FAILURE_REPORT_ALLOWED",
+  "STAGE7_TRANCHE44_NON_ADMIN_SYSTEM_ERROR_NOT_SCOPED",
+  "STAGE7_TRANCHE44_NON_ADMIN_REWROTE_ADMIN_INCIDENT",
+  "STAGE7_TRANCHE44_NON_ADMIN_SYSTEM_ERROR_FINGERPRINT_NOT_SCOPED",
+  "STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_NOT_ENFORCED",
+  "STAGE7_TRANCHE44_ADMIN_RECOVERY_CLAIM_FAILED",
+]) assert.ok(regression.includes(marker), "Tranche 44 health authorization regression missing " + marker);
+
+// Admin-only global health mutations must not prevent a non-Admin Better Auth
+// user from performing an isolated browser-local recovery probe.
+assert.match(supabaseClientSource, /function isAdminRequiredRpcError\(error: unknown\)/);
+assert.match(supabaseClientSource, /isAdminRequiredRpcError\(result\.error\)[\s\S]{0,180}probeOwners\.add\(rpcName\)/);
+assert.match(supabaseClientSource, /state\?\.status === 'PROBING'[\s\S]{0,260}claimRecovery\(client, rpcName\)/);
+assert.match(supabaseClientSource, /async function markRpcHealthy[\s\S]{0,900}finally \{ probeOwners\.delete\(rpcName\); \}/);
+assert.match(supabaseClientSource, /async function reportRpcFailure[\s\S]{0,220}Promise<boolean>/,
+  "global report result must distinguish an Admin-persisted circuit block from local-only failure state");
+assert.match(supabaseClientSource, /const persistedGlobalBlock = await reportRpcFailure\(client, rpcName, result\.error\)[\s\S]{0,500}status: persistedGlobalBlock \? 'BLOCKED' : 'RECOVERY_PENDING'/,
+  "non-Admin global failures must remain locally recoverable instead of blocking the user until a backend-version bump");
+assert.match(supabaseClientSource, /state\?\.status === 'RECOVERY_PENDING'[\s\S]{0,240}claimRecovery\(client, rpcName\)/,
+  "RECOVERY_PENDING must enter the local-only probe path when global mutation is Admin-only");
+
+console.log("Stage 3 issuer contract passed: 68 user-bound SECURITY DEFINER signatures use the Better Auth identity helper; global health mutations are Admin-only and user telemetry is caller-scoped and rate-limited.");

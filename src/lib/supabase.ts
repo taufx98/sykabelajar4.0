@@ -256,17 +256,27 @@ export function stopRpcHealthRealtime() {
   rpcHealthConsecutiveFailures = 0;
 }
 
-async function reportRpcFailure(client: SupabaseClient, rpcName: string, error: unknown) {
-  if (failureReportsInFlight.has(rpcName)) return;
+async function reportRpcFailure(client: SupabaseClient, rpcName: string, error: unknown): Promise<boolean> {
+  if (failureReportsInFlight.has(rpcName)) return false;
   failureReportsInFlight.add(rpcName);
   const normalized = normalizeRpcError(error);
   if (rpcName !== ERROR_REPORT_RPC) reportSystemError({ source: 'rpc', error: normalized, severity: isGlobalServerError(normalized) ? 'critical' : 'error', context: { rpc_name: rpcName } });
   try {
     const existing = rpcHealthCache[rpcName];
-    if (existing?.status === 'BLOCKED' && existing.backend_version === runtimeVersion) return;
+    if (existing?.status === 'BLOCKED' && existing.backend_version === runtimeVersion) return true;
     const result = await (client as any).rpc('report_rpc_failure', { p_rpc_name: rpcName, p_error_code: normalized.code ?? null, p_error_message: normalized.message ?? null });
-    if (!result?.error && result?.data) applyHealthRow(`${RPC_HEALTH_PREFIX}${rpcName}`, result.data);
+    if (result?.error || !result?.data) return false;
+    applyHealthRow(`${RPC_HEALTH_PREFIX}${rpcName}`, result.data);
+    return rpcHealthCache[rpcName]?.status === 'BLOCKED';
+  } catch {
+    return false;
   } finally { failureReportsInFlight.delete(rpcName); }
+}
+
+function isAdminRequiredRpcError(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const message = 'message' in error ? String((error as { message?: unknown }).message ?? '') : '';
+  return message.trim().toUpperCase() === 'ADMIN_REQUIRED';
 }
 
 async function claimRecovery(client: SupabaseClient, rpcName: string) {
@@ -275,17 +285,39 @@ async function claimRecovery(client: SupabaseClient, rpcName: string) {
   const request = (async () => {
     try {
       const result = await (client as any).rpc('claim_rpc_recovery', { p_rpc_name: rpcName });
-      const claimed = Boolean(result?.data) && !result?.error;
+      if (result?.error) {
+        // Global circuit state is Admin-only. A normal Better Auth user still
+        // gets an isolated local probe so recovery is not blocked for students.
+        if (!isAdminRequiredRpcError(result.error)) return false;
+        probeOwners.add(rpcName);
+        return true;
+      }
+      const claimed = Boolean(result?.data);
       if (claimed) probeOwners.add(rpcName);
       return claimed;
-    } catch { return false; } finally { probeClaimsInFlight.delete(rpcName); }
+    } catch (error) {
+      if (isAdminRequiredRpcError(error)) {
+        probeOwners.add(rpcName);
+        return true;
+      }
+      return false;
+    } finally { probeClaimsInFlight.delete(rpcName); }
   })();
   probeClaimsInFlight.set(rpcName, request);
   return request;
 }
 
 async function markRpcHealthy(client: SupabaseClient, rpcName: string) {
-  try { await (client as any).rpc('mark_rpc_healthy', { p_rpc_name: rpcName }); } finally { probeOwners.delete(rpcName); }
+  try {
+    const result = await (client as any).rpc('mark_rpc_healthy', { p_rpc_name: rpcName });
+    // For non-Admins, this is expected after a successful browser-local probe:
+    // clear local ownership while leaving the global Admin-controlled row alone.
+    if (result?.error && !isAdminRequiredRpcError(result.error)) {
+      // Health bookkeeping must not turn a successful application RPC into a failure.
+    }
+  } catch {
+    // Health bookkeeping must not turn a successful application RPC into a failure.
+  } finally { probeOwners.delete(rpcName); }
 }
 
 async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: string, ...args: any[]) {
@@ -297,7 +329,13 @@ async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: s
     const claimed = await claimRecovery(client, rpcName);
     if (!claimed && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
     probing = true;
-  } else if (state?.status === 'PROBING' && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
+  } else if (state?.status === 'PROBING' && !probeOwners.has(rpcName)) {
+    // A previous Admin may have left a global PROBING lease behind. Let
+    // ordinary users perform a local-only probe; they cannot change the row.
+    const claimed = await claimRecovery(client, rpcName);
+    if (!claimed && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
+    probing = true;
+  }
 
   let result: any;
   try { result = await (client as any).rpc(rpcName, ...args); } catch (error) { result = { data: null, error }; }
@@ -308,8 +346,14 @@ async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: s
   if (rpcName !== ERROR_REPORT_RPC) reportSystemError({ source: 'rpc', error: result.error, severity: isGlobalServerError(result.error) ? 'critical' : 'error', context: { rpc_name: rpcName } });
   if (isGlobalServerError(result.error)) {
     const normalized = normalizeRpcError(result.error);
-    rpcHealthCache[rpcName] = { status: 'BLOCKED', backend_version: runtimeVersion, error_code: normalized.code ?? null, error_message: normalized.message ?? null, failed_at: new Date().toISOString() };
-    await reportRpcFailure(client, rpcName, result.error);
+    const persistedGlobalBlock = await reportRpcFailure(client, rpcName, result.error);
+    rpcHealthCache[rpcName] = {
+      status: persistedGlobalBlock ? 'BLOCKED' : 'RECOVERY_PENDING',
+      backend_version: runtimeVersion,
+      error_code: normalized.code ?? null,
+      error_message: normalized.message ?? null,
+      failed_at: new Date().toISOString(),
+    };
     probeOwners.delete(rpcName);
     return result;
   }
