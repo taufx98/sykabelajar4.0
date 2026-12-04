@@ -1614,7 +1614,8 @@ for (const marker of [
   "78/202 exact signatures; 124 remain",
   "Production DB2 remains **NO-GO**",
 ]) assert.ok(tranche16AcceptedReport.includes(marker), "Tranche 16 accepted-review report missing " + marker);
-assert.ok(securityDefinerGate.includes("197/202 exact signatures individually reviewed (five remain)"));
+assert.ok(securityDefinerGate.includes("202/202 exact signatures accepted (100%)"),
+  "Stage 3 security-definer contract must track the completed Tranche 44 manual review.");
 assert.match(securityDefinerGate, /Cumulative accepted unique manual review: 106\/202 exact signatures; 96 remain/);
 for (const marker of [
   "get_platform_stats()",

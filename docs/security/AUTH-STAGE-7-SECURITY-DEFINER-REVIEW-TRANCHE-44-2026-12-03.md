@@ -1,9 +1,9 @@
 # Stage 7 SECURITY DEFINER review — Tranche 44
 
 Date: 3 December 2026  
-Status: **Five exact signatures source/ACL reviewed; pending PR CI and exact-merge protected baseline. The four global RPC-health mutations also carry a separate authorization-risk hold.**  
+Status: **Accepted 4 December 2026 — all five exact signatures passed required CI and the exact-merge protected 90/90 disposable baseline. Cumulative manual review: 202/202 (100%). The RPC-health authorization risk is resolved in the reviewed draft and regression. Production activation remains NO-GO pending Telegram phone-verification prerequisites and explicit cutover approval.**  
 Immutable inventory: 21 November 2026, 202 exact Production signatures.  
-Cumulative accepted manual review remains **197/202 (97.5%); five remain** until the five signatures pass the exact-merge disposable baseline and the residual RPC-health risk receives a safe disposition.
+Cumulative accepted manual review is **202/202 (100%)** following the exact-merge acceptance recorded below.
 
 ## Production catalog evidence (read-only)
 
@@ -90,3 +90,19 @@ The fail-closed correction separates the two stages: the identity-root draft now
 Protected baseline [#47144615497](https://github.com/taufx98/sykabelajar4.0/actions/runs/47144615497) completed with a failure at step 49 while applying the Stage 3 SECURITY DEFINER draft to the disposable restore. The identity-root draft had already replaced `create_organizer(text,text)` at step 48; step 49 incorrectly compared that intermediate function to the original Production hash. The observed intermediate metadata was `prosrc=0899d3b1e82956f67c2cdfb0f5a6e5e9`, `pg_get_functiondef=bdcda01eebf56e2e3251f6691a02c1f1`, `search_path=""`, owner postgres, SECURITY DEFINER, exact three-role ACL.
 
 The correction moves the immutable Production source/definition/metadata/ACL preflight (`c9a87e60225fb902882bbc19db568eda` / `9a66b8c115b6e490a0d3d8486101ba7f`) into the identity-root draft **before** that draft replaces the function. The later issuer-guard draft now has a separate post-identity-root preflight pinned to the exact intermediate hashes and metadata observed in the disposable restore. The final Better Auth issuer-first replacement/postflight remains unchanged. PR #423 covers this sequencing correction and its static contract assertions; a new exact-merge protected baseline is required. Tranche 44 stays pending; accepted review remains **197/202 (97.5%); five remain**. Production DB2 remains **NO-GO**; no Production DDL/DML or grants were applied.
+
+
+## Final protected acceptance — 4 December 2026
+
+The five signatures in this tranche are **accepted**. Protected Auth Production Schema Baseline [#47341150315](https://github.com/taufx98/sykabelajar4.0/actions/runs/47341150315) passed **90/90 steps** on exact merge commit `db8eced219601ffcbd8f5137a64cd8cd65f9fd37`. The run passed the schema-only Production export and isolated PostgreSQL 17.6 restore; confirmed zero imported Auth/profile rows and exact 69-FK catalog parity; applied the identity-root, issuer-guard and SECURITY DEFINER drafts to the disposable restore; passed `create_organizer(text,text)` preflight/postflight and the Stage 3 trusted-issuer runtime regression; then passed downstream RLS, portal, rollback, local Edge integration and cleanup steps.
+
+Supporting checks on the same release state:
+- Supabase Local Auth Claims CI [#47341150493](https://github.com/taufx98/sykabelajar4.0/actions/runs/47341150493): **23/23 passed** on the exact merge commit.
+- Auth Worker CI [#47340856672](https://github.com/taufx98/sykabelajar4.0/actions/runs/47340856672): all Worker tests, D1 migrations, OIDC/JWKS smoke test, Worker dry-run, dependency audit, frontend lint/typecheck/build passed. This check ran after the Worker dependency fix; the subsequent Tranche 44 test-only RLS counter correction did not change Worker source.
+- Cloudflare staging preflight [#47340856807](https://github.com/taufx98/sykabelajar4.0/actions/runs/47340856807): read-only checks passed; no deploy or secret values were accessed.
+
+The RPC-health mitigation is accepted at the reviewed code and disposable-runtime level. Three global circuit-breaker mutations require the Better Auth issuer and active Admin before reading or modifying shared health state. Non-Admin browser recovery uses local-only state. User error telemetry remains available with per-user fingerprints, caller-owned updates, severity capped at `error`, and a limit of 20 new groups per user per 10 minutes. The disposable regression proves Admin-positive paths, non-Admin denial without global mutation, per-user isolation, severity capping and rate limiting. The temporary SECURITY DEFINER test counter is scoped to the tested user's ten-minute window and does not broaden application table grants or policies.
+
+Therefore the cumulative unique manual security-definer review is **202/202 (100%)**. Earlier entries in this report describe the pending state before the 4 December run and are retained as historical records.
+
+Production activation is still **NO-GO**. Telegram phone verification remains disabled pending BotFather OIDC credentials, callback registration and hosted callback/consent acceptance, and Production cutover still requires explicit approval. The final activation manifest remains `status: blocked`; its `reviewedAuthenticatedFunctionCount: 0` is deliberately not changed by this manual review. No Production DDL/DML, grant, policy, role, account or application-row change was made. No Worker deployment, DNS change or secret update was performed.
