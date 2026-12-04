@@ -184,8 +184,6 @@ export function LoginPage() {
   const providerLabel: Record<BetterAuthSocialProvider, string> = {
     google: 'Google / Gmail',
     github: 'GitHub',
-    facebook: 'Facebook',
-    twitter: 'X / Twitter',
   };
 
   const handleResendVerification = async () => {
@@ -354,16 +352,14 @@ export function LoginPage() {
                           <path fill="#FBBC05" d="M5.85 14.09A6.6 6.6 0 0 1 5.5 12c0-.72.12-1.42.35-2.09V7.04H2.16A11 11 0 0 0 1 12c0 1.78.43 3.46 1.16 4.96l3.69-2.87Z" />
                           <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.2 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.84 6.04l3.69 2.87C6.72 7.31 9.14 5.38 12 5.38Z" />
                         </svg>
-                      ) : provider === 'github' ? (
-                        <Github size={18} strokeWidth={2.2} aria-hidden="true" />
                       ) : (
-                        <span className="text-[11px] font-bold">{provider === 'facebook' ? 'f' : 'X'}</span>
+                        <Github size={18} strokeWidth={2.2} aria-hidden="true" />
                       )}
                     </span>
                     {providerLabel[provider]}
                   </Button>)}
                 </div>
-                {emailVerificationRequired && socialProviders.includes('facebook') && <p className="mt-2 text-[11px] text-slate-500">{text('Facebook memerlukan verifikasi email SYKABELAJAR sebelum sesi dapat dibuat.','Facebook requires SYKABELAJAR email verification before a session can be created.')}</p>}
+                <p className="mt-2 text-[11px] text-slate-500">{text('Login sosial tersedia melalui Google/Gmail dan GitHub. Telegram bukan metode login.','Social sign-in is available through Google/Gmail and GitHub. Telegram is not a login method.')}</p>
               </div>}
             </div>
 
