@@ -269,23 +269,51 @@ async function reportRpcFailure(client: SupabaseClient, rpcName: string, error: 
   } finally { failureReportsInFlight.delete(rpcName); }
 }
 
+function isAdminRequiredRpcError(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const message = 'message' in error ? String((error as { message?: unknown }).message ?? '') : '';
+  return message.trim().toUpperCase() === 'ADMIN_REQUIRED';
+}
+
 async function claimRecovery(client: SupabaseClient, rpcName: string) {
   if (probeOwners.has(rpcName)) return true;
   if (probeClaimsInFlight.has(rpcName)) return probeClaimsInFlight.get(rpcName) as Promise<boolean>;
   const request = (async () => {
     try {
       const result = await (client as any).rpc('claim_rpc_recovery', { p_rpc_name: rpcName });
-      const claimed = Boolean(result?.data) && !result?.error;
+      if (result?.error) {
+        // Global circuit state is Admin-only. A normal Better Auth user still
+        // gets an isolated local probe so recovery is not blocked for students.
+        if (!isAdminRequiredRpcError(result.error)) return false;
+        probeOwners.add(rpcName);
+        return true;
+      }
+      const claimed = Boolean(result?.data);
       if (claimed) probeOwners.add(rpcName);
       return claimed;
-    } catch { return false; } finally { probeClaimsInFlight.delete(rpcName); }
+    } catch (error) {
+      if (isAdminRequiredRpcError(error)) {
+        probeOwners.add(rpcName);
+        return true;
+      }
+      return false;
+    } finally { probeClaimsInFlight.delete(rpcName); }
   })();
   probeClaimsInFlight.set(rpcName, request);
   return request;
 }
 
 async function markRpcHealthy(client: SupabaseClient, rpcName: string) {
-  try { await (client as any).rpc('mark_rpc_healthy', { p_rpc_name: rpcName }); } finally { probeOwners.delete(rpcName); }
+  try {
+    const result = await (client as any).rpc('mark_rpc_healthy', { p_rpc_name: rpcName });
+    // For non-Admins, this is expected after a successful browser-local probe:
+    // clear local ownership while leaving the global Admin-controlled row alone.
+    if (result?.error && !isAdminRequiredRpcError(result.error)) {
+      // Health bookkeeping must not turn a successful application RPC into a failure.
+    }
+  } catch {
+    // Health bookkeeping must not turn a successful application RPC into a failure.
+  } finally { probeOwners.delete(rpcName); }
 }
 
 async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: string, ...args: any[]) {
@@ -297,7 +325,13 @@ async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: s
     const claimed = await claimRecovery(client, rpcName);
     if (!claimed && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
     probing = true;
-  } else if (state?.status === 'PROBING' && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
+  } else if (state?.status === 'PROBING' && !probeOwners.has(rpcName)) {
+    // A previous Admin may have left a global PROBING lease behind. Let
+    // ordinary users perform a local-only probe; they cannot change the row.
+    const claimed = await claimRecovery(client, rpcName);
+    if (!claimed && !probeOwners.has(rpcName)) return { data: null, error: blockedRpcError(rpcName, state) };
+    probing = true;
+  }
 
   let result: any;
   try { result = await (client as any).rpc(rpcName, ...args); } catch (error) { result = { data: null, error }; }
