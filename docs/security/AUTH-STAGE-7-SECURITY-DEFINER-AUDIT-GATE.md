@@ -1,6 +1,6 @@
 # Stage 7 — Production SECURITY DEFINER issuer audit gate
 
-Status: **security-definer manual review complete; updated 4 December 2026; 202/202 exact signatures accepted (100%); Tranches 37–44 accepted on their protected baseline gates; Production activation remains BLOCKED pending Telegram phone-verification prerequisites and explicit cutover approval; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
+Status: **security-definer manual review complete; updated 4 December 2026; 202/202 exact signatures accepted (100%); Tranches 37–44 accepted on their protected baseline gates; Production activation remains BLOCKED pending owner-approved cutover and remaining identity/email provisioning prerequisites; Google/GitHub are the only social sign-in methods; Production DB2 remains NO-GO; no Production changes made.** Project: Production DB2 \`mvdczyitbkxkldjughor\` (PostgreSQL 17.6).
 
 
 ## Partial manual review — 23 November 2026
@@ -710,7 +710,7 @@ The separate branch `fix/stage7-tranche44-health-rpc-admin-boundary` now contain
 
 Do not clear this blocker or increase the 197/202 manual-review count until the mitigation's exact PR head passes Auth Schema PR Contracts, Auth Worker CI, Supabase Local Auth Claims CI, and an exact-merge protected 90/90 schema-only disposable baseline. No Production DDL/DML, deployment, DNS or secrets are part of this draft.
 
-Telegram phone verification also remains disabled until BotFather OIDC credentials, callback registration and hosted acceptance are complete. No Worker secret/configuration or route activation was changed by Tranche 44. Production DB2 remains **NO-GO**.
+Telegram phone verification remains a separate, disabled phone-proof feature; it is not a social sign-in method or a prerequisite for Google/Gmail and GitHub login. The existing `create_organizer(text,text)` function still requires the trusted verified-phone projection, so organizer creation needs a separate approved phone-proof method. No Worker secret/configuration or route activation was changed by Tranche 44. Production DB2 remains **NO-GO**.
 
 
 ### Tranche 44 protected-baseline preflight sequencing correction — 3 December 2026
@@ -732,4 +732,4 @@ Acceptance evidence:
 
 The four RPC-health functions' residual global-state authorization risk is **resolved at the reviewed code/test level**: global circuit claim/healthy/failure mutations now require Better Auth issuer plus Admin; non-Admin browser recovery is local-only; user telemetry is caller-scoped, severity-capped and rate-limited. The rollback-only regression covers Admin success, student denial without global mutation, own-row/fingerprint isolation, severity cap, and the 20-per-10-minute limit. The RLS-safe temporary counter helper reads only the tested user's rows and does not change application grants or policies.
 
-**This completes the 202-signature manual security review; it does not authorize Production activation.** The all-functions activation manifest remains blocked and its `reviewedAuthenticatedFunctionCount: 0` is intentionally unchanged until the separately approved production cutover procedure is executed. Telegram phone verification remains disabled pending BotFather OIDC credentials, callback registration and hosted acceptance. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts or application rows were changed, and no Worker deployment, DNS or secret update was performed.
+**This completes the 202-signature manual security review; it does not authorize Production activation.** The all-functions activation manifest remains blocked and its `reviewedAuthenticatedFunctionCount: 0` is intentionally unchanged until the separately approved production cutover procedure is executed. Google/Gmail and GitHub are the only social sign-in methods; Telegram is not a login provider. Telegram OIDC remains a separate phone-verification flow and is not a sign-in prerequisite. The current `create_organizer(text,text)` security contract still requires `phone_verified_at`, so organizer creation remains separately dependent on an approved phone-proof method. Production DB2 remains **NO-GO**; no Production DDL/DML, grants, policies, roles, accounts or application rows were changed, and no Worker deployment, DNS or secret update was performed.

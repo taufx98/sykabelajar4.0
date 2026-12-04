@@ -109,7 +109,7 @@ export async function signIn(email: string, password: string) {
 }
 
 export async function signInWithSocial(
-  provider: 'google' | 'github' | 'facebook' | 'twitter',
+  provider: 'google' | 'github',
   callbackURL: string,
   options: { requestSignUp?: boolean; errorCallbackURL?: string } = {},
 ) {

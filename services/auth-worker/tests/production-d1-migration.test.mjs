@@ -50,21 +50,19 @@ test("Production keeps public signup closed while staging remains open", () => {
   assert.match(authSource, /env\.BETTER_AUTH_URL !== "https:\/\/auth-prod\.sykabelajar\.my\.id"/);
   assert.match(authSource, /env\.SUPABASE_PROVISIONING_URL !== "https:\/\/mvdczyitbkxkldjughor\.supabase\.co"/);
 
-  for (const provider of ["google", "github", "facebook", "twitter"]) {
+  for (const provider of ["google", "github"]) {
     const start = authSource.indexOf(provider + ": {");
     assert.ok(start >= 0, "expected a " + provider + " provider configuration");
     const end = authSource.indexOf("\n          },", start);
     assert.ok(end > start, "could not locate the " + provider + " provider block");
     const block = authSource.slice(start, end);
     assert.match(block, /disableSignUp: signupDisabled/);
-    if (provider === "google" || provider === "github") {
-      // Social login must not create an account implicitly; Register opts in
-      // with Better Auth's requestSignUp flag. Production signup stays closed.
-      assert.match(block, /disableImplicitSignUp: true/);
-    } else {
-      assert.match(block, /disableImplicitSignUp: signupDisabled/);
-    }
+    // Social login must not create an account implicitly; Register opts in
+    // with Better Auth's requestSignUp flag. Production signup stays closed.
+    assert.match(block, /disableImplicitSignUp: true/);
   }
+  assert.doesNotMatch(authSource, /facebook:\s*\{/);
+  assert.doesNotMatch(authSource, /twitter:\s*\{/);
 });
 
 test("Production D1 migrations deliberately omit the staging-only callback migration", () => {

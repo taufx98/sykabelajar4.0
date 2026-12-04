@@ -11,10 +11,6 @@ export interface AuthWorkerEnv {
   GOOGLE_CLIENT_SECRET?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
-  FACEBOOK_CLIENT_ID?: string;
-  FACEBOOK_CLIENT_SECRET?: string;
-  TWITTER_CLIENT_ID?: string;
-  TWITTER_CLIENT_SECRET?: string;
   /** Dedicated AES-GCM key for managed social OAuth client secrets; never reuse the email key. */
   AUTH_PROVIDER_ENCRYPTION_KEY?: string;
   /** BotFather OIDC credentials; unset keeps Telegram phone verification disabled. */

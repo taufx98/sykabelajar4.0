@@ -240,19 +240,15 @@ const settingsTab = adminPage.slice(settingsTabIndex, settingsTabIndex + 650);
 assert.match(settingsTab, /<LoginProvidersSettingsPanel\s*\/>/);
 assert.match(settingsTab, /<TransactionalEmailSettingsPanel\s*\/>/);
 
-assert.match(loginProvidersPanel, /const PROVIDER_ORDER: BetterAuthSocialProvider\[\] = \['google', 'github', 'facebook', 'twitter'\]/);
+assert.match(loginProvidersPanel, /const PROVIDER_ORDER: BetterAuthSocialProvider\[\] = \['google', 'github'\]/);
 assert.match(loginProvidersPanel, /Google \/ Gmail/);
-assert.match(loginProvidersPanel, /Facebook/);
-assert.match(loginProvidersPanel, /X \/ Twitter/);
-assert.match(loginProvidersPanel, /Instagram/);
-assert.match(loginProvidersPanel, /Badge>Unavailable<\/Badge/);
-assert.match(loginProvidersPanel, /Instagram Login ditujukan untuk akun profesional/);
-assert.match(loginProvidersPanel, /Tidak ada tombol aktivasi atau workaround/);
+assert.match(loginProvidersPanel, /GitHub/);
+assert.doesNotMatch(loginProvidersPanel, /Facebook|X \/ Twitter|Instagram/);
 assert.match(loginProvidersPanel, /const previewEnabled = isBetterAuthEnabled\(\)/);
 assert.match(loginProvidersPanel, /clientSecret: ''/);
 assert.match(loginProvidersPanel, /draft\.clientSecret\.trim\(\) \? \{ clientSecret: draft\.clientSecret\.trim\(\) \} : \{\}/);
 
-assert.match(socialProviderSettings, /export const SOCIAL_LOGIN_PROVIDERS = \["google", "github", "facebook", "twitter"\]/);
+assert.match(socialProviderSettings, /export const SOCIAL_LOGIN_PROVIDERS = \["google", "github"\]/);
 assert.match(socialProviderSettings, /instagram:\s*\{ available: false/);
 assert.match(socialProviderSettings, /const authorization = await requireBetterAuthAdmin\(request, env\)/);
 assert.match(transactionalEmailPanel, /apiKey: ''/);

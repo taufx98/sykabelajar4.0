@@ -50,10 +50,14 @@ test("Worker rebuilds cached Better Auth when the Admin changes policy and gates
   assert.match(auth, /emailVerificationRequired && user\.emailVerified !== true/);
 });
 
-test("social providers and public discovery follow the same runtime policy", () => {
-  assert.match(social, /safeProviders\.facebook && verificationRequired && !\(await isAuthEmailVerificationConfigured\(env\)\)/);
-  assert.match(social, /provider === "facebook" && emailVerificationRequired && !emailVerificationConfigured/);
+test("social providers and public discovery use only the Google/GitHub runtime allowlist", () => {
+  assert.match(social, /SOCIAL_LOGIN_PROVIDERS = \["google", "github"\]/);
+  assert.match(social, /const providers = SOCIAL_LOGIN_PROVIDERS\.map\(\(provider\)/);
+  assert.match(social, /const availableProviders = SOCIAL_LOGIN_PROVIDERS\.filter\(\(provider\)/);
+  assert.match(social, /if \(!isProvider\(row\.provider\) \|\| row\.enabled !== 1\) continue/);
   assert.match(social, /emailVerificationRequired: await readEmailVerificationPolicy\(env\)/);
+  assert.doesNotMatch(auth, /facebook:\s*\{/);
+  assert.doesNotMatch(auth, /twitter:\s*\{/);
 });
 
 test("frontend signup, session, resource token and Supabase token honor the policy", () => {
