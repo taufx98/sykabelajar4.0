@@ -12,7 +12,7 @@ import {
   resolveBetterAuthAdminIdentity,
 } from "./email-admin-auth.mjs";
 
-export const SOCIAL_LOGIN_PROVIDERS = ["google", "github", "facebook", "twitter"] as const;
+export const SOCIAL_LOGIN_PROVIDERS = ["google", "github"] as const;
 export type SocialLoginProvider = typeof SOCIAL_LOGIN_PROVIDERS[number];
 export type SocialProviderCredentials = {
   clientId: string;
@@ -39,8 +39,6 @@ type SocialProviderMeta = {
 const CALLBACK_PATH: Record<SocialLoginProvider, string> = {
   google: "/api/auth/callback/google",
   github: "/api/auth/callback/github",
-  facebook: "/api/auth/callback/facebook",
-  twitter: "/api/auth/callback/twitter",
 };
 
 function json(data: unknown, status = 200): Response {
@@ -66,8 +64,6 @@ function environmentProviders(env: AuthWorkerEnv): Partial<Record<SocialLoginPro
   const values = {
     google: [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET],
     github: [env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET],
-    facebook: [env.FACEBOOK_CLIENT_ID, env.FACEBOOK_CLIENT_SECRET],
-    twitter: [env.TWITTER_CLIENT_ID, env.TWITTER_CLIENT_SECRET],
   } as const;
   const result: Partial<Record<SocialLoginProvider, SocialProviderCredentials>> = {};
   for (const provider of SOCIAL_LOGIN_PROVIDERS) {
@@ -126,15 +122,9 @@ async function buildRuntimeConfig(
   revision: number,
   providers: Partial<Record<SocialLoginProvider, SocialProviderCredentials>>,
 ): Promise<SocialProviderRuntimeConfig> {
-  const safeProviders = { ...providers };
-  const verificationRequired = await readEmailVerificationPolicy(env);
-  // Facebook lacks a trusted email_verified claim. It may be enabled only
-  // when local verification is required and a delivery provider is ready, or
-  // when an admin explicitly disables local email verification for staging.
-  if (safeProviders.facebook && verificationRequired && !(await isAuthEmailVerificationConfigured(env))) {
-    delete safeProviders.facebook;
-  }
-  return { managedMode, revision, providers: safeProviders };
+  // Runtime support is deliberately limited to Google/Gmail and GitHub.
+  // Legacy Facebook/X rows may remain in D1 for history, but are ignored.
+  return { managedMode, revision, providers: { ...providers } };
 }
 
 export async function readSocialProviderConfiguration(env: AuthWorkerEnv): Promise<SocialProviderRuntimeConfig> {
@@ -263,17 +253,15 @@ async function listAdminSettings(env: AuthWorkerEnv): Promise<Response> {
     const secretConfigured = Boolean(row?.client_secret_ciphertext || envCredentials?.clientSecret);
     const decryptable = !row || !row.enabled || Boolean(env.AUTH_PROVIDER_ENCRYPTION_KEY && env.AUTH_PROVIDER_ENCRYPTION_KEY.length >= 32);
     const storedEnabled = meta.managed_mode === 1 ? row?.enabled === 1 && decryptable : Boolean(envCredentials);
-    const emailBlocked = provider === "facebook" && emailVerificationRequired && !emailVerificationConfigured;
     return {
       provider,
       primary: provider === "google",
-      enabled: storedEnabled && !emailBlocked,
+      enabled: storedEnabled,
       clientId,
       secretConfigured,
       source: meta.managed_mode === 1 ? (row ? "managed" : "not-configured") : (envCredentials ? "worker-secret" : "not-configured"),
       callbackUrl: callbackUrl(env, provider),
-      status: emailBlocked && secretConfigured ? "email-verification-email-required" :
-        row?.enabled === 1 && !decryptable ? "encryption-key-required" :
+      status: row?.enabled === 1 && !decryptable ? "encryption-key-required" :
         secretConfigured ? "configured" : "not-configured",
       updatedAt: row?.updated_at ?? null,
     };
@@ -299,8 +287,6 @@ async function seedEnvironmentProviders(
   const values = [
     ["google", env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET],
     ["github", env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET],
-    ["facebook", env.FACEBOOK_CLIENT_ID, env.FACEBOOK_CLIENT_SECRET],
-    ["twitter", env.TWITTER_CLIENT_ID, env.TWITTER_CLIENT_SECRET],
   ] as const;
   const statements = [];
   for (const [provider, rawId, rawSecret] of values) {
@@ -378,20 +364,11 @@ async function saveProvider(
   const enabled = typeof body.enabled === "boolean"
     ? body.enabled
     : existing ? existing.enabled === 1 : provider === "google";
-  const [emailVerificationConfigured, emailVerificationRequired] = await Promise.all([
-    isAuthEmailVerificationConfigured(env),
-    readEmailVerificationPolicy(env),
-  ]);
-  if (enabled && provider === "facebook" && emailVerificationRequired && !emailVerificationConfigured) {
-    return json({ ok: false, error: "SOCIAL_PROVIDER_EMAIL_VERIFICATION_REQUIRED" }, 409);
-  }
-
   const currentRows = await readRows(env.DB);
-  const isUsableEnabled = (row: SocialProviderRow) =>
-    row.enabled === 1 && (row.provider !== "facebook" || !emailVerificationRequired || emailVerificationConfigured);
-  const otherEnabledCount = currentRows.filter((row) => row.provider !== provider && isUsableEnabled(row)).length;
-  const currentProviderEnabled = existing?.enabled === 1 &&
-    (provider !== "facebook" || !emailVerificationRequired || emailVerificationConfigured);
+  const otherEnabledCount = currentRows.filter((row) =>
+    isProvider(row.provider) && row.provider !== provider && row.enabled === 1
+  ).length;
+  const currentProviderEnabled = existing?.enabled === 1;
   if (!enabled && currentProviderEnabled && otherEnabledCount === 0) {
     return json({ ok: false, error: "SOCIAL_PROVIDER_LAST_ENABLED_METHOD" }, 409);
   }
@@ -443,13 +420,6 @@ async function setProviderEnabled(
   if (body.enabled && (!env.AUTH_PROVIDER_ENCRYPTION_KEY || env.AUTH_PROVIDER_ENCRYPTION_KEY.length < 32)) {
     return json({ ok: false, error: "SOCIAL_PROVIDER_ENCRYPTION_NOT_CONFIGURED" }, 503);
   }
-  const [emailVerificationConfigured, emailVerificationRequired] = await Promise.all([
-    isAuthEmailVerificationConfigured(env),
-    readEmailVerificationPolicy(env),
-  ]);
-  if (body.enabled && provider === "facebook" && emailVerificationRequired && !emailVerificationConfigured) {
-    return json({ ok: false, error: "SOCIAL_PROVIDER_EMAIL_VERIFICATION_REQUIRED" }, 409);
-  }
   if (body.enabled) {
     try {
       await decryptSocialProviderSecret(env.AUTH_PROVIDER_ENCRYPTION_KEY!, existing.client_secret_ciphertext);
@@ -459,10 +429,8 @@ async function setProviderEnabled(
   }
   if (!body.enabled && existing.enabled === 1) {
     const rows = await readRows(env.DB);
-    const usableRows = rows.filter((row) =>
-      row.enabled === 1 && (row.provider !== "facebook" || emailVerificationConfigured)
-    );
-    const existingIsUsable = provider !== "facebook" || emailVerificationConfigured;
+    const usableRows = rows.filter((row) => isProvider(row.provider) && row.enabled === 1);
+    const existingIsUsable = true;
     if (existingIsUsable && usableRows.length <= 1) {
       return json({ ok: false, error: "SOCIAL_PROVIDER_LAST_ENABLED_METHOD" }, 409);
     }
