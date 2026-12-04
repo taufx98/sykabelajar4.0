@@ -704,7 +704,7 @@ The four diagnostic RPCs can mutate global backend state even when called by an 
 The separate branch `fix/stage7-tranche44-health-rpc-admin-boundary` now contains a proposed mitigation, pending independent CI and disposable-runtime verification:
 
 - Three global circuit-breaker mutations are Admin-only after the Better Auth issuer check.
-- Non-Admin browser clients retain local-only probing/recovery when the Admin guard returns `ADMIN_REQUIRED`; they do not mutate the shared `global_settings` row.
+- Non-Admin browser clients retain local-only probing/recovery when the Admin guard returns `ADMIN_REQUIRED`; they do not mutate the shared `global_settings` row. Non-Admin failures that cannot be persisted globally move to local `RECOVERY_PENDING`, and runtime-version reads occur only after the Admin check.
 - User error telemetry remains supported but is keyed to the caller UUID, cannot escalate severity to `critical`, and is capped at 20 new groups per user per 10 minutes.
 - Rollback-only tests cover Admin success, student denial/no global mutation, isolated fingerprints, severity capping, and rate limiting.
 
