@@ -12,10 +12,11 @@
 
 BEGIN;
 
--- Pin the exact original Production function before the identity-root
--- draft replaces it. The later Stage 3 SECURITY DEFINER draft has a separate
--- preflight for this exact post-identity-root intermediate definition.
-DO $stage3_tranche44_create_organizer_production_preflight$
+-- Pin the exact post-ambiguity-fix function before the identity-root draft
+-- replaces it. The original Production definition is checked first by the
+-- preceding ambiguity-fix migration; the later Stage 3 SECURITY DEFINER draft
+-- has a separate preflight for this exact post-identity-root intermediate.
+DO $stage3_tranche44_create_organizer_post_ambiguity_preflight$
 DECLARE
   v_oid oid;
   v_source_md5 text;
@@ -29,7 +30,7 @@ DECLARE
 BEGIN
   v_oid := pg_catalog.to_regprocedure('public.create_organizer(text,text)');
   IF v_oid IS NULL THEN
-    RAISE EXCEPTION 'STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_RPC_MISSING';
+    RAISE EXCEPTION 'STAGE3_TRANCHE44_CREATE_ORGANIZER_POST_AMBIGUITY_RPC_MISSING';
   END IF;
 
   SELECT
@@ -67,8 +68,8 @@ BEGIN
   JOIN pg_catalog.pg_language l ON l.oid=p.prolang
   WHERE p.oid=v_oid;
 
-  IF v_source_md5 IS DISTINCT FROM 'c9a87e60225fb902882bbc19db568eda'
-     OR v_definition_md5 IS DISTINCT FROM '9a66b8c115b6e490a0d3d8486101ba7f'
+  IF v_source_md5 IS DISTINCT FROM 'f64e8a3c50c53304529fe6a6c1357a16'
+     OR v_definition_md5 IS DISTINCT FROM '1c66130eebf56e2e3251f6691a02c1f1'
      OR v_owner IS DISTINCT FROM 'postgres'
      OR v_security_definer IS DISTINCT FROM TRUE
      OR v_config IS DISTINCT FROM ARRAY['search_path=public, private']::text[]
@@ -80,11 +81,11 @@ BEGIN
        'service_role=EXECUTE/postgres'
      ]::text[] THEN
     RAISE EXCEPTION
-      'STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
+      'STAGE3_TRANCHE44_CREATE_ORGANIZER_POST_AMBIGUITY_FINGERPRINT_METADATA_OR_ACL_DRIFT:source=%:definition=%:owner=%:definer=%:config=%:language=%:return=%:acl=%',
       v_source_md5,v_definition_md5,v_owner,v_security_definer,v_config,v_language,v_return_type,v_acl_entries;
   END IF;
 END;
-$stage3_tranche44_create_organizer_production_preflight$;
+$stage3_tranche44_create_organizer_post_ambiguity_preflight$;
 
 CREATE TABLE private.app_users (
   id uuid PRIMARY KEY,
