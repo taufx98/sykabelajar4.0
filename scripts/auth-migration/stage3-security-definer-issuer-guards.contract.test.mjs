@@ -2852,28 +2852,57 @@ for (const marker of [
   "create_organizer post-identity-root preflight missing " + marker);
 
 
-const tranche44OriginalProductionPreflightStart = tranche44IdentityRootDraft.indexOf(
+const tranche44AmbiguityMigration = readFileSync(
+  path.join(here, "../../supabase/migrations/20261107000100_fix_create_organizer_plpgsql_output_parameter_ambiguity.sql"),
+  "utf8",
+);
+const tranche44OriginalProductionPreflightStart = tranche44AmbiguityMigration.indexOf(
   "DO $stage3_tranche44_create_organizer_production_preflight$",
 );
-const tranche44OriginalProductionPreflightEnd = tranche44IdentityRootDraft.indexOf(
+const tranche44OriginalProductionPreflightEnd = tranche44AmbiguityMigration.indexOf(
   "$stage3_tranche44_create_organizer_production_preflight$;",
   tranche44OriginalProductionPreflightStart,
 );
-const tranche44IdentityRootReplacement = tranche44IdentityRootDraft.indexOf(
+const tranche44AmbiguityReplacement = tranche44AmbiguityMigration.indexOf(
   "CREATE OR REPLACE FUNCTION public.create_organizer(",
 );
 assert.ok(
   tranche44OriginalProductionPreflightStart >= 0 &&
   tranche44OriginalProductionPreflightEnd > tranche44OriginalProductionPreflightStart &&
-  tranche44OriginalProductionPreflightStart < tranche44IdentityRootReplacement,
-  "original Production fingerprint must be checked before the identity-root replacement",
+  tranche44OriginalProductionPreflightStart < tranche44AmbiguityReplacement,
+  "original Production fingerprint must be checked before the ambiguity-fix replacement",
 );
-assert.ok(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"));
-assert.ok(tranche44IdentityRootDraft.includes("9a66b8c115b6e490a0d3d8486101ba7f"));
-assert.ok(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"));
-assert.ok(tranche44IdentityRootDraft.includes("9a66b8c115b6e490a0d3d8486101ba7f"));
-assert.ok(tranche44OrganizerPreflight.includes("0899d3b1e82956f67c2cdfb0f5a6e5e9"));
-assert.ok(tranche44OrganizerPreflight.includes("bdcda01eebf56e2e3251f6691a02c1f1"));
+for (const marker of [
+  "c9a87e60225fb902882bbc19db568eda",
+  "9a66b8c115b6e490a0d3d8486101ba7f",
+  "STAGE3_TRANCHE44_CREATE_ORGANIZER_ORIGINAL_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(tranche44AmbiguityMigration.includes(marker),
+  "ambiguity-fix migration missing original Production evidence: " + marker);
+
+const tranche44PostAmbiguityPreflightStart = tranche44IdentityRootDraft.indexOf(
+  "DO $stage3_tranche44_create_organizer_post_ambiguity_preflight$",
+);
+const tranche44PostAmbiguityPreflightEnd = tranche44IdentityRootDraft.indexOf(
+  "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;",
+  tranche44PostAmbiguityPreflightStart,
+);
+const tranche44IdentityRootReplacement = tranche44IdentityRootDraft.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  tranche44PostAmbiguityPreflightStart >= 0 &&
+  tranche44PostAmbiguityPreflightEnd > tranche44PostAmbiguityPreflightStart &&
+  tranche44PostAmbiguityPreflightStart < tranche44IdentityRootReplacement,
+  "post-ambiguity-fix function fingerprint must be checked before identity-root replacement",
+);
+const tranche44PostAmbiguityPreflight = tranche44IdentityRootDraft.slice(
+  tranche44PostAmbiguityPreflightStart,
+  tranche44PostAmbiguityPreflightEnd + "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;".length,
+);
+assert.ok(tranche44PostAmbiguityPreflight.includes("f64e8a3c50c53304529fe6a6c1357a16"));
+assert.ok(tranche44PostAmbiguityPreflight.includes("1c66130fa43ce4f9014016ae910c0da9"));
+assert.equal(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"), false,
+  "identity-root preflight must not compare the already-corrected function to the original Production body");
 
 const tranche44OrganizerPostflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_postflight$");
 const tranche44OrganizerPostflightEnd = draft.indexOf(

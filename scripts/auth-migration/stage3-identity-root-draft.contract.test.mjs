@@ -12,6 +12,10 @@ const regression = readFileSync(
   path.join(here, "stage3-issuer-guard-regression.sql"),
   "utf8",
 );
+const ambiguityFix = readFileSync(
+  path.join(here, "../../supabase/migrations/20261107000100_fix_create_organizer_plpgsql_output_parameter_ambiguity.sql"),
+  "utf8",
+);
 
 function escapeRegex(value) {
   return value.replaceAll(".", "\\.").replaceAll("(", "\\(").replaceAll(")", "\\)");
@@ -260,23 +264,23 @@ assert.match(workflow, /ROLLBACK/);
 console.log("Stage 3 identity-root contract passed: zero-start identity root, no legacy tombstones/backfill, Better Auth-only signup/verification lifecycle.");
 
 
-const createOrganizerProductionPreflightStart = draft.indexOf(
+const createOrganizerProductionPreflightStart = ambiguityFix.indexOf(
   "DO $stage3_tranche44_create_organizer_production_preflight$",
 );
-const createOrganizerProductionPreflightEnd = draft.indexOf(
+const createOrganizerProductionPreflightEnd = ambiguityFix.indexOf(
   "$stage3_tranche44_create_organizer_production_preflight$;",
   createOrganizerProductionPreflightStart,
 );
-const createOrganizerIdentityReplacementStart = draft.indexOf(
+const createOrganizerAmbiguityFixStart = ambiguityFix.indexOf(
   "CREATE OR REPLACE FUNCTION public.create_organizer(",
 );
 assert.ok(
   createOrganizerProductionPreflightStart >= 0 &&
   createOrganizerProductionPreflightEnd > createOrganizerProductionPreflightStart &&
-  createOrganizerProductionPreflightStart < createOrganizerIdentityReplacementStart,
-  "original Production create_organizer preflight must run before identity-root replacement",
+  createOrganizerProductionPreflightStart < createOrganizerAmbiguityFixStart,
+  "original Production create_organizer preflight must run before the ambiguity-fix replacement",
 );
-const createOrganizerProductionPreflight = draft.slice(
+const createOrganizerProductionPreflight = ambiguityFix.slice(
   createOrganizerProductionPreflightStart,
   createOrganizerProductionPreflightEnd + "$stage3_tranche44_create_organizer_production_preflight$;".length,
 );
@@ -288,8 +292,52 @@ for (const marker of [
   "authenticated=EXECUTE/postgres",
   "postgres=EXECUTE/postgres",
   "service_role=EXECUTE/postgres",
-  "STAGE3_TRANCHE44_CREATE_ORGANIZER_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+  "STAGE3_TRANCHE44_CREATE_ORGANIZER_ORIGINAL_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
 ]) {
   assert.ok(createOrganizerProductionPreflight.includes(marker),
-    "identity-root original Production preflight missing " + marker);
+    "ambiguity-fix migration original Production preflight missing " + marker);
 }
+
+const createOrganizerPostAmbiguityPreflightStart = draft.indexOf(
+  "DO $stage3_tranche44_create_organizer_post_ambiguity_preflight$",
+);
+const createOrganizerPostAmbiguityPreflightEnd = draft.indexOf(
+  "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;",
+  createOrganizerPostAmbiguityPreflightStart,
+);
+const createOrganizerIdentityReplacementStart = draft.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  createOrganizerPostAmbiguityPreflightStart >= 0 &&
+  createOrganizerPostAmbiguityPreflightEnd > createOrganizerPostAmbiguityPreflightStart &&
+  createOrganizerPostAmbiguityPreflightStart < createOrganizerIdentityReplacementStart,
+  "post-ambiguity-fix function preflight must run before identity-root replacement",
+);
+const createOrganizerPostAmbiguityPreflight = draft.slice(
+  createOrganizerPostAmbiguityPreflightStart,
+  createOrganizerPostAmbiguityPreflightEnd + "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;".length,
+);
+for (const marker of [
+  "f64e8a3c50c53304529fe6a6c1357a16",
+  "1c66130fa43ce4f9014016ae910c0da9",
+  "search_path=public, private",
+  "TABLE(id uuid, name text, slug text, access_code text)",
+  "authenticated=EXECUTE/postgres",
+  "postgres=EXECUTE/postgres",
+  "service_role=EXECUTE/postgres",
+  "STAGE3_TRANCHE44_CREATE_ORGANIZER_POST_AMBIGUITY_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) {
+  assert.ok(createOrganizerPostAmbiguityPreflight.includes(marker),
+    "identity-root post-ambiguity-fix preflight missing " + marker);
+}
+
+assert.ok(
+  ambiguityFix.indexOf("-- Fail closed against the exact unmodified Production RPC") <
+    createOrganizerProductionPreflightStart,
+  "the migration must document and execute its immutable Production preflight before replacement",
+);
+const ambiguityStep = workflow.indexOf("- name: Apply reviewed create_organizer ambiguity fix to disposable restore only");
+const identityRootStep = workflow.indexOf("- name: Apply Better Auth Stage 3 identity-root draft to disposable restore only");
+assert.ok(ambiguityStep >= 0 && identityRootStep > ambiguityStep,
+  "baseline must apply the fingerprint-pinned ambiguity fix before the identity-root draft");
