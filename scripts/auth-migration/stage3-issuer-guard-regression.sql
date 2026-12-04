@@ -2031,7 +2031,7 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-  SELECT e.user_id,e.severity,e.occurrence_count,e.fingerprint
+  SELECT e.user_id,e.severity::text,e.occurrence_count::integer,e.fingerprint
   FROM public.system_error_events AS e
   WHERE e.id = p_id
 $function$;
