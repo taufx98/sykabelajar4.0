@@ -152,7 +152,9 @@ for (const previousReport of priorManualReports) {
   }
 }
 
-assert.ok(gate.includes("197/202 exact signatures individually reviewed (five remain)"));
+assert.ok(gate.includes("202/202 exact signatures accepted (100%)"),
+  "Audit gate must record Tranche 44 acceptance after the exact-merge protected baseline.");
+assert.match(gate, /Final acceptance — Tranche 44 and exact 202-signature review — 4 December 2026/);
 assert.match(prWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /stage7-profile-admin-helper-issuer-review\.contract\.test\.mjs/);
 assert.match(baselineWorkflow, /Test Stage 7 profile\/Admin helper issuer review/);
