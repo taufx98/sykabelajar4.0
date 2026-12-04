@@ -2826,6 +2826,14 @@ assert.ok(
   "create_organizer must return its inserted organizer via the explicit target alias",
 );
 
+// The rollback-only runtime SQL must contain a complete, anchored access-code
+// shape check; an unterminated regex literal makes PostgreSQL fail to parse the DO block.
+assert.ok(
+  regression.includes("v_access_code !~ '^[a-f0-9]{10}$'"),
+  "Tranche 44 runtime regression must validate the complete ten-hex-character access code",
+);
+
+
 
 const tranche44IdentityRootDraft = readFileSync(path.join(here, "../../docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql"), "utf8");
 const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_post_identity_preflight$");

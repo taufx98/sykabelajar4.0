@@ -7484,7 +7484,7 @@ BEGIN
   IF v_id IS NULL
      OR v_name IS DISTINCT FROM 'Stage 7 Tranche 44 Verified Organizer'
      OR v_slug IS DISTINCT FROM 'stage7-tranche44-organizer-ok'
-     OR v_access_code !~ '^[a-f0-9]{10}
+     OR v_access_code !~ '^[a-f0-9]{10}$'
  THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_BETTER_AUTH_ORGANIZER_RESULT_INVALID';
   END IF;
