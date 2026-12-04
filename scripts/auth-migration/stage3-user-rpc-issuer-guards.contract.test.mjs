@@ -565,6 +565,11 @@ assert.match(reportSystemErrorDefinition, /v_fingerprint\s*:=\s*pg_catalog\.md5\
 assert.match(reportSystemErrorDefinition, /AND\s*\(v_is_admin\s+OR\s+user_id\s*=\s*v_uid\)/i);
 assert.match(reportSystemErrorDefinition, /v_recent_count\s*>?=\s*20/);
 assert.match(reportSystemErrorDefinition, /first_seen_at\s*>=\s*now\(\)\s*-\s*interval\s+'10 minutes'/);
+assert.match(regression, /CREATE FUNCTION pg_temp\.stage7_tranche44_count_user_error_events\(p_user_id uuid\)[\s\S]{0,700}SECURITY DEFINER[\s\S]{0,300}first_seen_at >= now\(\) - interval '10 minutes'/,
+  "the rate-limit row-count assertion must read protected incident rows through a rollback-only privileged inspector");
+assert.match(regression, /v_count := pg_temp\.stage7_tranche44_count_user_error_events\(/,
+  "the regression must not query RLS-protected user incident rows directly as authenticated");
+
 for (const marker of [
   "STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_ALLOWED",
   "STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_ALLOWED",

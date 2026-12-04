@@ -2037,6 +2037,20 @@ AS $function$
 $function$;
 GRANT EXECUTE ON FUNCTION pg_temp.stage7_tranche44_read_error_event(uuid) TO authenticated;
 
+CREATE FUNCTION pg_temp.stage7_tranche44_count_user_error_events(p_user_id uuid)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT count(*)::integer
+  FROM public.system_error_events AS e
+  WHERE e.user_id = p_user_id
+    AND e.first_seen_at >= now() - interval '10 minutes'
+$function$;
+GRANT EXECUTE ON FUNCTION pg_temp.stage7_tranche44_count_user_error_events(uuid) TO authenticated;
+
 DO $stage3_exam_start_active_attempt_fixture_preflight$
 BEGIN
   -- Check the active attempt while this rollback-only regression is still
@@ -3481,9 +3495,9 @@ BEGIN
   IF v_result->>'reason' IS DISTINCT FROM 'RATE_LIMITED' THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_NOT_ENFORCED:%',v_result;
   END IF;
-  SELECT count(*) INTO v_count FROM public.system_error_events
-  WHERE user_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
-    AND first_seen_at >= now() - interval '10 minutes';
+  v_count := pg_temp.stage7_tranche44_count_user_error_events(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+  );
   IF v_count <> 20 THEN
     RAISE EXCEPTION 'STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_ROW_COUNT:%',v_count;
   END IF;
