@@ -1981,6 +1981,38 @@ END;
 $profile_anon$;
 
 RESET ROLE;
+DO $stage7_tranche44_health_fixture_preflight$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.global_settings
+    WHERE key IN (
+      '__rpc_health:stage7_tranche44_admin_probe',
+      '__rpc_health:stage7_tranche44_admin_failure',
+      '__rpc_health:stage7_tranche44_student_claim',
+      '__rpc_health:stage7_tranche44_student_mark',
+      '__rpc_health:stage7_tranche44_student_failure'
+    )
+  ) OR EXISTS (
+    SELECT 1 FROM public.system_error_events
+    WHERE fingerprint IN ('stage7-tranche44-shared-fingerprint')
+       OR error_message LIKE 'Stage 7 Tranche 44 rate-limit fixture%'
+  ) THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_HEALTH_FIXTURE_COLLISION';
+  END IF;
+END;
+$stage7_tranche44_health_fixture_preflight$;
+
+INSERT INTO public.global_settings(key, value)
+VALUES
+  ('__rpc_health:stage7_tranche44_admin_probe',
+   jsonb_build_object('status','BLOCKED','backend_version',-1,'error_code','57P01','error_message','admin recovery fixture')),
+  ('__rpc_health:stage7_tranche44_student_claim',
+   jsonb_build_object('status','BLOCKED','backend_version',-1,'error_code','57P01','error_message','student claim fixture')),
+  ('__rpc_health:stage7_tranche44_student_mark',
+   jsonb_build_object('status','PROBING','backend_version',1,'error_code','57P01','error_message','student mark fixture')),
+  ('__rpc_health:stage7_tranche44_student_failure',
+   jsonb_build_object('status','OPEN','backend_version',1));
+
 DO $stage3_exam_start_active_attempt_fixture_preflight$
 BEGIN
   -- Check the active attempt while this rollback-only regression is still
@@ -3256,7 +3288,59 @@ DECLARE
   v_option_count integer;
   v_certificate_actor uuid;
   v_certificate_actor_admin boolean;
+  v_health_error text;
+  v_health_value jsonb;
+  v_admin_error_id uuid;
+  v_student_error_id uuid;
+  v_event_user uuid;
+  v_event_severity text;
+  v_event_occurrences integer;
+  v_student_fingerprint text;
 BEGIN
+  -- Only an active Better Auth Admin may change global circuit-breaker state.
+  IF public.claim_rpc_recovery('stage7_tranche44_admin_probe') IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_RECOVERY_CLAIM_FAILED';
+  END IF;
+  SELECT value INTO v_health_value
+  FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_admin_probe';
+  IF v_health_value->>'status' IS DISTINCT FROM 'PROBING' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_RECOVERY_NOT_PROBING:%',v_health_value;
+  END IF;
+  IF public.mark_rpc_healthy('stage7_tranche44_admin_probe') IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_HEALTHY_MARK_FAILED';
+  END IF;
+  SELECT value INTO v_health_value
+  FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_admin_probe';
+  IF v_health_value->>'status' IS DISTINCT FROM 'OPEN' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_HEALTHY_MARK_NOT_OPEN:%',v_health_value;
+  END IF;
+
+  v_result := public.report_rpc_failure(
+    'stage7_tranche44_admin_failure','57P01','admin diagnostic failure fixture'
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'BLOCKED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_FAILURE_REPORT_FAILED:%',v_result;
+  END IF;
+  SELECT value INTO v_health_value
+  FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_admin_failure';
+  IF v_health_value->>'status' IS DISTINCT FROM 'BLOCKED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_FAILURE_REPORT_NOT_BLOCKED:%',v_health_value;
+  END IF;
+
+  -- Admin telemetry may group across accounts; ordinary users may only
+  -- update their own fingerprint namespace.
+  v_result := public.report_system_error(
+    'rpc','57P01','Admin shared incident fixture','critical',
+    '{}'::jsonb,'/stage7/tranche44','stage7-tranche44-shared-fingerprint'
+  );
+  v_admin_error_id := (v_result->>'id')::uuid;
+  IF v_admin_error_id IS NULL THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_ADMIN_SYSTEM_ERROR_REPORT_FAILED:%',v_result;
+  END IF;
+
   SELECT count(*) INTO v_count FROM public.auth_issuer_guard_probe;
   IF v_count <> 1 THEN RAISE EXCEPTION 'STAGE3_BETTER_AUTH_ISSUER_OWNER_READ_FAILED'; END IF;
   IF has_schema_privilege(current_user, 'private', 'USAGE') THEN
@@ -3281,6 +3365,107 @@ BEGIN
     TRUE
   );
   PERFORM set_config('request.jwt.claim.sub','cccccccc-cccc-4ccc-8ccc-cccccccccccc',TRUE);
+
+  -- A valid non-Admin Better Auth student cannot mutate global circuit state.
+  v_health_error := NULL;
+  BEGIN
+    PERFORM public.claim_rpc_recovery('stage7_tranche44_student_claim');
+  EXCEPTION WHEN OTHERS THEN
+    v_health_error := SQLERRM;
+  END;
+  IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
+  END IF;
+  SELECT value INTO v_health_value FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_student_claim';
+  IF v_health_value->>'status' IS DISTINCT FROM 'BLOCKED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_RECOVERY_CLAIM_MUTATED_STATE:%',v_health_value;
+  END IF;
+
+  v_health_error := NULL;
+  BEGIN
+    PERFORM public.mark_rpc_healthy('stage7_tranche44_student_mark');
+  EXCEPTION WHEN OTHERS THEN
+    v_health_error := SQLERRM;
+  END;
+  IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
+  END IF;
+  SELECT value INTO v_health_value FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_student_mark';
+  IF v_health_value->>'status' IS DISTINCT FROM 'PROBING' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_HEALTHY_MARK_MUTATED_STATE:%',v_health_value;
+  END IF;
+
+  v_health_error := NULL;
+  BEGIN
+    PERFORM public.report_rpc_failure(
+      'stage7_tranche44_student_failure','57P01','spoofed student failure'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_health_error := SQLERRM;
+  END;
+  IF v_health_error IS DISTINCT FROM 'ADMIN_REQUIRED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_FAILURE_REPORT_ALLOWED:%',coalesce(v_health_error,'NO_ERROR');
+  END IF;
+  SELECT value INTO v_health_value FROM public.global_settings
+  WHERE key='__rpc_health:stage7_tranche44_student_failure';
+  IF v_health_value->>'status' IS DISTINCT FROM 'OPEN' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_FAILURE_REPORT_MUTATED_STATE:%',v_health_value;
+  END IF;
+
+  -- A non-Admin can submit error telemetry, but a caller-supplied shared
+  -- fingerprint is namespaced to the authenticated UUID and CRITICAL is capped.
+  v_result := public.report_system_error(
+    'rpc','57P01','Student shared incident fixture','critical',
+    '{}'::jsonb,'/stage7/tranche44','stage7-tranche44-shared-fingerprint'
+  );
+  v_student_error_id := (v_result->>'id')::uuid;
+  IF v_student_error_id IS NULL OR v_student_error_id = v_admin_error_id THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_SYSTEM_ERROR_NOT_SCOPED:%',v_result;
+  END IF;
+  v_student_fingerprint := pg_catalog.md5(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc:stage7-tranche44-shared-fingerprint'
+  );
+  SELECT user_id,severity,occurrence_count INTO v_event_user,v_event_severity,v_event_occurrences
+  FROM public.system_error_events WHERE id=v_student_error_id;
+  IF v_event_user IS DISTINCT FROM 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+     OR v_event_severity IS DISTINCT FROM 'error'
+     OR v_event_occurrences IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_SYSTEM_ERROR_SCOPE_OR_SEVERITY_FAILED:%:%:%',
+      v_event_user,v_event_severity,v_event_occurrences;
+  END IF;
+  SELECT user_id,occurrence_count INTO v_event_user,v_event_occurrences
+  FROM public.system_error_events WHERE id=v_admin_error_id;
+  IF v_event_user IS DISTINCT FROM 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'::uuid
+     OR v_event_occurrences IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_NON_ADMIN_REWRROTE_ADMIN_INCIDENT:%:%',
+      v_event_user,v_event_occurrences;
+  END IF;
+
+  FOR i IN 1..19 LOOP
+    v_result := public.report_system_error(
+      'frontend','STAGE7-RATE-LIMIT','Stage 7 Tranche 44 rate-limit fixture '||i,'warning',
+      '{}'::jsonb,'/stage7/tranche44','stage7-tranche44-rate-'||i
+    );
+    IF coalesce((v_result->>'ok')::boolean,false) IS DISTINCT FROM TRUE THEN
+      RAISE EXCEPTION 'STAGE7_TRANCHE44_USER_TELEMETRY_WITHIN_LIMIT_FAILED:%',v_result;
+    END IF;
+  END LOOP;
+  v_result := public.report_system_error(
+    'frontend','STAGE7-RATE-LIMIT','Stage 7 Tranche 44 rate-limit fixture overflow','warning',
+    '{}'::jsonb,'/stage7/tranche44','stage7-tranche44-rate-overflow'
+  );
+  IF v_result->>'reason' IS DISTINCT FROM 'RATE_LIMITED' THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_NOT_ENFORCED:%',v_result;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.system_error_events
+  WHERE user_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid
+    AND first_seen_at >= now() - interval '10 minutes';
+  IF v_count <> 20 THEN
+    RAISE EXCEPTION 'STAGE7_TRANCHE44_USER_TELEMETRY_RATE_LIMIT_ROW_COUNT:%',v_count;
+  END IF;
+
   v_order := public.create_product_order(
     '77777777-7777-4777-8777-777777777793'::uuid,
     2
