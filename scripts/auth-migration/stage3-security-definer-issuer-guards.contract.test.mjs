@@ -2900,7 +2900,7 @@ const tranche44PostAmbiguityPreflight = tranche44IdentityRootDraft.slice(
   tranche44PostAmbiguityPreflightEnd + "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;".length,
 );
 assert.ok(tranche44PostAmbiguityPreflight.includes("f64e8a3c50c53304529fe6a6c1357a16"));
-assert.ok(tranche44PostAmbiguityPreflight.includes("1c66130eebf56e2e3251f6691a02c1f1"));
+assert.ok(tranche44PostAmbiguityPreflight.includes("1c66130fa43ce4f9014016ae910c0da9"));
 assert.equal(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"), false,
   "identity-root preflight must not compare the already-corrected function to the original Production body");
 
