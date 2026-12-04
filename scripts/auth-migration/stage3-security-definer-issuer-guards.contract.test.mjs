@@ -2826,6 +2826,17 @@ assert.ok(
   "create_organizer must return its inserted organizer via the explicit target alias",
 );
 
+assert.ok(
+  regression.includes("extensions.crypt(v_created.access_code,c.code_hash)=c.code_hash"),
+  "Tranche 44 must verify the plaintext access code against the stored bcrypt hash",
+);
+assert.equal(
+  regression.includes("extensions.crypt(v_created.access_code,c.code_hash)=v_created.access_code"),
+  false,
+  "the crypt result must not be compared to the plaintext access code",
+);
+
+
 // The rollback-only runtime SQL must contain a complete, anchored access-code
 // shape check; an unterminated regex literal makes PostgreSQL fail to parse the DO block.
 assert.ok(
