@@ -2826,6 +2826,144 @@ assert.ok(
   "create_organizer must return its inserted organizer via the explicit target alias",
 );
 
+// The rollback-only runtime SQL must contain a complete, anchored access-code
+// shape check; an unterminated regex literal makes PostgreSQL fail to parse the DO block.
+assert.ok(
+  regression.includes("v_access_code !~ '^[a-f0-9]{10}
+
+
+const tranche44IdentityRootDraft = readFileSync(path.join(here, "../../docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql"), "utf8");
+const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_post_identity_preflight$");
+const tranche44OrganizerPreflightEnd = draft.indexOf(
+  "$stage7_tranche44_create_organizer_post_identity_preflight$;",
+  tranche44OrganizerPreflightStart,
+);
+assert.ok(tranche44OrganizerPreflightStart >= 0 && tranche44OrganizerPreflightEnd > tranche44OrganizerPreflightStart,
+  "missing exact post-identity-root create_organizer preflight");
+const tranche44OrganizerPreflight = draft.slice(
+  tranche44OrganizerPreflightStart,
+  tranche44OrganizerPreflightEnd + "$stage7_tranche44_create_organizer_post_identity_preflight$;".length,
+);
+for (const marker of [
+  "0899d3b1e82956f67c2cdfb0f5a6e5e9",
+  "bdcda01eebf56e2e3251f6691a02c1f1",
+  "TABLE(id uuid, name text, slug text, access_code text)",
+  'search_path=""',
+  "authenticated=EXECUTE/postgres",
+  "postgres=EXECUTE/postgres",
+  "service_role=EXECUTE/postgres",
+  "STAGE7_TRANCHE44_CREATE_ORGANIZER_POST_IDENTITY_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(tranche44OrganizerPreflight.includes(marker),
+  "create_organizer post-identity-root preflight missing " + marker);
+
+
+const tranche44AmbiguityMigration = readFileSync(
+  path.join(here, "../../supabase/migrations/20261107000100_fix_create_organizer_plpgsql_output_parameter_ambiguity.sql"),
+  "utf8",
+);
+const tranche44OriginalProductionPreflightStart = tranche44AmbiguityMigration.indexOf(
+  "DO $stage3_tranche44_create_organizer_production_preflight$",
+);
+const tranche44OriginalProductionPreflightEnd = tranche44AmbiguityMigration.indexOf(
+  "$stage3_tranche44_create_organizer_production_preflight$;",
+  tranche44OriginalProductionPreflightStart,
+);
+const tranche44AmbiguityReplacement = tranche44AmbiguityMigration.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  tranche44OriginalProductionPreflightStart >= 0 &&
+  tranche44OriginalProductionPreflightEnd > tranche44OriginalProductionPreflightStart &&
+  tranche44OriginalProductionPreflightStart < tranche44AmbiguityReplacement,
+  "original Production fingerprint must be checked before the ambiguity-fix replacement",
+);
+for (const marker of [
+  "c9a87e60225fb902882bbc19db568eda",
+  "9a66b8c115b6e490a0d3d8486101ba7f",
+  "STAGE3_TRANCHE44_CREATE_ORGANIZER_ORIGINAL_PRODUCTION_FINGERPRINT_METADATA_OR_ACL_DRIFT",
+]) assert.ok(tranche44AmbiguityMigration.includes(marker),
+  "ambiguity-fix migration missing original Production evidence: " + marker);
+
+const tranche44PostAmbiguityPreflightStart = tranche44IdentityRootDraft.indexOf(
+  "DO $stage3_tranche44_create_organizer_post_ambiguity_preflight$",
+);
+const tranche44PostAmbiguityPreflightEnd = tranche44IdentityRootDraft.indexOf(
+  "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;",
+  tranche44PostAmbiguityPreflightStart,
+);
+const tranche44IdentityRootReplacement = tranche44IdentityRootDraft.indexOf(
+  "CREATE OR REPLACE FUNCTION public.create_organizer(",
+);
+assert.ok(
+  tranche44PostAmbiguityPreflightStart >= 0 &&
+  tranche44PostAmbiguityPreflightEnd > tranche44PostAmbiguityPreflightStart &&
+  tranche44PostAmbiguityPreflightStart < tranche44IdentityRootReplacement,
+  "post-ambiguity-fix function fingerprint must be checked before identity-root replacement",
+);
+const tranche44PostAmbiguityPreflight = tranche44IdentityRootDraft.slice(
+  tranche44PostAmbiguityPreflightStart,
+  tranche44PostAmbiguityPreflightEnd + "$stage3_tranche44_create_organizer_post_ambiguity_preflight$;".length,
+);
+assert.ok(tranche44PostAmbiguityPreflight.includes("f64e8a3c50c53304529fe6a6c1357a16"));
+assert.ok(tranche44PostAmbiguityPreflight.includes("1c66130fa43ce4f9014016ae910c0da9"));
+assert.equal(tranche44IdentityRootDraft.includes("c9a87e60225fb902882bbc19db568eda"), false,
+  "identity-root preflight must not compare the already-corrected function to the original Production body");
+
+const tranche44OrganizerPostflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_postflight$");
+const tranche44OrganizerPostflightEnd = draft.indexOf(
+  "$stage7_tranche44_create_organizer_postflight$;",
+  tranche44OrganizerPostflightStart,
+);
+assert.ok(tranche44OrganizerPostflightStart >= 0 && tranche44OrganizerPostflightEnd > tranche44OrganizerPostflightStart,
+  "missing create_organizer issuer/order/ACL postflight");
+const tranche44OrganizerPostflight = draft.slice(
+  tranche44OrganizerPostflightStart,
+  tranche44OrganizerPostflightEnd + "$stage7_tranche44_create_organizer_postflight$;".length,
+);
+assert.ok(tranche44OrganizerPostflight.includes("v_uid := auth.uid()"));
+assert.ok(tranche44OrganizerPostflight.includes("STAGE7_TRANCHE44_CREATE_ORGANIZER_POSTFLIGHT_ISSUER_OR_METADATA_OR_ACL_DRIFT"));
+
+for (const marker of [
+  "public.better_auth_complete_phone_verification",
+  "STAGE7_TRANCHE44_LEGACY_ISSUER_CREATED_ORGANIZER",
+  "STAGE7_TRANCHE44_BETTER_AUTH_ORGANIZER_RESULT_INVALID",
+  "STAGE7_TRANCHE44_DUPLICATE_FREE_IDENTITY_NOT_DENIED",
+  "STAGE7_TRANCHE44_UNVERIFIED_PHONE_NOT_DENIED",
+  "STAGE7_TRANCHE44_UNVERIFIED_EMAIL_NOT_DENIED",
+  "STAGE7_TRANCHE44_ACCESS_CODE_NOT_HASHED",
+  "STAGE7_TRANCHE44_GLOBAL_PHONE_IDENTITY_CLAIM_MISSING",
+  "SET LOCAL ROLE service_role",
+  "SET LOCAL ROLE authenticated",
+  "ROLLBACK;",
+]) assert.ok(regression.includes(marker), "Tranche 44 organizer regression missing " + marker);
+
+const tranche44TelegramWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/telegram-phone-verification.mjs"),
+  "utf8",
+);
+const tranche44AuthWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/worker.ts"),
+  "utf8",
+);
+const tranche44ProvisioningWorker = readFileSync(
+  path.join(here, "../../services/auth-worker/src/supabase-provisioning.mjs"),
+  "utf8",
+);
+assert.ok(tranche44TelegramWorker.includes('algorithms: ["RS256"]'));
+assert.ok(tranche44TelegramWorker.includes("phone_number_verified !== true"));
+assert.ok(tranche44TelegramWorker.includes("nonce"));
+assert.ok(tranche44AuthWorker.includes("isTelegramPhoneVerificationConfigured(env)"));
+assert.ok(tranche44ProvisioningWorker.includes("better_auth_complete_phone_verification"));
+assert.ok(tranche44ProvisioningWorker.includes("p_phone_hash: phoneHash"));
+assert.ok(tranche44ProvisioningWorker.includes('p_provider: "telegram"'));
+assert.ok(tranche44AuthWorker.includes('url.pathname === "/phone-verification/telegram/callback"'));
+
+console.log("Stage 3 SECURITY DEFINER issuer-guard contract passed: Admin, organizer owner, unrelated user and legacy issuer paths are covered in disposable runtime tests.");
+"),
+  "Tranche 44 runtime regression must validate the complete ten-hex-character access code",
+);
+
+
 
 const tranche44IdentityRootDraft = readFileSync(path.join(here, "../../docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql"), "utf8");
 const tranche44OrganizerPreflightStart = draft.indexOf("DO $stage7_tranche44_create_organizer_post_identity_preflight$");
