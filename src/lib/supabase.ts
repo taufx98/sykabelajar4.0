@@ -256,16 +256,20 @@ export function stopRpcHealthRealtime() {
   rpcHealthConsecutiveFailures = 0;
 }
 
-async function reportRpcFailure(client: SupabaseClient, rpcName: string, error: unknown) {
-  if (failureReportsInFlight.has(rpcName)) return;
+async function reportRpcFailure(client: SupabaseClient, rpcName: string, error: unknown): Promise<boolean> {
+  if (failureReportsInFlight.has(rpcName)) return false;
   failureReportsInFlight.add(rpcName);
   const normalized = normalizeRpcError(error);
   if (rpcName !== ERROR_REPORT_RPC) reportSystemError({ source: 'rpc', error: normalized, severity: isGlobalServerError(normalized) ? 'critical' : 'error', context: { rpc_name: rpcName } });
   try {
     const existing = rpcHealthCache[rpcName];
-    if (existing?.status === 'BLOCKED' && existing.backend_version === runtimeVersion) return;
+    if (existing?.status === 'BLOCKED' && existing.backend_version === runtimeVersion) return true;
     const result = await (client as any).rpc('report_rpc_failure', { p_rpc_name: rpcName, p_error_code: normalized.code ?? null, p_error_message: normalized.message ?? null });
-    if (!result?.error && result?.data) applyHealthRow(`${RPC_HEALTH_PREFIX}${rpcName}`, result.data);
+    if (result?.error || !result?.data) return false;
+    applyHealthRow(`${RPC_HEALTH_PREFIX}${rpcName}`, result.data);
+    return rpcHealthCache[rpcName]?.status === 'BLOCKED';
+  } catch {
+    return false;
   } finally { failureReportsInFlight.delete(rpcName); }
 }
 
@@ -342,8 +346,14 @@ async function callRpcWithSmartCircuitBreaker(client: SupabaseClient, rpcName: s
   if (rpcName !== ERROR_REPORT_RPC) reportSystemError({ source: 'rpc', error: result.error, severity: isGlobalServerError(result.error) ? 'critical' : 'error', context: { rpc_name: rpcName } });
   if (isGlobalServerError(result.error)) {
     const normalized = normalizeRpcError(result.error);
-    rpcHealthCache[rpcName] = { status: 'BLOCKED', backend_version: runtimeVersion, error_code: normalized.code ?? null, error_message: normalized.message ?? null, failed_at: new Date().toISOString() };
-    await reportRpcFailure(client, rpcName, result.error);
+    const persistedGlobalBlock = await reportRpcFailure(client, rpcName, result.error);
+    rpcHealthCache[rpcName] = {
+      status: persistedGlobalBlock ? 'BLOCKED' : 'RECOVERY_PENDING',
+      backend_version: runtimeVersion,
+      error_code: normalized.code ?? null,
+      error_message: normalized.message ?? null,
+      failed_at: new Date().toISOString(),
+    };
     probeOwners.delete(rpcName);
     return result;
   }
