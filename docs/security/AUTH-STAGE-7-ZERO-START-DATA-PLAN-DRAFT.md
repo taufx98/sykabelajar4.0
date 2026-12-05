@@ -76,9 +76,18 @@ These tables are candidate configuration/system records to preserve, not a blank
 - `public.payment_gateway_state`
 - `private.referral_program_settings`
 
-Do not inspect or modify `public.payment_gateway_configs.secret_config`; preserve its current value without logging, copying or transforming it. Do not make payment feature changes as part of Better Auth.
+Do not inspect or modify `public.payment_gateway_configs.secret_config`; preserve its current value without logging, copying or transforming it. Do not make payment feature changes as part of Better Auth. The table is only a configuration-preservation candidate; no live secret/provider value was read and no payment setting is being recommended for change.
 
-`public.badges` has six code-defined seed codes in migration `20260908_badge_management.sql`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR` and `EVENT_SPECIAL`. Only those source-managed definitions are candidates for preservation. Any extra/custom/test badge row is not automatically allowlisted. The `created_by` column is nullable but its Auth FK is `NO ACTION`; if seed rows are preserved, the old creator pointer must be cleared explicitly after review.
+Code/migration source confirms these specific configuration seed candidates:
+- `public.platform_settings(key='chat_spam_policy')` is inserted idempotently by `20260904_chat_spam_penalty_settings.sql`. The live table has five rows, so this is a candidate key only; the other four keys are not classified here.
+- `public.ad_banner_settings` has a source default from `20260828_ad_banners.sql`: `slide_duration_seconds=45` and `price_per_lot_daily=50000`. The live table has one row; verify its stable ID and owner intent before retaining it.
+- `public.daily_checkin_settings(id=true)` is inserted by `20260831_organizer_bank_referral_daily_event_v1.sql`. Its nullable `updated_by` pointer references `auth.users` with `NO ACTION`; if this row is preserved, clear that old actor pointer only after exact review.
+- `public.plan_entitlements` has three explicit idempotent migration seed pairs in `20260831_organizer_bank_referral_daily_event_v1.sql`: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, and `PREMIUM/twibbon_canvas`. The live table has 32 rows; only those three pairs are confirmed by this source citation. Classify the rest individually.
+- `public.badges` has six code-defined seed codes in `20260908_badge_management.sql`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR` and `EVENT_SPECIAL`. Only those source-managed definitions are candidates for preservation. Any extra/custom/test badge row is not automatically allowlisted. The `created_by` column is nullable but its Auth FK is `NO ACTION`; if seed rows are preserved, the old creator pointer must be cleared explicitly after review.
+
+The following migration creates a default row in `public.payment_gateway_state` (`id=true`, `active_provider='MIDTRANS'`, `automatic_payments_enabled=true`) in `20261029090000_unified_payment_gateway_settings.sql`. This is environment/payment-enabling state, not a Better Auth setting. It remains **HOLD** until the owner explicitly decides whether the existing configuration must remain; do not read, log or alter its current live values.
+
+No current migration seed was verified in this audit for exact `public.plan_catalog`, `public.roles`, `public.notification_settings`, `public.organizer_payment_field_settings`, `public.global_settings` or `public.feature_flags` rows. These tables remain candidates only; their exact rows/keys must be reconciled with migrations and product defaults before the keep manifest is approved.
 
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
