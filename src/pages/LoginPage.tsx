@@ -67,23 +67,29 @@ export function LoginPage() {
     const intent = searchParams.get('intent');
 
     if (
-      category === 'account_not_linked' &&
+      category === 'signup_disabled' &&
       intent !== 'signup' &&
       (provider === 'google' || provider === 'github')
     ) {
+      // The first login attempt is intentionally prevented from creating a user.
+      // Only this explicit confirmation opens the opt-in signup retry.
       setUnlinkedSocialProvider(provider);
     } else {
-      const message = category === 'account_not_linked'
+      const message = category === 'signup_disabled'
         ? language === 'en'
-          ? 'No SYKABELAJAR account is connected to this social account. Sign in with the method you used originally, or start registration from the sign-up page.'
-          : 'Belum ada akun SYKABELAJAR yang terhubung dengan akun sosial ini. Masuk dengan metode yang sebelumnya digunakan, atau mulai pendaftaran dari halaman Daftar.'
-        : category === 'cancelled'
+          ? 'Social sign-up was rejected by the staging auth server. No account was created. Check that the staging Worker allows explicit sign-up and has the latest deployment.'
+          : 'Pendaftaran sosial ditolak oleh server Auth staging. Akun belum dibuat. Periksa izin pendaftaran eksplisit dan pastikan Worker staging memakai versi terbaru.'
+        : category === 'account_not_linked'
           ? language === 'en'
-            ? 'Social sign-in was cancelled. You can try again or use email and password.'
-            : 'Proses login sosial dibatalkan. Kamu bisa mencoba lagi atau masuk dengan email dan password.'
-          : language === 'en'
-            ? 'Google/GitHub sign-in could not be completed. Please try again or use email and password.'
-            : 'Login Google/GitHub belum berhasil. Silakan coba lagi atau gunakan email dan password.';
+            ? 'This social identity conflicts with an existing SYKABELAJAR account. Sign in with the method you used originally; the system will not create a duplicate account or link it automatically.'
+            : 'Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk dengan metode yang sebelumnya digunakan; sistem tidak membuat akun duplikat atau menautkannya otomatis.'
+          : category === 'cancelled'
+            ? language === 'en'
+              ? 'Social sign-in was cancelled. You can try again or use email and password.'
+              : 'Proses login sosial dibatalkan. Kamu bisa mencoba lagi atau masuk dengan email dan password.'
+            : language === 'en'
+              ? 'Google/GitHub sign-in could not be completed. Please try again or use email and password.'
+              : 'Login Google/GitHub belum berhasil. Silakan coba lagi atau gunakan email dan password.';
       toast(message, 'error');
     }
 
@@ -146,11 +152,13 @@ export function LoginPage() {
       if (/EMAIL_VERIFICATION_REQUIRED|EMAIL_NOT_VERIFIED|EMAIL_NOT_CONFIRMED/i.test(code)) {
         setNeedsEmailVerification(true);
         toast(text('Email akun belum terverifikasi. Selesaikan verifikasi terlebih dahulu.','Your account email is not verified. Complete verification first.'), 'error');
-      } else if (
-        getSocialAuthErrorCategory(code) === 'account_not_linked' &&
-        (provider === 'google' || provider === 'github')
-      ) {
+      } else if (getSocialAuthErrorCategory(code) === 'signup_disabled') {
         setUnlinkedSocialProvider(provider);
+      } else if (getSocialAuthErrorCategory(code) === 'account_not_linked') {
+        toast(text(
+          'Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk dengan metode yang sebelumnya digunakan.',
+          'This social identity conflicts with an existing SYKABELAJAR account. Sign in with the method you used originally.',
+        ), 'error');
       } else {
         toast(text('Login sosial belum berhasil. Coba lagi atau gunakan email dan password.','Social sign-in could not be completed. Try again or use email and password.'), 'error');
       }
@@ -176,7 +184,17 @@ export function LoginPage() {
       const category = getSocialAuthErrorCategory(code);
       toast(category === 'cancelled'
         ? text('Pendaftaran sosial dibatalkan.','Social sign-up was cancelled.')
-        : text('Pendaftaran akun sosial belum berhasil. Silakan coba lagi.','Social account registration could not be completed. Please try again.'), 'error');
+        : category === 'signup_disabled'
+          ? text(
+              'Server Auth staging menolak pendaftaran sosial eksplisit. Pastikan AUTH_SIGNUP_DISABLED=false pada Worker staging dan deploy konfigurasi terbaru.',
+              'The staging Auth server rejected explicit social sign-up. Ensure AUTH_SIGNUP_DISABLED=false on the staging Worker and deploy the latest configuration.',
+            )
+          : category === 'account_not_linked'
+            ? text(
+                'Email/identitas sosial ini sudah bertabrakan dengan akun SYKABELAJAR yang ada. Masuk menggunakan metode akun sebelumnya; akun duplikat tidak dibuat.',
+                'This social email/identity conflicts with an existing SYKABELAJAR account. Sign in using the original method; no duplicate account was created.',
+              )
+            : text('Pendaftaran akun sosial belum berhasil. Silakan coba lagi.','Social account registration could not be completed. Please try again.'), 'error');
       setSocialLoading(null);
     }
   };
