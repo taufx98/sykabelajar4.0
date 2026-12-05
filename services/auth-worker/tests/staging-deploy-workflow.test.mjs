@@ -124,7 +124,13 @@ test("Wrangler deploy command uses only supported arguments", () => {
 test("hosted staging deploy smoke test validates public providers and locks both Admin APIs", () => {
   assert.ok(workflow.includes("/api/auth/providers"));
   assert.match(workflow, /public provider response must not expose client IDs, secrets, or private settings/);
-  assert.match(workflow, /"google", "github", "facebook", "twitter"/);
+  assert.match(
+    workflow,
+    /\[\.\.\.publicProviders\.providers\]\.sort\(\),\s*\["github",\s*"google"\]/,
+    "hosted deployment must require exactly Google/Gmail and GitHub",
+  );
+  assert.match(workflow, /staging must expose exactly Google\/Gmail and GitHub, with both OAuth credentials configured/);
+  assert.doesNotMatch(workflow, /publicProviders\.providers\.every\(\(provider\) => \["google", "github", "facebook", "twitter"\]/);
   assert.match(workflow, /githubOAuthCredentialsConfigured: publicProviders\.providers\.includes\("github"\)/);
   assert.match(workflow, /googleOAuthCredentialsConfigured: publicProviders\.providers\.includes\("google"\)/);
   assert.ok(workflow.includes("/api/admin/login-providers"));
