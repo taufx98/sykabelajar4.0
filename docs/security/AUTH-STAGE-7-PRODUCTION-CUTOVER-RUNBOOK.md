@@ -140,6 +140,30 @@ The accepted contract pins these rules for both Google and GitHub:
 
 The existing hosted browser suite also verifies that canceling the unlinked Google prompt creates no social signup request, while the GitHub `Daftar baru` action sends an explicit signup request and returns to `/auth/complete-profile`. These are source/browser-flow tests and do not create persistent staging accounts in the smoke run. Separately, the owner confirmed real registration and login with both Google/Gmail and GitHub on staging on 5 December 2026; this closes the interactive social-provider acceptance item. The separate account-linking management flow is not being inferred from that confirmation.
 
+## 3D. Production Google/GitHub provider configuration — separate from staging
+
+The owner has already completed real staging registration and login with Google/Gmail and GitHub. Do not repeat those staging tests. Production OAuth has a separate issuer, callback URLs and Worker credentials.
+
+The Production Better Auth callbacks are:
+- Google: `https://auth-prod.sykabelajar.my.id/api/auth/callback/google`
+- GitHub: `https://auth-prod.sykabelajar.my.id/api/auth/callback/github`
+
+Do not use the staging callbacks (`auth.sykabelajar.my.id`) or the separate Supabase resource-token callback (`/auth/oidc/callback`).
+
+After the Production owner account and Admin role exist, and before the Production frontend cutover:
+
+1. In Google Cloud Console, open APIs & Services → Credentials, choose the existing Google OAuth Web application (or a dedicated Production client), and add the exact Production Google callback above under Authorized redirect URIs. Keep the staging URI; do not replace it. Google compares the requested redirect URI exactly.
+2. In GitHub, open Settings → Developer settings → OAuth Apps → the SYKABELAJAR OAuth App. Add the exact Production GitHub callback above while retaining the staging callback. GitHub OAuth Apps now support up to 10 callback URLs and expose an Add callback URL control. Keep the required `user:email` scope enabled in the Better Auth integration.
+3. Obtain the Production Client ID and Client Secret for each provider. Add these four bindings only to **Cloudflare Worker `sykabelajar-auth-prod`**, as Worker Secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET`. Never add them to Pages/frontend variables, Git, Actions logs or chat. Do not copy staging credentials unless the owner deliberately chooses one shared OAuth application; separate Production clients are preferred.
+4. Add all four values in one controlled Worker Settings → Variables and Secrets change, then Deploy once. Cloudflare secret changes create a new Worker version. Verify staging Worker `sykabelajar-auth-poc`, its D1 and hostname remain unchanged.
+5. Read `GET https://auth-prod.sykabelajar.my.id/api/auth/providers`. It must report exactly `google,github` and mandatory email verification. Stop if either provider is missing or any extra provider appears.
+
+**Do not use the existing Admin "Metode Login" panel to configure Production.** `src/components/admin/LoginProvidersSettingsPanel.tsx` is explicitly staging-only and calls the staging client. Production currently runs the environment-secret configuration path: D1 migration 0007 initializes `managed_mode=0`, so Worker credentials are read from `GOOGLE_*` and `GITHUB_*` environment bindings. Do not switch Production to the D1-managed provider panel or apply migration 0011 as an improvised fix; the guarded Production Worker deployment currently requires the reviewed D1 migration set 0000–0010.
+
+The current frontend code is also explicitly staging-only. `src/services/betterAuthApi.client.ts` permits only `staging.sykabelajar.my.id` + `auth.sykabelajar.my.id`, and `auth.service.ts` calls `getStagingBetterAuthClient()`. Merely changing Cloudflare Pages variables or setting `VITE_BETTER_AUTH_FRONTEND_ENABLED=true` cannot enable Production; the current host/project guard deliberately fails closed. A separate reviewed source-code change is required to introduce an exact Production client/origin/project allowlist while preserving the staging boundary, plus its own contract tests, build and deployment review. Do not manually change the Production Pages environment or switch the frontend until that code change and all backend gates pass.
+
+After the Production frontend is switched under that reviewed release, sign in first using the verified owner email/password. Link Google and GitHub from the authenticated account's explicit account-linking control; do not use social signup or allow implicit linking. Link only provider identities whose verified email matches the owner account. Then sign out and verify login through each linked provider. Public signup remains closed unless separately authorized.
+
 ## 4. Fresh-account identity consequences
 
 The agreed design starts from zero user-linked identities and test/demo data. It does not import old Supabase Auth credentials, password hashes, identities, sessions, profiles, roles or business records. Legacy/demo rows are disposable and excluded from the Better Auth population; their removal is a separately reviewed zero-start operation, not an action performed by this preparation runbook.
@@ -313,7 +337,7 @@ References: [Workers limits](https://developers.cloudflare.com/workers/platform/
 - [ ] Create the single pinned owner account, receive and complete the six-digit OTP, verify the same UUID in D1/private.app_users/profile, and confirm a genuine Production OIDC token against the DB2 Data API.
 - [ ] Apply both issuer guard drafts in the tested order, verify all 61 restrictive policies and SECURITY DEFINER paths, then grant the first Admin with the owner UUID.
 - [ ] Remove temporary bootstrap tokens/owner allowlist, retain only the required Production provisioning credential, and keep public signup closed until the frontend release gate passes.
-- [ ] Deploy the Production frontend auth configuration and pass the full login/session/API/Storage/Realtime/Edge smoke suite.
+- [ ] Complete a reviewed Production frontend source-code change: current `betterAuthApi.client.ts` and `auth.service.ts` are staging-only and fail closed on the Production host. Add an exact Production client/origin/project allowlist while preserving staging, pass its contracts/build, then deploy the Production frontend and pass the full login/session/API/Storage/Realtime/Edge smoke suite; configure Production Google/GitHub credentials and explicitly link both providers before social-login acceptance.
 - [ ] Verify monitoring/alerts and the Better Auth-compatible rollback path; close Stage 7 only after the observation gate is green.
 
 **Current decision: NO-GO for the Production app/auth cutover.** The 202/202 manual SECURITY DEFINER audit is complete, but the zero-start table allowlist/dependency order is not yet reviewed and approved; Stage 3 DB2 identity/FK/issuer work is not applied; no Production SendPulse provider row, bootstrap token, provisioning credential, owner account/OTP or Admin role exists; and no genuine Production owner session/token has passed DB2. Provisioning, first-Admin grant and frontend cutover remain pending. Legacy/demo user-linked rows have not been cleaned up or reused; they are excluded from the Better Auth target state until a separate exact zero-start plan is approved. The accepted staging environment remains isolated and intact. No account/application-data backup or restore is a release gate.
