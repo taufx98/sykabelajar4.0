@@ -583,9 +583,10 @@ jobs:
               assert.equal(publicProviders.ok, true);
               assert.equal(publicProviders.issuer, expectedIssuer);
               assert.ok(Array.isArray(publicProviders.providers), "public provider list must be an array");
-              assert.ok(
-                publicProviders.providers.every((provider) => ["google", "github", "facebook", "twitter"].includes(provider)),
-                "public provider list must not expose unsupported or arbitrary providers",
+              assert.deepEqual(
+                [...publicProviders.providers].sort(),
+                ["github", "google"],
+                "staging must expose exactly Google/Gmail and GitHub, with both OAuth credentials configured",
               );
               assert.equal(
                 typeof publicProviders.emailVerificationConfigured,
