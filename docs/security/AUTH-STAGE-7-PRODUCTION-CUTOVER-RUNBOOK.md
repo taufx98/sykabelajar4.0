@@ -83,6 +83,19 @@ The isolated Production Worker creation workflow is `.github/workflows/auth-clou
 
 Official Supabase references: [Custom OIDC](https://supabase.com/docs/guides/auth/third-party/custom-oidc) and [Third-party Auth overview](https://supabase.com/docs/guides/auth/third-party/overview).
 
+## 3A. Staging social-provider callback registration — Google/Gmail + GitHub
+
+The Better Auth social-provider callbacks are hosted on the authentication Worker, not on the staging website:
+
+- Google Cloud OAuth Web client — Authorized redirect URI: `https://auth.sykabelajar.my.id/api/auth/callback/google`
+- GitHub OAuth App — Authorization callback URL: `https://auth.sykabelajar.my.id/api/auth/callback/github`
+
+These values are derived from the staging Better Auth base URL `https://auth.sykabelajar.my.id` and its `/api/auth` base path. Better Auth's default social callback route is `/api/auth/callback/{provider}`; do not point the Google or GitHub console callback at the website's `/auth/oidc/callback`.
+
+The similarly named `OAUTH_CALLBACK_URL` / `OAUTH_STAGING_CALLBACK_URL` value `https://staging.sykabelajar.my.id/auth/oidc/callback` is a separate relying-party callback for the first-party Supabase resource-token OIDC client. It is not the Google/GitHub provider callback.
+
+The hosted staging E2E gate verifies that provider discovery returns exactly Google and GitHub, the login page displays those two buttons, and initiating each social flow returns the correct provider authorization host, state parameter, exact Worker callback URI, and Secure/SameSite=Lax state cookie. Those checks stop before external consent and do not create an account or Better Auth session. The owner must still complete one real Google consent/callback and one real GitHub consent/callback using accounts they control before marking interactive OAuth acceptance complete.
+
 ## 4. Fresh-account identity consequences
 
 The agreed design starts from zero user-linked identities and test/demo data. It does not import old Supabase Auth credentials, password hashes, identities, sessions, profiles, roles or business records. Legacy/demo rows are disposable and excluded from the Better Auth population; their removal is a separately reviewed zero-start operation, not an action performed by this preparation runbook.

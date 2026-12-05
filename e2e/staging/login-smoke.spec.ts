@@ -261,10 +261,22 @@ test('the staging Worker exposes its safe OAuth provider discovery contract', as
     .toBe(true);
 
   const providers = (payload as { providers: unknown[] }).providers;
-  expect(providers.every((provider) => ['google', 'github', 'facebook', 'twitter'].includes(String(provider)))).toBe(true);
-  console.log('STAGING_AUTH_SOCIAL_PROVIDERS=' + (providers.length ? providers.join(',') : '(none configured)'));
+  expect(
+    providers.map(String).sort(),
+    'staging must expose exactly Google/Gmail and GitHub, with no legacy social providers',
+  ).toEqual(['github', 'google']);
+  console.log('STAGING_AUTH_SOCIAL_PROVIDERS=' + providers.map(String).join(','));
 });
 
+
+test('the deployed staging login shows only the Google/Gmail and GitHub sign-in buttons', async ({ page }) => {
+  const response = await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('button', { name: 'Google / Gmail' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'GitHub' })).toBeVisible();
+  await expect(page.getByText('Login sosial tersedia melalui Google/Gmail dan GitHub. Telegram bukan metode login.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Facebook|Twitter|Telegram/i })).toHaveCount(0);
+});
 
 test('unlinked Google login shows a confirmation and Batal does not create an account', async ({ page }) => {
   await stubAuthWorkerReads(page, { providers: ['google', 'github'] });
@@ -347,7 +359,7 @@ test('configured Google OAuth starts with state and a secure same-site state coo
   expect(discovery.status()).toBe(200);
   const providerPayload = await discovery.json() as { providers?: unknown };
   const providers = Array.isArray(providerPayload.providers) ? providerPayload.providers : [];
-  test.skip(!providers.includes('google'), 'Google OAuth Worker secrets are not configured yet.');
+  expect(providers, 'Google OAuth must be configured in staging').toContain('google');
 
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
 
@@ -381,6 +393,57 @@ test('configured Google OAuth starts with state and a secure same-site state coo
   expect(flow.authorizationHost).toBe('accounts.google.com');
   expect(flow.statePresent, 'Google authorization URL must include the state parameter').toBe(true);
   expect(flow.redirectUri).toBe('https://auth.sykabelajar.my.id/api/auth/callback/google');
+
+  const cookies = await context.cookies('https://auth.sykabelajar.my.id');
+  const stateCookies = cookies.filter((cookie) => cookie.name.toLowerCase().includes('state'));
+  expect(stateCookies.length, 'the browser must retain a Better Auth OAuth state cookie on the auth host').toBeGreaterThan(0);
+  for (const cookie of stateCookies) {
+    expect(cookie.secure, 'OAuth state cookie must be Secure').toBe(true);
+    expect(cookie.sameSite, 'OAuth state cookie must use SameSite=Lax').toBe('Lax');
+  }
+});
+
+test('configured GitHub OAuth starts with state and a secure same-site state cookie', async ({ page, baseURL, context }) => {
+  const discovery = await page.request.get('https://auth.sykabelajar.my.id/api/auth/providers', {
+    headers: { Origin: baseURL! },
+  });
+  expect(discovery.status()).toBe(200);
+  const providerPayload = await discovery.json() as { providers?: unknown };
+  const providers = Array.isArray(providerPayload.providers) ? providerPayload.providers : [];
+  expect(providers, 'GitHub OAuth must be configured in staging').toContain('github');
+
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+
+  const flow = await page.evaluate(async () => {
+    const response = await fetch('https://auth.sykabelajar.my.id/api/auth/sign-in/social', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'github',
+        callbackURL: 'https://staging.sykabelajar.my.id/home',
+      }),
+    });
+    const payload = await response.json().catch(() => null) as { url?: unknown } | null;
+    if (!response.ok || !payload || typeof payload.url !== 'string') {
+      return { status: response.status, authorizationUrlValid: false, statePresent: false, redirectUri: null, authorizationHost: null };
+    }
+    const authorizationUrl = new URL(payload.url);
+    return {
+      status: response.status,
+      authorizationUrlValid: authorizationUrl.protocol === 'https:',
+      statePresent: Boolean(authorizationUrl.searchParams.get('state')),
+      redirectUri: authorizationUrl.searchParams.get('redirect_uri'),
+      authorizationHost: authorizationUrl.hostname,
+    };
+  });
+
+  expect(flow.status, 'Better Auth should accept the configured GitHub provider').toBe(200);
+  expect(flow.authorizationUrlValid).toBe(true);
+  expect(flow.authorizationHost).toBe('github.com');
+  expect(flow.statePresent, 'GitHub authorization URL must include the state parameter').toBe(true);
+  expect(flow.redirectUri).toBe('https://auth.sykabelajar.my.id/api/auth/callback/github');
 
   const cookies = await context.cookies('https://auth.sykabelajar.my.id');
   const stateCookies = cookies.filter((cookie) => cookie.name.toLowerCase().includes('state'));
