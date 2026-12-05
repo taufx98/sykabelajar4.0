@@ -13,6 +13,7 @@ const login = read("../../../src/pages/LoginPage.tsx");
 const page = read("../../../src/pages/AuthSocialOnboardingPage.tsx");
 const service = read("../../../src/services/profileOnboarding.service.ts");
 const migration = read("../../../supabase/migrations/20261116095715_better_auth_profile_onboarding.sql");
+const auth = read("../src/auth.ts");
 
 test("only profiles without a username are marked for initial onboarding", () => {
   assert.equal(needsInitialProfileCompletion({ username: "" }), true);
@@ -61,6 +62,41 @@ test("profile completion writes only through the narrow Better Auth RPC", () => 
 test("Google/GitHub registration explicitly requests signup", () => {
   assert.ok(register.includes("requestSignUp:true"));
   assert.ok(register.includes("errorCallbackURL:'/register?oauthError=1'"));
+});
+
+test("Google and GitHub require explicit signup and never implicitly link accounts", () => {
+  for (const provider of ["google", "github"]) {
+    const start = auth.indexOf(provider + ": {");
+    assert.ok(start >= 0, provider + " provider config must exist");
+    const end = auth.indexOf("\n          },", start);
+    assert.ok(end > start, provider + " provider config block must be closed");
+    const config = auth.slice(start, end);
+    assert.ok(config.includes("disableSignUp: signupDisabled"));
+    assert.ok(config.includes("disableImplicitSignUp: true"));
+    assert.ok(config.includes("requireEmailVerification: emailVerificationRequired"));
+  }
+
+  const accountLinkingContract = [
+    "accountLinking: {",
+    "        enabled: true,",
+    "        disableImplicitLinking: true,",
+    "        allowDifferentEmails: false,",
+    "        allowUnlinkingAll: false,",
+  ].join("\n");
+  assert.ok(
+    auth.includes(accountLinkingContract),
+    "account linking must remain explicit, same-email only, and must not allow unlinking every account",
+  );
+
+  const normalLoginStart = login.indexOf("const handleSocialLogin");
+  const explicitSignupStart = login.indexOf("const handleContinueSocialSignup", normalLoginStart);
+  const providerLabelsStart = login.indexOf("const providerLabel", explicitSignupStart);
+  assert.ok(normalLoginStart >= 0 && explicitSignupStart > normalLoginStart);
+  const normalLogin = login.slice(normalLoginStart, explicitSignupStart);
+  const explicitSignup = login.slice(explicitSignupStart, providerLabelsStart);
+  assert.ok(normalLogin.includes("signInWithSocial(provider, redirectTo, { errorCallbackURL }"));
+  assert.ok(!normalLogin.includes("requestSignUp: true"));
+  assert.ok(explicitSignup.includes("requestSignUp: true"));
 });
 
 test("social login returns unlinked account errors to the main login page", () => {
