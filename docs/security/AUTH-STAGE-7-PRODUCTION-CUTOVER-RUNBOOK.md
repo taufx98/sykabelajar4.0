@@ -111,6 +111,19 @@ This is an actual hosted staging browser proof of OAuth initiation, provider cal
 
 The run created no Better Auth user, account, session or email challenge. No Worker deployment, D1 migration, Production DB2 operation, Production secret, DNS or frontend auth switch was performed by this test.
 
+## 3C. Google/GitHub explicit signup and account-linking boundary — 5 December 2026
+
+The Better Auth social identity boundary has a source-contract regression guard in `services/auth-worker/tests/social-onboarding-contract.test.mjs`, accepted by Auth Worker CI after PR [#438](https://github.com/taufx98/sykabelajar4.0/pull/438) merged as `5d4f6acd8ad5974199b800aa12b8d55a9d34aca9). Post-merge Auth Worker CI [#47508060342](https://github.com/taufx98/sykabelajar4.0/actions/runs/47508060342) and read-only Cloudflare staging preflight [#47508060352](https://github.com/taufx98/sykabelajar4.0/actions/runs/47508060352) passed.
+
+The accepted contract pins these rules for both Google and GitHub:
+- `disableImplicitSignUp=true`: the normal login request cannot create an identity implicitly.
+- `requireEmailVerification` follows the mandatory Better Auth email-verification policy.
+- `accountLinking.disableImplicitLinking=true` and `allowDifferentEmails=false`: an existing account is not silently merged through a different provider or email.
+- A login attempt does not send `requestSignUp=true`. An unlinked social identity is returned to the login page for an explicit choice; only the user's `Daftar baru` action or the registration page sends `requestSignUp=true`.
+- `allowUnlinkingAll=false`: the provider policy does not allow every login method to be removed from an account.
+
+The existing hosted browser suite also verifies that canceling the unlinked Google prompt creates no social signup request, while the GitHub `Daftar baru` action sends an explicit signup request and returns to `/auth/complete-profile`. These are source/browser-flow tests and do not create persistent staging accounts in the smoke run. The owner must still complete a real Google and GitHub consent/callback with accounts they control before interactive OAuth acceptance can be marked complete.
+
 ## 4. Fresh-account identity consequences
 
 The agreed design starts from zero user-linked identities and test/demo data. It does not import old Supabase Auth credentials, password hashes, identities, sessions, profiles, roles or business records. Legacy/demo rows are disposable and excluded from the Better Auth population; their removal is a separately reviewed zero-start operation, not an action performed by this preparation runbook.
@@ -266,6 +279,7 @@ References: [Workers limits](https://developers.cloudflare.com/workers/platform/
 - [x] Stage 7 SECURITY DEFINER manual review: **202/202 accepted (100%)** after Tranche 44 and exact-merge protected baseline 90/90 on 4 December 2026.
 - [x] Staging Better Auth Worker deployment on 5 December: Google/Gmail and GitHub are the exact active social providers; both OAuth credential bindings and mandatory email verification passed hosted checks. Worker version `fa7d041d-38a8-4704-b481-2bacb0f636d9`.
 - [x] Staging hosted browser OAuth-start acceptance passed 20/20 in #47506447918: exact provider allowlist, login controls, Google/GitHub authorization host, state, callback URI and Secure/SameSite=Lax state cookies.
+- [x] Google/GitHub no-implicit-signup and no-implicit-account-linking contract passed in PR #438 post-merge Auth Worker CI #47508060342; unlinked login requires explicit signup and email verification remains mandatory.
 - [ ] Owner-run interactive Google and GitHub consent/callback acceptance on staging. The browser test intentionally stops before third-party consent and does not create a social account, send an OTP or establish an authenticated session.
 - [ ] Review and approve the non-executable zero-start plan draft in [AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md](AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md). It uses 5 Dec read-only metadata only; exact row keep-list and execution approval remain pending.
 - [x] Production D1 migrations 0000–0010 and 23-table baseline verified in #44341594485; email verification is required, failover default exists, and user/account/session/verification/OAuth/provider rows were empty.
