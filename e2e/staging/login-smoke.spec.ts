@@ -3,6 +3,16 @@ import { test, expect, type Page } from '@playwright/test';
 const AUTH_ORIGIN = 'https://auth.sykabelajar.my.id';
 const STAGING_ORIGIN = 'https://staging.sykabelajar.my.id';
 
+function safeOAuthErrorCode(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  for (const key of ['code', 'error', 'message']) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && /^[A-Z0-9_]{2,80}$/.test(candidate)) return candidate;
+  }
+  return null;
+}
+
 async function stubAuthWorkerReads(
   page: Page,
   overrides: {
@@ -284,7 +294,7 @@ test('unlinked Google login shows a confirmation and Batal does not create an ac
   await mockAuthPost(page, '/api/auth/sign-in/social', (body) => socialPosts.push(body));
 
   const response = await page.goto(
-    '/login?oauthError=1&provider=google&error=account_not_linked&redirect=%2Fhome',
+    '/login?oauthError=1&provider=google&error=signup_disabled&redirect=%2Fhome',
     { waitUntil: 'domcontentloaded' },
   );
   expect(response?.status()).toBe(200);
@@ -304,7 +314,7 @@ test('Daftar baru explicitly requests GitHub social signup and continues to prof
   await mockAuthPost(page, '/api/auth/sign-in/social', (body) => socialPosts.push(body));
 
   const response = await page.goto(
-    '/login?oauthError=1&provider=github&error=account_not_linked&redirect=%2Fhome',
+    '/login?oauthError=1&provider=github&error=signup_disabled&redirect=%2Fhome',
     { waitUntil: 'domcontentloaded' },
   );
   expect(response?.status()).toBe(200);
@@ -324,6 +334,18 @@ test('Daftar baru explicitly requests GitHub social signup and continues to prof
   expect(errorCallback.searchParams.get('provider')).toBe('github');
   await expect(dialog.getByRole('button', { name: 'Daftar baru' })).toBeEnabled();
 });
+test('an existing social-account conflict shows recovery guidance without offering duplicate signup', async ({ page }) => {
+  await stubAuthWorkerReads(page, { providers: ['google', 'github'] });
+
+  const response = await page.goto(
+    '/login?oauthError=1&provider=google&error=account_not_linked&redirect=%2Fhome',
+    { waitUntil: 'domcontentloaded' },
+  );
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('dialog', { name: 'Akun belum terhubung' })).toHaveCount(0);
+  await expect(page.getByText(/Email sosial ini sudah dipakai akun SYKABELAJAR/)).toBeVisible();
+});
+
 test('staging browser can complete Supabase REST CORS preflight for external Bearer tokens', async ({ page }) => {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
 
@@ -374,13 +396,15 @@ test('configured Google OAuth starts with state and a secure same-site state coo
         callbackURL: 'https://staging.sykabelajar.my.id/home',
       }),
     });
-    const payload = await response.json().catch(() => null) as { url?: unknown } | null;
-    if (!response.ok || !payload || typeof payload.url !== 'string') {
-      return { status: response.status, authorizationUrlValid: false, statePresent: false, redirectUri: null, authorizationHost: null };
+    const payload: unknown = await response.json().catch(() => null);
+    if (!response.ok || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+        typeof (payload as { url?: unknown }).url !== 'string') {
+      return { status: response.status, errorCode: safeOAuthErrorCode(payload), authorizationUrlValid: false, statePresent: false, redirectUri: null, authorizationHost: null };
     }
-    const authorizationUrl = new URL(payload.url);
+    const authorizationUrl = new URL((payload as { url: string }).url);
     return {
       status: response.status,
+      errorCode: null,
       authorizationUrlValid: authorizationUrl.protocol === 'https:',
       statePresent: Boolean(authorizationUrl.searchParams.get('state')),
       redirectUri: authorizationUrl.searchParams.get('redirect_uri'),
@@ -388,7 +412,7 @@ test('configured Google OAuth starts with state and a secure same-site state coo
     };
   });
 
-  expect(flow.status, 'Better Auth should accept the configured Google provider').toBe(200);
+  expect(flow.status, `Better Auth should accept the configured Google provider (safe error code: ${flow.errorCode ?? 'none'})`).toBe(200);
   expect(flow.authorizationUrlValid).toBe(true);
   expect(flow.authorizationHost).toBe('accounts.google.com');
   expect(flow.statePresent, 'Google authorization URL must include the state parameter').toBe(true);
@@ -425,13 +449,15 @@ test('configured GitHub OAuth starts with state and a secure same-site state coo
         callbackURL: 'https://staging.sykabelajar.my.id/home',
       }),
     });
-    const payload = await response.json().catch(() => null) as { url?: unknown } | null;
-    if (!response.ok || !payload || typeof payload.url !== 'string') {
-      return { status: response.status, authorizationUrlValid: false, statePresent: false, redirectUri: null, authorizationHost: null };
+    const payload: unknown = await response.json().catch(() => null);
+    if (!response.ok || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+        typeof (payload as { url?: unknown }).url !== 'string') {
+      return { status: response.status, errorCode: safeOAuthErrorCode(payload), authorizationUrlValid: false, statePresent: false, redirectUri: null, authorizationHost: null };
     }
-    const authorizationUrl = new URL(payload.url);
+    const authorizationUrl = new URL((payload as { url: string }).url);
     return {
       status: response.status,
+      errorCode: null,
       authorizationUrlValid: authorizationUrl.protocol === 'https:',
       statePresent: Boolean(authorizationUrl.searchParams.get('state')),
       redirectUri: authorizationUrl.searchParams.get('redirect_uri'),
@@ -439,7 +465,7 @@ test('configured GitHub OAuth starts with state and a secure same-site state coo
     };
   });
 
-  expect(flow.status, 'Better Auth should accept the configured GitHub provider').toBe(200);
+  expect(flow.status, `Better Auth should accept the configured GitHub provider (safe error code: ${flow.errorCode ?? 'none'})`).toBe(200);
   expect(flow.authorizationUrlValid).toBe(true);
   expect(flow.authorizationHost).toBe('github.com');
   expect(flow.statePresent, 'GitHub authorization URL must include the state parameter').toBe(true);
@@ -455,6 +481,7 @@ test('configured GitHub OAuth starts with state and a secure same-site state coo
 });
 
 test('a stalled staging sign-in request exits the loading state after the bounded timeout', async ({ page }) => {
+  await stubAuthWorkerReads(page);
   let signInRequests = 0;
   await page.route('https://auth.sykabelajar.my.id/api/auth/sign-in/email', async (route) => {
     signInRequests += 1;
