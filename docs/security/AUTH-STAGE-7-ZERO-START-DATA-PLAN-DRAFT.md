@@ -1,0 +1,173 @@
+# Stage 7 Production zero-start data plan — DRAFT, not approved
+
+Date: 5 December 2026  
+Target: Production Supabase DB2 `mvdczyitbkxkldjughor`  
+Status: **READ-ONLY INVENTORY COMPLETE; PRESERVATION ALLOWLIST AND EXECUTION APPROVAL PENDING. DO NOT EXECUTE.**
+
+This document translates the owner-approved fresh-start directive into a reviewable table/data boundary. It is a planning and metadata record only. It contains no executable cleanup SQL and does not authorize Production DDL, DML, Auth API deletion, Worker deployment, secret changes, DNS changes or frontend routing.
+
+## 1. Non-negotiable owner scope
+
+- The new application starts with zero legacy/demo accounts and zero legacy/demo user-linked application data.
+- Do not migrate, export, back up, restore, merge, backfill, tombstone or attach any old account, password, identity, session, profile, role, referral, wallet, order, registration, exam, chat, participant or activity row to a fresh Better Auth UUID.
+- Preserve the reviewed application schema and explicitly approved system/configuration setup only.
+- Do not delete schema objects or platform services as a shortcut. Do not run a broad `TRUNCATE ... CASCADE`, `DROP SCHEMA`, or an unreviewed bulk delete.
+- No account/application-data backup, restore or checksum is a prerequisite. Disposable PostgreSQL acceptance remains schema/catalog-only.
+- All Production execution remains blocked until the table-scoped preservation list, dependency plan, zero-state assertions and exact operations have been reviewed and explicitly approved.
+
+## 2. Read-only Production metadata snapshot
+
+The following was collected on 5 December 2026 using project metadata, table metadata and PostgreSQL system-catalog `SELECT` only. No application rows, Auth user contents, secrets, payment configuration values, Storage objects or user metadata values were read.
+
+| Metadata | Observed |
+|---|---:|
+| Database | PostgreSQL 17.6.1 |
+| Application schemas `public` + `private` | 125 tables (120 public, 5 private) |
+| Application FK constraints | 216 |
+| FK references to `auth.users(id)` | 69 across 62 source tables |
+| Internal application FK constraints | 147 |
+| FK dependency graph | 125/125 tables topologically ordered child-first; no cycle in this catalog snapshot |
+| Application tables with non-zero row-count metadata | 72 |
+| `auth.users` / `auth.identities` | 12 / 12 |
+| `auth.sessions` / `auth.refresh_tokens` | 46 / 76 |
+| `public.profiles` / `public.user_roles` | 12 / 17 |
+| `storage.objects` / `storage.buckets` | 0 / 1 |
+| `supabase_migrations.schema_migrations` | 236 |
+
+The row-count figures are inventory metadata, not a row-level review and not a substitute for fresh `count(*)` assertions during the later preflight. The 5 December snapshot confirms the target is **not yet zero-start**.
+
+The live FK catalog has these `ON DELETE` actions across all 216 application constraints:
+
+| Action | Count |
+|---|---:|
+| CASCADE | 124 |
+| SET NULL | 62 |
+| NO ACTION | 12 |
+| RESTRICT | 18 |
+| SET DEFAULT | 0 |
+
+The 69 `auth.users` FK inventory still matches the expected 21 November count, but the checked-in `scripts/auth-migration/live-auth-users-fk-catalog.json` is a review snapshot, not an execution input. Re-export the current live catalog immediately before any approved operation.
+
+## 3. What must remain intact
+
+### 3.1 Schema and platform setup
+
+Retain the existing schema objects and platform configuration. This includes application tables, views, types, indexes, functions, triggers, RLS policies, grants, extensions and migration history. Stage 3 is a schema/identity transition, not an application rebuild.
+
+Keep the Supabase-managed `auth`, `storage`, `realtime`, `vault`, `cron` and `supabase_migrations` schemas and their service configuration. Do not truncate or drop these schemas, edit their managed definitions, or expose secret contents. Keep the current Storage bucket configuration; the metadata snapshot reported zero Storage object rows.
+
+The old Supabase Auth identities are **not** part of the fresh Better Auth population. If the separately approved reset includes deleting those 12 demo/test Auth users, use the supported server-side Auth Admin operation after application FK dependencies and Storage ownership have been handled. Never issue direct SQL against managed Auth tables or truncate Auth sessions/tokens. Supabase documents that deleting a user does not immediately invalidate already-issued JWTs, and a user who owns Storage objects cannot be deleted until those objects are removed or ownership is reassigned. Recheck both facts immediately before any approved Auth cleanup: [Supabase user management](https://supabase.com/docs/guides/auth/managing-user-data) and [Auth Admin deleteUser](https://supabase.com/docs/reference/javascript/auth-admin-deleteuser).
+
+### 3.2 Candidate system/configuration row allowlist — needs owner/code review
+
+These tables are candidate configuration/system records to preserve, not a blanket approval to retain every current row. Confirm each exact row or key against application defaults, current repository configuration and owner intent before marking it approved:
+
+- `public.global_settings`
+- `public.platform_settings`
+- `public.feature_flags`
+- `public.plan_catalog`
+- `public.plan_entitlements`
+- `public.roles`
+- `public.notification_settings`
+- `public.ad_banner_settings`
+- `public.daily_checkin_settings`
+- `public.organizer_payment_field_settings`
+- `public.payment_gateway_configs`
+- `public.payment_gateway_state`
+- `private.referral_program_settings`
+
+Do not inspect or modify `public.payment_gateway_configs.secret_config`; preserve its current value without logging, copying or transforming it. Do not make payment feature changes as part of Better Auth. The table is only a configuration-preservation candidate; no live secret/provider value was read and no payment setting is being recommended for change.
+
+Code/migration source confirms these specific configuration seed candidates:
+- `public.platform_settings(key='chat_spam_policy')` is inserted idempotently by `20260904_chat_spam_penalty_settings.sql`. The live table has five rows, so this is a candidate key only; the other four keys are not classified here.
+- `public.ad_banner_settings` has a source default from `20260828_ad_banners.sql`: `slide_duration_seconds=45` and `price_per_lot_daily=50000`. The live table has one row; verify its stable ID and owner intent before retaining it.
+- `public.daily_checkin_settings(id=true)` is inserted by `20260831_organizer_bank_referral_daily_event_v1.sql`. Its nullable `updated_by` pointer references `auth.users` with `NO ACTION`; if this row is preserved, clear that old actor pointer only after exact review.
+- `public.plan_entitlements` has three explicit idempotent migration seed pairs in `20260831_organizer_bank_referral_daily_event_v1.sql`: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, and `PREMIUM/twibbon_canvas`. The live table has 32 rows; only those three pairs are confirmed by this source citation. Classify the rest individually.
+- `public.badges` has six code-defined seed codes in `20260908_badge_management.sql`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR` and `EVENT_SPECIAL`. Only those source-managed definitions are candidates for preservation. Any extra/custom/test badge row is not automatically allowlisted. The `created_by` column is nullable but its Auth FK is `NO ACTION`; if seed rows are preserved, the old creator pointer must be cleared explicitly after review.
+
+The following migration creates a default row in `public.payment_gateway_state` (`id=true`, `active_provider='MIDTRANS'`, `automatic_payments_enabled=true`) in `20261029090000_unified_payment_gateway_settings.sql`. This is environment/payment-enabling state, not a Better Auth setting. It remains **HOLD** until the owner explicitly decides whether the existing configuration must remain; do not read, log or alter its current live values.
+
+No current migration seed was verified in this audit for exact `public.plan_catalog`, `public.roles`, `public.notification_settings`, `public.organizer_payment_field_settings`, `public.global_settings` or `public.feature_flags` rows. These tables remain candidates only; their exact rows/keys must be reconciled with migrations and product defaults before the keep manifest is approved.
+
+### 3.3 Hold for classification — do not preserve or delete by table name alone
+
+These rows are not included in the proposed keep list yet. Check whether they are immutable system defaults or disposable demo/user-generated content before assigning a final action:
+
+- `public.home_slides`
+- `public.academic_seasons`
+- `public.commerce_products`
+- `public.commerce_product_benefits`
+- `public.daily_tasks`
+- `public.schools`
+- `public.shop_voucher_definitions`
+- `public.shop_promo_banners`
+
+Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The reviewed allowlist must identify exact stable keys/IDs and source-of-truth files. The table schema remains regardless of whether its rows are retained.
+
+## 4. User-linked and demo/test data to clear
+
+After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
+
+- Identity/profile and authorization rows: `profiles`, `user_roles`, `user_settings`, `profile_ui_settings`, referral codes/events/tier awards and profile badge assignments.
+- Education and activity: organizers/members, competitions, organizer plans/serials, question banks/questions/options, registration rules/registrations, participants/collective participants, attempts/answers/grading, certificates/assets/events, academic activity and ledgers.
+- Money/order and user entitlements: orders/order items, payment intents/events, shipments, addresses, vouchers/claims, user product entitlements, wishlists/reviews, currency adjustment logs and wallet ledgers. This is a data reset only; do not modify payment provider settings or secret values.
+- Social, chat and moderation: posts, likes, comments, follows, chat threads/messages/media/groups/members/invites/reads/blocks, spam controls and user moderation.
+- Notifications, logs and analytics: notifications/deliveries/preferences, audit logs, system error events, badge audit rows, exam-attempt event/runtime rows, and other user-generated diagnostic/activity records.
+- Advertising and organizer-owned content: ad-banner requests/banners and organizer-created vouchers/templates, unless the exact row is explicitly approved as system configuration.
+
+Do not import or retain old UUIDs as `private.app_users` tombstones. The expected final identity root is empty before the first new Better Auth owner is provisioned.
+
+## 5. FK blockers that require explicit handling
+
+The current 69-FK catalog has eight `NO ACTION` references and one `RESTRICT` reference. These will block an Auth-user deletion unless the child row is removed or, for an approved preserved config row, its nullable actor field is cleared:
+
+| Source | Column | Action | Proposed handling |
+|---|---|---|---|
+| `private.organizer_access_codes` | `rotated_by` | NO ACTION | Clear the demo/test code row |
+| `public.badges` | `created_by` | NO ACTION | Preserve only approved code-seeded rows; set nullable creator pointer to NULL |
+| `public.chat_threads` | `handled_by` | NO ACTION | Clear demo/test chat thread rows |
+| `public.collective_certificate_orders` | `payer_user_id` | NO ACTION | Clear demo/test order rows |
+| `public.currency_adjustment_logs` | `admin_id` | NO ACTION | Clear demo/test ledger/audit rows |
+| `public.daily_checkin_settings` | `updated_by` | NO ACTION | Preserve only approved config row; set nullable updater pointer to NULL |
+| `public.organizer_voucher_claims` | `claimed_by` | NO ACTION | Clear demo/test claim rows |
+| `public.user_badges` | `awarded_by` | NO ACTION | Clear user badge assignment rows |
+| `public.collective_registrations` | `teacher_user_id` | RESTRICT | Clear demo/test collective registration rows |
+
+For the other Auth-linked config candidates, existing FK behavior includes `SET NULL` for fields such as `home_slides.created_by`, `payment_gateway_configs.updated_by`, `payment_gateway_state.updated_by` and `private.referral_program_settings.updated_by`. Verify the exact live constraint and nullability again at execution time; do not assume a stale catalog is current.
+
+## 6. Proposed dependency and execution sequence
+
+This is the proposed order for a future, separately approved reset. It is not an executable runbook yet.
+
+1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the exact live 216-FK catalog. No app writes should be occurring during the reset.
+2. **Approve the keep manifest.** Lock the exact configuration table rows/keys that will remain, including source-controlled badge definitions. Anything not explicitly allowlisted is excluded from the target zero-start dataset. Do not read or echo secret-bearing config values.
+3. **Generate filtered child-first order.** Recompute the dependency order from the live catalog using only tables/rows in the reset scope. The full current 125-table graph is acyclic, but the execution order must be regenerated after the keep allowlist is final. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
+4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches and exact table names. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
+5. **Resolve Auth ownership dependencies.** Recheck `storage.objects` ownership. If any user-owned object exists, stop and review it; do not remove Storage buckets or platform schemas as a workaround. The current metadata reported zero objects, but this must be rechecked at the actual execution window.
+6. **Remove old Auth demo identities through the Admin API.** Only after all application FK references are gone and the owner explicitly approves the exact user-reset operation. Never delete rows directly from `auth.users`, `auth.identities`, `auth.sessions` or `auth.refresh_tokens`. Do not treat Auth-user deletion as immediate invalidation of already-issued access JWTs.
+7. **Apply Stage 3 only after zero assertions pass.** Create the empty `private.app_users` identity root from the reviewed Stage 3 draft, then run the freshly generated 69-FK three-phase plan: bounded replacement constraints `NOT VALID`, validation, and atomic cutover. No tombstone/user seeding is allowed.
+8. **Continue the approved Better Auth owner bootstrap.** Follow the existing SendPulse, server-side provisioning, verified owner OTP, real Production OIDC token, issuer-guard, first-Admin and frontend gates in the Stage 7 cutover runbook. Do not open public signup as part of the reset.
+
+PostgreSQL FK actions have different semantics: `CASCADE` deletes child rows, `SET NULL` retains the child row but clears its FK, and `NO ACTION`/`RESTRICT` block a parent delete while references remain. Confirm the live catalog before relying on any of them: [Supabase FK delete actions](https://supabase.com/docs/guides/database/postgres/cascade-deletes).
+
+## 7. Required zero-state acceptance assertions
+
+Before Stage 3 DDL:
+- `private.app_users` does not exist yet; after the identity-root draft it exists and contains **zero rows**.
+- Every one of the 69 live application FK source columns referencing `auth.users(id)` contains zero non-NULL values.
+- All remaining application rows are exactly the approved preservation manifest; every non-allowlisted user/demo table is empty.
+- User/profile/role/ledger/chat/registration/order/attempt/participant/referral/notification/diagnostic data is absent.
+- No legacy Auth user, identity, session, refresh token or pending email/phone verification row remains after the approved Auth Admin deletion.
+- No user-owned Storage object prevents Auth deletion; the approved bucket configuration remains.
+- The complete live FK catalog matches the reviewed fingerprint and the generated FK plan reports 69 exact replacement constraints with unchanged ON DELETE semantics.
+- Re-read the project ref, schema/migration version and system-config row allowlist; stop on any mismatch.
+
+After Stage 3 FK cutover:
+- Exactly 69 validated application FKs point to `private.app_users(id)`; none of those 69 points to `auth.users(id)`.
+- `private.app_users` and the D1 Better Auth Production identity tables remain empty until the owner-only first-account bootstrap.
+- The application configuration keep-list is unchanged; payment provider config values and all platform-managed schema definitions are untouched.
+- The zero-state result is documented with counts and object fingerprints only; never export user data or credentials.
+
+## 8. Current decision
+
+**NO-GO — draft only.** The 5 December inventory supplies a current structural baseline and a full-FK dependency graph, but it does not settle the exact row-level keep manifest for configurable/catalog tables. This plan must be reviewed against migration seeds and owner intent before any destructive operation. It is not a Production change request, not a backup/restore instruction and not authorization to run a cleanup, Auth Admin deletion, Stage 3 DDL or any Worker/secret/DNS operation.
