@@ -81,8 +81,8 @@ export function LoginPage() {
           : 'Pendaftaran sosial ditolak oleh server Auth staging. Akun belum dibuat. Periksa izin pendaftaran eksplisit dan pastikan Worker staging memakai versi terbaru.'
         : category === 'account_not_linked'
           ? language === 'en'
-            ? 'This social identity conflicts with an existing SYKABELAJAR account. Sign in with the method you used originally; the system will not create a duplicate account or link it automatically.'
-            : 'Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk dengan metode yang sebelumnya digunakan; sistem tidak membuat akun duplikat atau menautkannya otomatis.'
+            ? 'This social email is already used by a SYKABELAJAR account. Sign in with the original method, then open Profile Settings → Connected social accounts to link it. The system will not create a duplicate account or link it automatically.'
+            : 'Email sosial ini sudah dipakai akun SYKABELAJAR. Masuk dengan metode akun yang sebelumnya digunakan, lalu buka Pengaturan Profil → Akun sosial yang terhubung untuk menautkannya. Sistem tidak membuat akun duplikat atau menautkan otomatis.'
           : category === 'cancelled'
             ? language === 'en'
               ? 'Social sign-in was cancelled. You can try again or use email and password.'
@@ -156,8 +156,8 @@ export function LoginPage() {
         setUnlinkedSocialProvider(provider);
       } else if (getSocialAuthErrorCategory(code) === 'account_not_linked') {
         toast(text(
-          'Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk dengan metode yang sebelumnya digunakan.',
-          'This social identity conflicts with an existing SYKABELAJAR account. Sign in with the method you used originally.',
+          'Email sosial ini sudah dipakai akun SYKABELAJAR. Masuk dengan metode akun sebelumnya, lalu buka Pengaturan Profil → Akun sosial yang terhubung untuk menautkannya.',
+          'This social email is already used by a SYKABELAJAR account. Sign in with the original method, then link it from Profile Settings → Connected social accounts.',
         ), 'error');
       } else {
         toast(text('Login sosial belum berhasil. Coba lagi atau gunakan email dan password.','Social sign-in could not be completed. Try again or use email and password.'), 'error');
