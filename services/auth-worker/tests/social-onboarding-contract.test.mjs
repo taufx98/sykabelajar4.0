@@ -16,6 +16,9 @@ const service = read("../../../src/services/profileOnboarding.service.ts");
 const migration = read("../../../supabase/migrations/20261116095715_better_auth_profile_onboarding.sql");
 const auth = read("../src/auth.ts");
 const authClient = read("../../../src/services/betterAuthApi.client.ts");
+const authService = read("../../../src/services/auth.service.ts");
+const accountConnections = read("../../../src/components/auth/SocialAccountConnections.tsx");
+const settings = read("../../../src/pages/ProfileSettingsPage.tsx");
 
 test("only profiles without a username are marked for initial onboarding", () => {
   assert.equal(needsInitialProfileCompletion({ username: "" }), true);
@@ -118,6 +121,18 @@ test("explicit social signup sends requestSignUp and reports a second-stage reje
   assert.match(login, /category === 'account_not_linked'/);
   assert.match(login, /AUTH_SIGNUP_DISABLED=false/);
   assert.match(register, /category==='signup_disabled'/);
+});
+
+test("authenticated users can explicitly link Google/GitHub without enabling implicit linking", () => {
+  assert.match(authClient, /request<unknown>\('\/list-accounts'\)/);
+  assert.match(authClient, /request<BetterAuthSocialSignInResult>\('\/link-social'/);
+  assert.match(authService, /export async function linkSocialAccount/);
+  assert.match(authService, /getStagingBetterAuthClient\(\)\.linkSocial\(provider, safeCallbackURL\)/);
+  assert.match(accountConnections, /linkSocialAccount\(provider, callbackURL\)/);
+  assert.match(accountConnections, /email harus sesuai/);
+  assert.match(settings, /<SocialAccountConnections \/>/);
+  assert.match(auth, /disableImplicitLinking: true/);
+  assert.match(auth, /allowDifferentEmails: false/);
 });
 
 test("social login returns unlinked account errors to the main login page", () => {
