@@ -56,12 +56,12 @@ After success, remove AUTH_EMAIL_BOOTSTRAP_TOKEN from the Production Worker secr
 
 ## 2. Apply Production identity foundation and enable provisioning
 
-Only after the SendPulse row is configured, the disposable Stage 3 baseline passes, the external backup destination checksum is verified in the private owner release record, and the exact Production DDL is explicitly approved:
+Only after the SendPulse provider row is configured, the schema-only disposable Stage 3 baseline passes, the exact zero-start keep manifest and child-first dependency order are reviewed and explicitly approved, the separately approved zero-start operation has completed, the pre/post zero-state assertions pass, and the exact Production DDL is explicitly approved. **No account/application-data backup, checksum attestation, legacy-user preservation or data restore is required or permitted as a substitute for these gates.**
 
 1. Re-read DB2's live catalog immediately before DDL. Confirm the exact 69 FK source constraints, 62 source tables, Auth/profile triggers, policy/function inventory and PostgreSQL 17.6 version.
 2. Generate and review the three-phase plan with scripts/auth-migration/generate-app-users-fk-plan.mjs. Do not use the checked-in catalog snapshot as the live apply source.
-3. Apply docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql, then seed only UUID-only legacy_reference tombstones required by existing application FK values. Apply the generated FK plan in order: add replacement constraints NOT VALID, validate every replacement, then atomically swap the existing constraints while preserving their delete actions.
-4. Verify private.app_users, the exact 69 replacement FKs, all provisioning RPC signatures, postgres ownership, SECURITY DEFINER/search_path and service_role-only EXECUTE grants. Confirm the three legacy Auth signup/referral triggers were retired by the identity-root transaction. Preserve every existing auth.users row, profile, role and application row.
+3. Confirm that the approved zero-start cleanup is complete: non-allowlisted app/demo rows are cleared in the reviewed child-first order, legacy Auth demo identities were removed only through the supported Auth Admin API after FK and Storage ownership checks, and all 69 source FK columns are empty. Apply docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql to create an empty private.app_users root; **do not insert legacy_reference tombstones or copy any old UUID**. Apply the generated FK plan in order: add replacement constraints NOT VALID, validate every replacement, then atomically swap the existing constraints while preserving their delete actions.
+4. Verify private.app_users has zero rows, exactly 69 validated application FKs target private.app_users, none target auth.users, all provisioning RPC signatures/owners/search_path/ACLs match, and all three legacy Auth signup/referral triggers are retired. Keep only the exact reviewed system/configuration exceptions; do not preserve legacy Auth users, profiles, user_roles or any user-linked demo/test application rows.
 5. Do not apply either issuer-guard draft yet. The RLS issuer restriction and SECURITY DEFINER guards are a separate final security step, applied only after the pinned owner account is genuinely verified and its real Production OIDC resource token is accepted by DB2. This ordering prevents a circular dependency: the owner can only be created after the Stage 3 projection RPCs are active.
 6. Install only the Production DB2 server-side provisioning API key in the Production Worker secret store. This is not the Supabase Management API PAT and must never reach the browser, source code, logs or chat. Verify the exact Production project URL and D1-to-DB2 UUID projection.
 7. Only after the core identity/FK and RPC checks pass may provisioning be enabled. The current closed-Worker deployment workflow intentionally pins SUPABASE_PROVISIONING_ENABLED=false. A separate owner-gated configuration workflow is still required; it must verify the Stage 3 core state, SendPulse provider row and Production provisioning-secret binding, change only this flag to true, and keep AUTH_SIGNUP_DISABLED=true. Do not manually toggle the flag or reuse the closed-Worker deploy workflow. The public Better Auth signup handler, social signups and application frontend remain signup-disabled; only the one-time internal owner route may create the pinned account.
@@ -72,7 +72,7 @@ Do not copy staging provisioning credentials. Stop on any mismatch, orphan UUID,
 
 The first-account route has a separate temporary owner token and exact email allowlist. It also requires the Production provisioning secret, the active SendPulse provider, required email verification and an entirely empty Better Auth D1 identity state.
 
-This is the first Better Auth-only Production identity and therefore the documented point of no return. Before calling the endpoint, confirm the external backup checksum and accept that rollback to a Supabase-Auth-only application is no longer possible after the new identity is created. Do not reset, migrate or delete legacy/demo identities.
+This is the first Better Auth-only Production identity and therefore the documented point of no return. Before calling the endpoint, confirm that the approved zero-start cleanup, empty identity root, 69-FK cutover and provisioning gates all passed. Accept that recovery after this point is a Better Auth-compatible code/configuration rollback or forward fix—not restoration or re-import of legacy/demo accounts or application data. No external account-data backup checksum is required.
 
 After Sections 1 and 2 pass, install these temporary Production Worker secrets:
 
@@ -158,13 +158,13 @@ Only after the owner session is verified, DB2 projection is confirmed, the real 
 1. Open the verified Production DB2 SQL Editor for project mvdczyitbkxkldjughor as postgres.
 2. Run docs/security/AUTH-PRODUCTION-FIRST-ADMIN-BOOTSTRAP-DRAFT.sql once, replacing only the UUID sentinel with OWNER_BETTER_AUTH_UUID from that same verified Production session.
 3. The SQL refuses to run unless all 69 FKs target private.app_users, none target auth.users, all 61 restrictive issuer guards match, identity_origin='better_auth', email_verified_at is non-null and the matching profile exists.
-4. It inserts one active admin role for that Better Auth UUID. It does not create an identity, write auth.users, forge email verification or modify the existing legacy admin row.
+4. It inserts one active admin role for that Better Auth UUID. It does not create an identity, write auth.users, forge email verification or inherit any legacy/demo admin assignment; only the fresh verified Better Auth owner receives the new Admin grant.
 5. Verify the grant with SELECT-only SQL, sign out/in and confirm the Admin session and Admin Settings path. Send a test mail only to the signed-in Admin address after the owner confirms the sender configuration.
 
 ## 5. Explicitly not done
 
 - Production OIDC issuer registration is complete and verified, but no real Production owner token has been accepted yet.
-- The updated Production Worker source containing both bootstrap routes is not deployed.
+- The closed Production Worker source containing both bootstrap routes is already deployed at version `b3bb0c0c-8a32-4e87-9027-06a4950cd306`; both routes remain unconfigured and uninvoked.
 - No AUTH_EMAIL_BOOTSTRAP_TOKEN or AUTH_FIRST_ACCOUNT_BOOTSTRAP_TOKEN is installed.
 - No AUTH_FIRST_ACCOUNT_EMAIL owner allowlist is installed.
 - No Production SendPulse API key has been entered or tested; no Production email-provider row exists.
@@ -173,6 +173,6 @@ Only after the owner session is verified, DB2 projection is confirmed, the real 
 - No Stage 3 Production DB2 identity-root/FK/issuer DDL has been applied.
 - No Production Better Auth identity/account/session has been created.
 - No Production Admin role has been granted.
-- The external backup destination checksum remains to be recorded in the private owner release record.
+- No account/application-data backup or checksum is a release prerequisite. The zero-start cleanup and schema-only disposable acceptance gates remain separate.
 - No Production frontend auth switch has been performed.
 

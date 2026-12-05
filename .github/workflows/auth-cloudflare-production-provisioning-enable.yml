@@ -28,7 +28,6 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      PRODUCTION_DB2_BACKUP_SHA256: ${{ secrets.PRODUCTION_DB2_BACKUP_SHA256 }}
       CONFIRMATION: ${{ inputs.confirmation }}
 
     steps:
@@ -37,7 +36,7 @@ jobs:
         with:
           ref: security/auth-poc-stage-1
 
-      - name: Verify owner dispatch, immutable target and backup attestation
+      - name: Verify owner dispatch, immutable target and reviewed security manifest
         run: |
           set -euo pipefail
           test "$GITHUB_ACTOR" = "taufx98"
@@ -47,11 +46,6 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$SUPABASE_DB_URL"
-          [[ "$PRODUCTION_DB2_BACKUP_SHA256" =~ ^[A-Fa-f0-9]{64}$ ]] || {
-            echo "Blocked: add the verified off-GitHub Production DB2 backup SHA-256 as Actions secret PRODUCTION_DB2_BACKUP_SHA256. Its value is never printed."
-            exit 1
-          }
-
           node --input-type=module <<'NODE'
           import { readFileSync } from "node:fs";
           const production = readFileSync("wrangler.production.toml", "utf8");
@@ -137,9 +131,9 @@ jobs:
             }
             signatures.add(item.signature);
           }
-          console.log("PASS: exact Production target, unchanged staging config, backup checksum attestation format and full SECURITY DEFINER audit manifest structure.");
+          console.log("PASS: exact Production target, unchanged staging config and full SECURITY DEFINER audit manifest structure.");
           NODE
-          echo "No secret value or backup checksum was printed."
+          echo "No secret value was printed."
 
       - name: Install pinned Worker toolchain and checks
         uses: actions/setup-node@v7
@@ -363,9 +357,10 @@ jobs:
           test "$WRAPPERS_SECURE" = "2" || { echo "Blocked: wrapper ownership, search_path or execute grants are not the reviewed server-only contract."; exit 1; }
           test "$INNER_FUNCTIONS" = "2" || { echo "Blocked: trusted private provisioning helpers are missing."; exit 1; }
           test "$INNER_FUNCTIONS_SECURE" = "2" || { echo "Blocked: private provisioning helpers must remain postgres-owned, empty-search-path and non-executable by browser/server API roles."; exit 1; }
+          test "$LEGACY_TOMBSTONES" = "0" || { echo "Blocked: zero-start requires private.app_users to contain no legacy_reference tombstones."; exit 1; }
 
-          echo "PASS: DB2 Stage 3 core identity foundation, 69 application FK cutover, trigger retirement and service_role-only wrappers verified. Legacy Auth users/roles were not enumerated or changed."
-          echo "UUID-only legacy reference tombstones: $LEGACY_TOMBSTONES (count only)."
+          echo "PASS: DB2 Stage 3 core identity foundation, exactly 69 application FK replacements, trigger retirement and service_role-only wrappers verified."
+          echo "PASS: private.app_users contains no legacy_reference tombstones."
 
       - name: Verify exact Production Worker, D1, SendPulse and secret bindings before activation
         run: |
