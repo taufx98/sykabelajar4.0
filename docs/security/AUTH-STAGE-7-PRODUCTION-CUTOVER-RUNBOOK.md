@@ -111,6 +111,22 @@ This is an actual hosted staging browser proof of OAuth initiation, provider cal
 
 The run created no Better Auth user, account, session or email challenge. No Worker deployment, D1 migration, Production DB2 operation, Production secret, DNS or frontend auth switch was performed by this test.
 
+
+### Follow-up hosted browser regression — 5 December 2026
+
+After PR [#441](https://github.com/taufx98/sykabelajar4.0/pull/441) merged as `b7815b4b3b74503df0ec102c2bf5621c7c15e447`, staging browser smoke [#47525469289](https://github.com/taufx98/sykabelajar4.0/actions/runs/47525469289) passed **21/21 Playwright tests** on the exact matching Cloudflare Pages staging deployment. Post-merge Auth Worker CI [#47525469288](https://github.com/taufx98/sykabelajar4.0/actions/runs/47525469288) also passed, including Worker security contracts, local D1/OAuth flow checks, staging/Production Worker bundle dry-runs, frontend lint, typecheck and build.
+
+The follow-up run additionally verified that:
+- The unlinked Google consent dialog appears only for the explicit `signup_disabled` result; cancelling does not send a signup request.
+- The GitHub `Daftar baru` action sends `requestSignUp=true` and returns to profile completion.
+- An `account_not_linked` result is treated as an existing-account conflict, displays the original-method/linking guidance, and does not offer duplicate signup.
+- Both live Google and GitHub OAuth-start POSTs returned successful authorization URLs, correct provider hosts and callback URIs, state parameters and Secure/SameSite=Lax state cookies. The earlier 503 assertions did not recur.
+- The bounded sign-in timeout test stalls only its intended credential POST; safe session/provider reads are stubbed.
+
+The owner separately reported successful manual staging registration with email/password and GitHub. This confirms those two registration paths from the owner's browser; it does not prove Gmail interactive consent or the authenticated existing-account link flow. Google/Gmail consent and callback acceptance therefore remains pending, and the combined interactive-provider checklist item is intentionally still unchecked.
+
+The 21-test run created no persistent Better Auth user, account, session or email challenge. No Auth Worker deployment, D1 migration, Production DB2 operation, Production secret, DNS or frontend auth cutover was performed by the smoke test. The Pages deployment was the staging branch preview for the exact tested commit.
+
 ## 3C. Google/GitHub explicit signup and account-linking boundary — 5 December 2026
 
 The Better Auth social identity boundary has a source-contract regression guard in `services/auth-worker/tests/social-onboarding-contract.test.mjs`, accepted by Auth Worker CI after PR [#438](https://github.com/taufx98/sykabelajar4.0/pull/438) merged as `5d4f6acd8ad5974199b800aa12b8d55a9d34aca9). Post-merge Auth Worker CI [#47508060342](https://github.com/taufx98/sykabelajar4.0/actions/runs/47508060342) and read-only Cloudflare staging preflight [#47508060352](https://github.com/taufx98/sykabelajar4.0/actions/runs/47508060352) passed.
