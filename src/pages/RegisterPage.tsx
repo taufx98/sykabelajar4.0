@@ -50,7 +50,7 @@ export function RegisterPage(){
   if(searchParams.get('oauthError')!=='1') return;
   const category=getSocialAuthErrorCategory(searchParams.get('error'));
   const message=category==='account_not_linked'
-   ? text('Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk menggunakan metode akun sebelumnya; sistem tidak membuat akun duplikat.','This social identity conflicts with an existing SYKABELAJAR account. Sign in using the original method; the system will not create a duplicate.')
+   ? text('Email sosial ini sudah dipakai akun SYKABELAJAR. Masuk dengan metode sebelumnya, lalu buka Pengaturan Profil → Akun sosial yang terhubung untuk menautkannya. Akun duplikat tidak dibuat.','This social email is already used by a SYKABELAJAR account. Sign in using the original method, then link it from Profile Settings → Connected social accounts. No duplicate is created.')
    : category==='signup_disabled'
     ? text('Server Auth staging menolak pendaftaran sosial. Pastikan AUTH_SIGNUP_DISABLED=false pada Worker staging dan deploy konfigurasi terbaru.','The staging Auth server rejected social sign-up. Ensure AUTH_SIGNUP_DISABLED=false on the staging Worker and deploy the latest configuration.')
     : category==='cancelled'
@@ -79,7 +79,7 @@ export function RegisterPage(){
     const code=error instanceof Error?error.message:'';
     const category=getSocialAuthErrorCategory(code);
     toast(category==='account_not_linked'
-      ? text('Identitas sosial ini bertabrakan dengan akun SYKABELAJAR yang sudah ada. Masuk menggunakan metode akun sebelumnya; sistem tidak membuat akun duplikat.','This social identity conflicts with an existing SYKABELAJAR account. Sign in using the original method; the system will not create a duplicate.')
+      ? text('Email sosial ini sudah dipakai akun SYKABELAJAR. Masuk dengan metode sebelumnya, lalu buka Pengaturan Profil → Akun sosial yang terhubung untuk menautkannya. Akun duplikat tidak dibuat.','This social email is already used by a SYKABELAJAR account. Sign in using the original method, then link it from Profile Settings → Connected social accounts. No duplicate is created.')
       : category==='signup_disabled'
        ? text('Server Auth staging menolak pendaftaran sosial. Pastikan AUTH_SIGNUP_DISABLED=false pada Worker staging dan deploy konfigurasi terbaru.','The staging Auth server rejected social sign-up. Ensure AUTH_SIGNUP_DISABLED=false on the staging Worker and deploy the latest configuration.')
        : text('Pendaftaran dengan akun sosial belum berhasil. Coba lagi.','Social sign-up could not be completed. Please try again.'),'error');
