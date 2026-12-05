@@ -71,14 +71,20 @@ test("Google and GitHub require explicit signup and never implicitly link accoun
     const end = auth.indexOf("\n          },", start);
     assert.ok(end > start, provider + " provider config block must be closed");
     const config = auth.slice(start, end);
-    assert.match(config, /disableSignUp:\\s*signupDisabled/);
-    assert.match(config, /disableImplicitSignUp:\\s*true/);
-    assert.match(config, /requireEmailVerification:\\s*emailVerificationRequired/);
+    assert.ok(config.includes("disableSignUp: signupDisabled"));
+    assert.ok(config.includes("disableImplicitSignUp: true"));
+    assert.ok(config.includes("requireEmailVerification: emailVerificationRequired"));
   }
 
-  assert.match(
-    auth,
-    /accountLinking:\\s*\\{\\s*enabled:\\s*true,\\s*disableImplicitLinking:\\s*true,\\s*allowDifferentEmails:\\s*false,\\s*allowUnlinkingAll:\\s*false,/,
+  const accountLinkingContract = [
+    "accountLinking: {",
+    "        enabled: true,",
+    "        disableImplicitLinking: true,",
+    "        allowDifferentEmails: false,",
+    "        allowUnlinkingAll: false,",
+  ].join("\n");
+  assert.ok(
+    auth.includes(accountLinkingContract),
     "account linking must remain explicit, same-email only, and must not allow unlinking every account",
   );
 
@@ -88,9 +94,9 @@ test("Google and GitHub require explicit signup and never implicitly link accoun
   assert.ok(normalLoginStart >= 0 && explicitSignupStart > normalLoginStart);
   const normalLogin = login.slice(normalLoginStart, explicitSignupStart);
   const explicitSignup = login.slice(explicitSignupStart, providerLabelsStart);
-  assert.match(normalLogin, /signInWithSocial\\(provider,redirectTo,\\{ errorCallbackURL \\}\\)/);
-  assert.doesNotMatch(normalLogin, /requestSignUp:\\s*true/);
-  assert.match(explicitSignup, /requestSignUp:\\s*true/);
+  assert.ok(normalLogin.includes("signInWithSocial(provider, redirectTo, { errorCallbackURL }"));
+  assert.ok(!normalLogin.includes("requestSignUp: true"));
+  assert.ok(explicitSignup.includes("requestSignUp: true"));
 });
 
 test("social login returns unlinked account errors to the main login page", () => {
