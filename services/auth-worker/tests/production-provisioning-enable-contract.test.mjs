@@ -19,7 +19,7 @@ test("Production provisioning activation is manual, owner-only, and exact-target
 
 test("Production provisioning activation requires zero-start identity state and complete definer audit", () => {
   assert.doesNotMatch(workflow, /PRODUCTION_DB2_BACKUP_SHA256|backup checksum|backup attestation/i);
-  assert.match(workflow, /test "\\$LEGACY_TOMBSTONES" = "0"/);
+  assert.ok(workflow.includes('test "$LEGACY_TOMBSTONES" = "0"'));
   assert.ok(workflow.includes("AUTH-STAGE-7-SECURITY-DEFINER-INVENTORY-2026-11-21.json"));
   assert.match(workflow, /inventorySignatures/);
   assert.ok(workflow.includes("production-definer-live.json"));
