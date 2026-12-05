@@ -23,7 +23,7 @@ PR #197 and staging D1 migration 0014 remain accepted; the staging Worker versio
 
 # Stage 7 — Better Auth Production Cutover Runbook
 
-**Status as of 5 December 2026: Stage 7 manual SECURITY DEFINER review is accepted at 202/202 (100%); the Google/Gmail + GitHub-only staging Worker deployment and hosted non-interactive verification passed. Production GO-LIVE remains NO-GO.** Production OIDC is registered and the dedicated closed Production Worker is deployed, but neither owner bootstrap route has been invoked. No Production DB2 DDL/DML, sender credential/provider row, bootstrap token, owner account, provisioning enablement, OTP/email, Admin grant or frontend switch has been created. Real interactive Google/GitHub consent and callback acceptance on staging remains an owner-run check; this hosted deployment verification did not create an account or session.
+**Status as of 5 December 2026: Stage 7 manual SECURITY DEFINER review is accepted at 202/202 (100%); the Google/Gmail + GitHub-only staging Worker deployment and hosted browser OAuth-start verification passed 20/20. Production GO-LIVE remains NO-GO.** Production OIDC is registered and the dedicated closed Production Worker is deployed, but neither owner bootstrap route has been invoked. No Production DB2 DDL/DML, sender credential/provider row, bootstrap token, owner account, provisioning enablement, OTP/email, Admin grant or frontend switch has been created. Real interactive Google/GitHub consent and callback acceptance on staging remains an owner-run check; this hosted deployment verification did not create an account or session.
 
 This document follows the owner-approved one-time promotion recorded in [AUTH-PRODUCTION-PROMOTION-DECISION-2026-11-14.md](AUTH-PRODUCTION-PROMOTION-DECISION-2026-11-14.md). It defines the controlled release sequence for the agreed Better Auth-only, fresh-account authentication model. It is not a production migration, deployment, DNS change, secret operation, account reset, or cutover authorization. Production steps require all GO gates below plus explicit owner approval for the cutover window.
 
@@ -95,6 +95,21 @@ These values are derived from the staging Better Auth base URL `https://auth.syk
 The similarly named `OAUTH_CALLBACK_URL` / `OAUTH_STAGING_CALLBACK_URL` value `https://staging.sykabelajar.my.id/auth/oidc/callback` is a separate relying-party callback for the first-party Supabase resource-token OIDC client. It is not the Google/GitHub provider callback.
 
 The hosted staging E2E gate verifies that provider discovery returns exactly Google and GitHub, the login page displays those two buttons, and initiating each social flow returns the correct provider authorization host, state parameter, exact Worker callback URI, and Secure/SameSite=Lax state cookie. Those checks stop before external consent and do not create an account or Better Auth session. The owner must still complete one real Google consent/callback and one real GitHub consent/callback using accounts they control before marking interactive OAuth acceptance complete.
+
+## 3B. Staging hosted OAuth browser acceptance — 5 December 2026
+
+Post-merge Better Auth staging browser smoke [#47506447918](https://github.com/taufx98/sykabelajar4.0/actions/runs/47506447918) completed successfully on staging commit `d8607a275e02d8bd09805b4e7aea2639866f15c3`: **20/20 Playwright tests passed**.
+
+The run confirmed:
+- Live provider discovery returned exactly `google,github`.
+- The deployed `/login` page displayed Google/Gmail and GitHub only; Telegram was not a sign-in option.
+- Google OAuth initiation returned the provider authorization URL at `accounts.google.com`, with state, the exact `/api/auth/callback/google` redirect URI and a Secure/SameSite=Lax state cookie.
+- GitHub OAuth initiation returned the provider authorization URL at `github.com`, with state, the exact `/api/auth/callback/github` redirect URI and a Secure/SameSite=Lax state cookie.
+- Email/password, registration UI, verification readiness, social onboarding prompt, CORS and auth recovery browser checks also passed.
+
+This is an actual hosted staging browser proof of OAuth initiation, provider callback URL selection and state-cookie handling. The browser tests deliberately stop before following the authorization URL to the third-party consent page; they do **not** prove completion of external consent, provider callback exchange, social identity creation, email OTP verification or a logged-in session. Do not mark interactive provider acceptance complete until the owner has completed one Google and one GitHub consent/callback with accounts they control.
+
+The run created no Better Auth user, account, session or email challenge. No Worker deployment, D1 migration, Production DB2 operation, Production secret, DNS or frontend auth switch was performed by this test.
 
 ## 4. Fresh-account identity consequences
 
@@ -250,7 +265,8 @@ References: [Workers limits](https://developers.cloudflare.com/workers/platform/
 - [x] Owner directive 23 November: no legacy account/application-data migration, no new account/data backup, and no restore/import of historical user data. Schema-only disposable acceptance remains allowed.
 - [x] Stage 7 SECURITY DEFINER manual review: **202/202 accepted (100%)** after Tranche 44 and exact-merge protected baseline 90/90 on 4 December 2026.
 - [x] Staging Better Auth Worker deployment on 5 December: Google/Gmail and GitHub are the exact active social providers; both OAuth credential bindings and mandatory email verification passed hosted checks. Worker version `fa7d041d-38a8-4704-b481-2bacb0f636d9`.
-- [ ] Owner-run interactive Google and GitHub consent/callback acceptance on staging. Hosted verification did not create an account or session and did not prove a real third-party account consent flow.
+- [x] Staging hosted browser OAuth-start acceptance passed 20/20 in #47506447918: exact provider allowlist, login controls, Google/GitHub authorization host, state, callback URI and Secure/SameSite=Lax state cookies.
+- [ ] Owner-run interactive Google and GitHub consent/callback acceptance on staging. The browser test intentionally stops before third-party consent and does not create a social account, send an OTP or establish an authenticated session.
 - [ ] Complete the reviewed zero-start Production data-cleanup allowlist and dependency order; assert no legacy account or user-linked records are imported or attached to new identities. Destructive execution requires separate exact approval.
 - [x] Production D1 migrations 0000–0010 and 23-table baseline verified in #44341594485; email verification is required, failover default exists, and user/account/session/verification/OAuth/provider rows were empty.
 - [x] Dedicated Production Worker sykabelajar-auth-prod is deployed on auth-prod.sykabelajar.my.id with its own Production D1 and secrets; hosted health/discovery/JWKS/PKCE/CORS/closed-signup and staging non-regression passed in #44348084987.
