@@ -34,10 +34,15 @@ test("does not surface arbitrary server messages", () => {
   assert.equal(safeBetterAuthErrorCode(null), "AUTH_REQUEST_FAILED");
 });
 
-test("maps unlinked or missing social accounts to a safe account-link message category", () => {
-  for (const code of ["account_not_linked", "signup_disabled", "OAUTH_LINK_ERROR", "unable_to_link_account"]) {
+test("maps existing account-link conflicts to a safe account-link message category", () => {
+  for (const code of ["account_not_linked", "OAUTH_LINK_ERROR", "unable_to_link_account"]) {
     assert.equal(getSocialAuthErrorCategory(code), "account_not_linked");
   }
+});
+
+test("keeps signup-disabled separate so explicit signup failures are actionable", () => {
+  assert.equal(getSocialAuthErrorCategory("signup_disabled"), "signup_disabled");
+  assert.equal(getSocialAuthErrorCategory("SIGNUP_DISABLED"), "signup_disabled");
 });
 
 test("keeps user-cancelled and provider failures separate from account-link errors", () => {

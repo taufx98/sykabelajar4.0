@@ -5,6 +5,7 @@ import {
   needsInitialProfileCompletion,
   validateInitialProfile,
 } from "../../../src/lib/profileOnboarding.mjs";
+import { getSocialAuthErrorCategory } from "../../../src/services/betterAuthErrorCode.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = read("../../../src/App.tsx");
@@ -14,6 +15,10 @@ const page = read("../../../src/pages/AuthSocialOnboardingPage.tsx");
 const service = read("../../../src/services/profileOnboarding.service.ts");
 const migration = read("../../../supabase/migrations/20261116095715_better_auth_profile_onboarding.sql");
 const auth = read("../src/auth.ts");
+const authClient = read("../../../src/services/betterAuthApi.client.ts");
+const authService = read("../../../src/services/auth.service.ts");
+const accountConnections = read("../../../src/components/auth/SocialAccountConnections.tsx");
+const settings = read("../../../src/pages/ProfileSettingsPage.tsx");
 
 test("only profiles without a username are marked for initial onboarding", () => {
   assert.equal(needsInitialProfileCompletion({ username: "" }), true);
@@ -97,6 +102,37 @@ test("Google and GitHub require explicit signup and never implicitly link accoun
   assert.ok(normalLogin.includes("signInWithSocial(provider, redirectTo, { errorCallbackURL }"));
   assert.ok(!normalLogin.includes("requestSignUp: true"));
   assert.ok(explicitSignup.includes("requestSignUp: true"));
+});
+
+test("social auth keeps blocked sign-up separate from an existing-account link conflict", () => {
+  assert.equal(getSocialAuthErrorCategory("signup_disabled"), "signup_disabled");
+  assert.equal(getSocialAuthErrorCategory("SIGNUP_DISABLED"), "signup_disabled");
+  assert.equal(getSocialAuthErrorCategory("account_not_linked"), "account_not_linked");
+  assert.equal(
+    getSocialAuthErrorCategory("account_already_linked_to_different_user"),
+    "account_not_linked",
+  );
+});
+
+test("explicit social signup sends requestSignUp and reports a second-stage rejection accurately", () => {
+  assert.match(authClient, /options\?\.requestSignUp === true \? \{ requestSignUp: true \}/);
+  assert.match(login, /category === 'signup_disabled'/);
+  assert.match(login, /intent !== 'signup'/);
+  assert.match(login, /category === 'account_not_linked'/);
+  assert.match(login, /AUTH_SIGNUP_DISABLED=false/);
+  assert.match(register, /category==='signup_disabled'/);
+});
+
+test("authenticated users can explicitly link Google/GitHub without enabling implicit linking", () => {
+  assert.match(authClient, /request<unknown>\('\/list-accounts'\)/);
+  assert.match(authClient, /request<BetterAuthSocialSignInResult>\('\/link-social'/);
+  assert.match(authService, /export async function linkSocialAccount/);
+  assert.match(authService, /getStagingBetterAuthClient\(\)\.linkSocial\(provider, safeCallbackURL\)/);
+  assert.match(accountConnections, /linkSocialAccount\(provider, callbackURL\)/);
+  assert.match(accountConnections, /email harus sesuai/);
+  assert.match(settings, /<SocialAccountConnections \/>/);
+  assert.match(auth, /disableImplicitLinking: true/);
+  assert.match(auth, /allowDifferentEmails: false/);
 });
 
 test("social login returns unlinked account errors to the main login page", () => {

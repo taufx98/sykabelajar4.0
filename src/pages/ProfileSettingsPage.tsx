@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, SlidersHorizontal, UserRound, type LucideIcon } from 'l
 import { useApp } from '@/store/AppContext';
 import { EditProfilePage } from '@/pages/EditProfilePage';
 import { ProfileInterfaceSettingsPage } from '@/pages/ProfileInterfaceSettingsPage';
+import { SocialAccountConnections } from '@/components/auth/SocialAccountConnections';
 import { useLanguage } from '@/lib/LanguageContext';
 
 type SettingsTab = 'profile' | 'appearance';
@@ -73,6 +74,7 @@ export function ProfileSettingsPage() {
 
         {visitedTabs.includes('profile') && <section id="profile-settings-panel-profile" role="tabpanel" aria-labelledby="profile-settings-tab-profile" hidden={activeTab !== 'profile'} className="syka-tab-panel min-w-0">
           <EditProfilePage embedded />
+          <SocialAccountConnections />
         </section>}
 
         {visitedTabs.includes('appearance') && <section id="profile-settings-panel-appearance" role="tabpanel" aria-labelledby="profile-settings-tab-appearance" hidden={activeTab !== 'appearance'} className="syka-tab-panel min-w-0 space-y-4">

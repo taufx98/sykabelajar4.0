@@ -112,6 +112,8 @@ export interface BetterAuthApiClient {
   invalidateResourceTokenCache(): void;
   signInWithEmail(email: string, password: string): Promise<BetterAuthSignInResult>;
   signInWithSocial(provider: BetterAuthSocialProvider, callbackURL: string, options?: { requestSignUp?: boolean; errorCallbackURL?: string }): Promise<BetterAuthSocialSignInResult>;
+  getLinkedSocialProviders(): Promise<BetterAuthSocialProvider[]>;
+  linkSocial(provider: BetterAuthSocialProvider, callbackURL: string): Promise<BetterAuthSocialSignInResult>;
   getAvailableSocialProviders(): Promise<BetterAuthSocialProvider[]>;
   getEmailVerificationConfigured(): Promise<boolean>;
   getEmailVerificationRequired(): Promise<boolean>;
@@ -862,6 +864,27 @@ export function createBetterAuthApiClient(options: {
         callbackURL,
         ...(options?.requestSignUp === true ? { requestSignUp: true } : {}),
         ...(options?.errorCallbackURL ? { errorCallbackURL: options.errorCallbackURL } : {}),
+      });
+    },
+
+    async getLinkedSocialProviders() {
+      const payload = await request<unknown>('/list-accounts');
+      if (!Array.isArray(payload)) {
+        throw new BetterAuthClientError(502, 'AUTH_LINKED_ACCOUNTS_RESPONSE_INVALID');
+      }
+      return Array.from(new Set(payload
+        .filter(isRecord)
+        .map((account) => account.providerId)
+        .filter((provider): provider is BetterAuthSocialProvider =>
+          provider === 'google' || provider === 'github'
+        )));
+    },
+
+    linkSocial(provider, callbackURL) {
+      clearResourceTokenCache();
+      return request<BetterAuthSocialSignInResult>('/link-social', {
+        provider,
+        callbackURL,
       });
     },
 

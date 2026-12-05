@@ -131,6 +131,31 @@ export async function signInWithSocial(
   return result;
 }
 
+export async function getLinkedSocialProviders(): Promise<('google' | 'github')[]> {
+  if (!isBetterAuthFrontendEnabledForSupabase(env.supabaseUrl)) {
+    throw new Error('BETTER_AUTH_SOCIAL_SIGNIN_DISABLED');
+  }
+  return getStagingBetterAuthClient().getLinkedSocialProviders();
+}
+
+/**
+ * Link a Google/GitHub identity to the currently authenticated Better Auth user.
+ * This is an explicit, session-bound flow; normal social sign-in never links implicitly.
+ */
+export async function linkSocialAccount(
+  provider: 'google' | 'github',
+  callbackURL: string,
+) {
+  if (!isBetterAuthFrontendEnabledForSupabase(env.supabaseUrl)) {
+    throw new Error('BETTER_AUTH_SOCIAL_SIGNIN_DISABLED');
+  }
+  const safeCallbackPath = resolveSafeInternalRedirect(callbackURL, window.location.origin);
+  const safeCallbackURL = new URL(safeCallbackPath, window.location.origin).toString();
+  const result = await getStagingBetterAuthClient().linkSocial(provider, safeCallbackURL);
+  if (result.url) window.location.assign(result.url);
+  return result;
+}
+
 export async function signUp(
   email: string,
   password: string,
