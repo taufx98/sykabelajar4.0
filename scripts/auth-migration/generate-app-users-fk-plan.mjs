@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const DELETE_ACTIONS = new Set(["CASCADE", "SET NULL", "NO ACTION", "RESTRICT", "SET DEFAULT"]);
+const PRODUCTION_PROJECT_REF = "mvdczyitbkxkldjughor";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
 
@@ -35,8 +36,13 @@ export function validateCatalog(snapshot) {
     [a.source_schema, a.source_table, a.name].join(".")
       .localeCompare([b.source_schema, b.source_table, b.name].join(".")),
   );
-  if (snapshot.project_ref && records.length !== 69) {
-    throw new Error("Expected 69 production FK records; received " + records.length);
+  if (snapshot.project_ref) {
+    if (snapshot.project_ref !== PRODUCTION_PROJECT_REF) {
+      throw new Error("Production FK snapshot must target " + PRODUCTION_PROJECT_REF);
+    }
+    if (records.length !== 69) {
+      throw new Error("Expected 69 production FK records; received " + records.length);
+    }
   }
 
   const seen = new Set();
