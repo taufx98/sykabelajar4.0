@@ -90,13 +90,13 @@ BEGIN
   SELECT md5(pg_catalog.pg_get_functiondef('private.sync_organizer_member_user_role()'::regprocedure))
     INTO v_sync_hash;
 
-  IF v_guard_type <> 31 OR v_guard_enabled <> 'O'
-     OR v_guard_hash <> '59526e1e7353e7ba53d698889f811da0' THEN
+  IF v_guard_type IS DISTINCT FROM 31 OR v_guard_enabled IS DISTINCT FROM 'O'
+     OR v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_GOVERNANCE_TRIGGER_DRIFT';
   END IF;
 
-  IF v_sync_type <> 29 OR v_sync_enabled <> 'O'
-     OR v_sync_hash <> '158df34eab77fb74def3c1195d0d52ce' THEN
+  IF v_sync_type IS DISTINCT FROM 29 OR v_sync_enabled IS DISTINCT FROM 'O'
+     OR v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_ROLE_SYNC_TRIGGER_DRIFT';
   END IF;
 END;
@@ -146,13 +146,13 @@ BEGIN
   SELECT md5(pg_catalog.pg_get_functiondef('private.sync_organizer_member_user_role()'::regprocedure))
     INTO v_sync_hash;
 
-  IF v_guard_enabled <> 'O'
-     OR v_guard_hash <> '59526e1e7353e7ba53d698889f811da0' THEN
+  IF v_guard_enabled IS DISTINCT FROM 'O'
+     OR v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_GOVERNANCE_TRIGGER_NOT_RESTORED';
   END IF;
 
-  IF v_sync_enabled <> 'O'
-     OR v_sync_hash <> '158df34eab77fb74def3c1195d0d52ce' THEN
+  IF v_sync_enabled IS DISTINCT FROM 'O'
+     OR v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_ROLE_SYNC_TRIGGER_CHANGED';
   END IF;
 END;
