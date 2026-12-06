@@ -16,6 +16,8 @@ test("managed auth email uses all enabled providers in configured priority order
 });
 
 test("D1 quota reservation is atomic and checks hourly, daily, monthly limits and cooldown", () => {
+  assert.match(adminSource, /sendpulse:\s*\{\s*hour:\s*50,\s*day:\s*400,\s*month:\s*12000\s*\}/,
+    "SendPulse Admin defaults must match the SMTP Free plan hard caps");
   assert.match(emailSource, /UPDATE auth_email_provider_accounts SET/);
   assert.match(emailSource, /quota_hour_limit/);
   assert.match(emailSource, /quota_day_limit/);
