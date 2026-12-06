@@ -250,7 +250,7 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
         )
         SELECT
           ?1, 'SendPulse Primary', 'sendpulse', ?2, ?3, NULL, NULL,
-          ?4, 1, 1, 50, 400, 0, ?5, ?5, 'owner-bootstrap', 'owner-bootstrap'
+          ?4, 1, 1, 50, 400, 12000, ?5, ?5, 'owner-bootstrap', 'owner-bootstrap'
         WHERE EXISTS (
           SELECT 1 FROM auth_worker_internal_config WHERE key = ?6 AND value = ?7
         )
