@@ -6,6 +6,10 @@ const snapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
   "utf8",
 ));
+const zeroStartPlan = readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
+  "utf8",
+);
 
 test("pinned Production application trigger inventory contains only enabled, non-internal triggers", () => {
   assert.equal(snapshot.project_ref, "mvdczyitbkxkldjughor");
@@ -77,4 +81,29 @@ test("organizer membership role-sync and active-exam guards remain part of zero-
   assert.match(roleSync.trigger_definition, /AFTER INSERT OR DELETE OR UPDATE ON organizer_members/);
   assert.match(optionGuard.trigger_definition, /BEFORE INSERT OR DELETE OR UPDATE ON question_options/);
   assert.match(questionGuard.trigger_definition, /BEFORE DELETE OR UPDATE ON questions/);
+});
+
+test("zero-start table order overlays the live organizer role-sync and exam guards", () => {
+  const orderStart = zeroStartPlan.indexOf("public.xp_ledger");
+  const orderEnd = zeroStartPlan.indexOf("\n\x60\x60\x60", orderStart);
+  assert.ok(orderStart >= 0 && orderEnd > orderStart, "the pinned child-first table order must exist");
+  const order = zeroStartPlan.slice(orderStart, orderEnd).split("\n").map((line) => line.trim()).filter(Boolean);
+  assert.equal(order.length, 102, "all tables in the Auth-linked dependency closure must be listed once");
+  const index = (table) => order.indexOf(table);
+  for (const table of [
+    "public.organizer_members", "public.user_roles", "public.profiles",
+    "public.attempts", "public.exam_attempt_questions", "public.question_options",
+    "public.questions", "public.comment_likes", "public.comment_reports", "public.comments",
+  ]) {
+    assert.notEqual(index(table), -1, table + " must be in the child-first plan");
+  }
+  assert.ok(index("public.profiles") < index("public.organizer_members"));
+  assert.ok(index("public.organizer_members") < index("public.user_roles"));
+  assert.ok(index("public.exam_attempt_questions") < index("public.attempts"));
+  assert.ok(index("public.attempts") < index("public.question_options"));
+  assert.ok(index("public.question_options") < index("public.questions"));
+  assert.ok(index("public.comment_likes") < index("public.comments"));
+  assert.ok(index("public.comment_reports") < index("public.comments"));
+  assert.match(zeroStartPlan, /one owner-membership row/i);
+  assert.match(zeroStartPlan, /active non-preview attempts and 2 exam-question link rows/);
 });
