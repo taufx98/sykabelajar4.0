@@ -122,7 +122,7 @@ export async function isAuthEmailVerificationConfigured(env: AuthWorkerEnv): Pro
 
   try {
     const accounts = await env.DB.prepare(
-      "SELECT provider, sender_address, sender_name, credentials_ciphertext, " +
+      "SELECT id, provider, sender_address, sender_name, credentials_ciphertext, " +
       "quota_hour_limit, quota_day_limit, quota_month_limit, " +
       "CASE WHEN hour_bucket = strftime('%Y%m%d%H','now') THEN hour_used ELSE 0 END AS hour_used, " +
       "CASE WHEN day_bucket = strftime('%Y%m%d','now') THEN day_used ELSE 0 END AS day_used, " +
@@ -130,7 +130,7 @@ export async function isAuthEmailVerificationConfigured(env: AuthWorkerEnv): Pro
       "cooldown_until " +
       "FROM auth_email_provider_accounts WHERE enabled = 1 ORDER BY priority ASC, created_at ASC",
     ).all<Pick<ProviderAccount,
-      "provider" | "sender_address" | "sender_name" | "credentials_ciphertext" |
+      "id" | "provider" | "sender_address" | "sender_name" | "credentials_ciphertext" |
       "quota_hour_limit" | "quota_day_limit" | "quota_month_limit"
     > & { hour_used: number; day_used: number; month_used: number; cooldown_until: string | null }>();
     const availableAccounts = accounts.results ?? [];
