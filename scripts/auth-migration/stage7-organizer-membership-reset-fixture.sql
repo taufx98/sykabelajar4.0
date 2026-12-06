@@ -55,7 +55,7 @@ BEGIN
 END;
 $stage7_fixture_preflight$;
 
--- Seed two synthetic users through the same legacy Auth insert trigger that
+-- Seed two synthetic users through the live `on_auth_user_created` legacy Auth trigger.
 -- exists on the live pre-Stage-3 schema. The trigger creates their basic profiles,
 -- user_roles and settings. The .example.test addresses cannot receive real mail.
 INSERT INTO auth.users (
