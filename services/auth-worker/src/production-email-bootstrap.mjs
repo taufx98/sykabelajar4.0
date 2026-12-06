@@ -135,6 +135,7 @@ async function readBootstrapState(db) {
  * @param {import("./env").AuthWorkerEnv} env
  * @param {{
  *   checkSendPulseConnection?: (credentials:Record<string,string>)=>Promise<{total:number}>,
+ *   checkSendPulseFreeTier?: (credentials:Record<string,string>)=>Promise<{tariffName:string,monthlyLimit:number,monthlyRemaining:number,hourlyLimit:number}>,
  *   encryptEmailSecret?: (masterKey:string,plaintext:string)=>Promise<string>
  * }} [dependencies]
  */
@@ -195,7 +196,8 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
   if (!state || emptyFields.some((field) => Number(state[field]) !== 0)) {
     return json({ ok: false, error: "BOOTSTRAP_ALREADY_CONSUMED_OR_IDENTITY_EXISTS" }, 409);
   }
-  if (Number(state.email_verification_required) !== 1 || Number(state.auto_failover_enabled) !== 1) {
+  if (Number(state.email_verification_required) !== 1 ||
+      ![0, 1].includes(Number(state.auto_failover_enabled))) {
     return json({ ok: false, error: "PRODUCTION_EMAIL_POLICY_NOT_READY" }, 503);
   }
 
@@ -205,9 +207,22 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
       (await import("./email-providers.mjs")).checkSendPulseConnection;
     const encrypt = dependencies.encryptEmailSecret ??
       (await import("./email-secret.mjs")).encryptEmailSecret;
+    const freeTierCheck = dependencies.checkSendPulseFreeTier ??
+      (await import("./email-providers.mjs")).checkSendPulseFreeTier;
     const connection = await checker({ apiKey });
     if (!connection || !Number.isSafeInteger(connection.total)) {
       return json({ ok: false, error: "EMAIL_PROVIDER_RESPONSE_INVALID" }, 503);
+    }
+    const freeTier = await freeTierCheck({ apiKey });
+    if (
+      freeTier.tariffName !== "SMTP Free" ||
+      freeTier.monthlyLimit !== 12000 ||
+      freeTier.hourlyLimit !== 50 ||
+      !Number.isSafeInteger(freeTier.monthlyRemaining) ||
+      freeTier.monthlyRemaining < 1 ||
+      freeTier.monthlyRemaining > 12000
+    ) {
+      return json({ ok: false, error: "SENDPULSE_SMTP_FREE_PLAN_REQUIRED" }, 422);
     }
     ciphertext = await encrypt(env.AUTH_EMAIL_ENCRYPTION_KEY, JSON.stringify({ apiKey }));
   } catch (error) {
@@ -215,6 +230,12 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
       ? /** @type {{code?: unknown}} */ (error)
       : {};
     const code = typeof structuredError.code === "string" ? structuredError.code : "";
+    if (code === "EMAIL_PROVIDER_FREE_TIER_REQUIRED") {
+      return json({ ok: false, error: "SENDPULSE_SMTP_FREE_PLAN_REQUIRED" }, 422);
+    }
+    if (code === "EMAIL_PROVIDER_QUOTA_REACHED") {
+      return json({ ok: false, error: "SENDPULSE_SMTP_FREE_QUOTA_EXHAUSTED" }, 429);
+    }
     const status = code === "EMAIL_PROVIDER_CREDENTIAL_REJECTED" ? 422 : 503;
     return json({
       ok: false,
@@ -239,8 +260,15 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
           AND (SELECT COUNT(*) FROM oauthRefreshToken) = 0
           AND (SELECT COUNT(*) FROM auth_email_provider_accounts) = 0
           AND (SELECT email_verification_required FROM auth_runtime_settings WHERE id = 1) = 1
-          AND (SELECT auto_failover_enabled FROM auth_email_provider_settings WHERE id = 1) = 1
       `).bind(BOOTSTRAP_MARKER, inProgress),
+      env.DB.prepare(`
+        UPDATE auth_email_provider_settings
+        SET auto_failover_enabled = 0, updated_at = ?1, updated_by = 'owner-bootstrap'
+        WHERE id = 1
+          AND EXISTS (
+            SELECT 1 FROM auth_worker_internal_config WHERE key = ?2 AND value = ?3
+          )
+      `).bind(now, BOOTSTRAP_MARKER, inProgress),
       env.DB.prepare(`
         INSERT INTO auth_email_provider_accounts (
           id, label, provider, sender_address, sender_name, endpoint_url, auth_mode,
@@ -250,7 +278,7 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
         )
         SELECT
           ?1, 'SendPulse Primary', 'sendpulse', ?2, ?3, NULL, NULL,
-          ?4, 1, 1, 50, 400, 0, ?5, ?5, 'owner-bootstrap', 'owner-bootstrap'
+          ?4, 1, 1, 50, 400, 12000, ?5, ?5, 'owner-bootstrap', 'owner-bootstrap'
         WHERE EXISTS (
           SELECT 1 FROM auth_worker_internal_config WHERE key = ?6 AND value = ?7
         )
@@ -268,7 +296,7 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
     ]);
 
     const changes = results.map((result) => Number(result?.meta?.changes ?? 0));
-    if (changes.length !== 3 || changes.some((count) => count !== 1)) {
+    if (changes.length !== 4 || changes.some((count) => count !== 1)) {
       return json({ ok: false, error: "BOOTSTRAP_NOT_APPLIED_OR_ALREADY_CONSUMED" }, 409);
     }
   } catch {

@@ -35,7 +35,7 @@ function emptyState(overrides = {}) {
   };
 }
 
-function mockEnv(state = emptyState(), batchChanges = [1, 1, 1]) {
+function mockEnv(state = emptyState(), batchChanges = [1, 1, 1, 1]) {
   const captured = { preflightCalls: 0, statements: null, batchCalls: 0 };
   const DB = {
     prepare(sql) {
@@ -104,6 +104,7 @@ test("Production SendPulse bootstrap enforces the actual streaming body limit wi
   );
   const response = await handleProductionEmailBootstrap(oversizedRequest, env, {
     checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }),
     encryptEmailSecret: async () => "cipher",
   });
   assert.equal(response.status, 413);
@@ -117,7 +118,8 @@ test("Production SendPulse bootstrap rejects browser origins before database acc
   const response = await handleProductionEmailBootstrap(
     request({ origin: "https://sykabelajar.my.id" }),
     env,
-    { checkSendPulseConnection: async () => ({ total: 1 }), encryptEmailSecret: async () => "cipher" },
+    { checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }), encryptEmailSecret: async () => "cipher" },
   );
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error, "ORIGIN_NOT_ALLOWED");
@@ -130,7 +132,8 @@ test("Production SendPulse bootstrap requires the one-time owner token", async (
   const response = await handleProductionEmailBootstrap(
     request({ token: "wrong-owner-token-012345678901234567890" }),
     env,
-    { checkSendPulseConnection: async () => ({ total: 1 }), encryptEmailSecret: async () => "cipher" },
+    { checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }), encryptEmailSecret: async () => "cipher" },
   );
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, "BOOTSTRAP_AUTH_FAILED");
@@ -144,7 +147,8 @@ test("Production bootstrap is unavailable unless exact Production stays closed",
   const response = await handleProductionEmailBootstrap(
     request(),
     env,
-    { checkSendPulseConnection: async () => ({ total: 1 }), encryptEmailSecret: async () => "cipher" },
+    { checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }), encryptEmailSecret: async () => "cipher" },
   );
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error, "BOOTSTRAP_NOT_AVAILABLE");
@@ -163,7 +167,8 @@ test("bootstrap refuses any existing D1 identity, provider account or consumed m
     const response = await handleProductionEmailBootstrap(
       request(),
       env,
-      { checkSendPulseConnection: async () => ({ total: 1 }), encryptEmailSecret: async () => "cipher" },
+      { checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }), encryptEmailSecret: async () => "cipher" },
     );
     assert.equal(response.status, 409);
     assert.equal((await response.json()).error, "BOOTSTRAP_ALREADY_CONSUMED_OR_IDENTITY_EXISTS");
@@ -171,16 +176,16 @@ test("bootstrap refuses any existing D1 identity, provider account or consumed m
   }
 });
 
-test("bootstrap refuses unverified-email policy or disabled failover defaults", async () => {
+test("bootstrap refuses when email verification is not required", async () => {
   for (const state of [
     emptyState({ email_verification_required: 0 }),
-    emptyState({ auto_failover_enabled: 0 }),
   ]) {
     const { env, captured } = mockEnv(state);
     const response = await handleProductionEmailBootstrap(
       request(),
       env,
-      { checkSendPulseConnection: async () => ({ total: 1 }), encryptEmailSecret: async () => "cipher" },
+      { checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }), encryptEmailSecret: async () => "cipher" },
     );
     assert.equal(response.status, 503);
     assert.equal((await response.json()).error, "PRODUCTION_EMAIL_POLICY_NOT_READY");
@@ -197,6 +202,7 @@ test("bootstrap checks the SendPulse API key, encrypts it and consumes a single 
       checkedCredentials = credentials;
       return { total: 12 };
     },
+    checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }),
     encryptEmailSecret: async (key, plaintext) => {
       assert.equal(key, encryptionKey);
       encryptedPlaintext = plaintext;
@@ -219,14 +225,18 @@ test("bootstrap checks the SendPulse API key, encrypts it and consumes a single 
   });
   assert.equal(captured.preflightCalls, 1);
   assert.equal(captured.batchCalls, 1);
-  assert.equal(captured.statements.length, 3);
+  assert.equal(captured.statements.length, 4);
   const serializedBindings = JSON.stringify(captured.statements.map((statement) => statement.values));
   assert.equal(serializedBindings.includes(providerToken), false);
   assert.equal(serializedBindings.includes(ownerToken), false);
   assert.equal(serializedBindings.includes("v1.encrypted-test-ciphertext"), true);
   assert.match(captured.statements[0].sql, /auth_worker_internal_config/);
-  assert.match(captured.statements[1].sql, /auth_email_provider_accounts/);
-  assert.match(captured.statements[2].sql, /SET value = 'consumed'/);
+  assert.match(captured.statements[1].sql, /UPDATE auth_email_provider_settings/);
+  assert.match(captured.statements[1].sql, /auto_failover_enabled = 0/);
+  assert.match(captured.statements[2].sql, /auth_email_provider_accounts/);
+  assert.match(captured.statements[2].sql, /\?4, 1, 1, 50, 400, 12000, \?5/,
+    "Production SendPulse bootstrap must enforce the free plan hourly, daily and monthly caps");
+  assert.match(captured.statements[3].sql, /SET value = 'consumed'/);
 });
 
 test("invalid SendPulse credentials are rejected before any D1 write", async () => {
@@ -245,9 +255,10 @@ test("invalid SendPulse credentials are rejected before any D1 write", async () 
 });
 
 test("unexpected D1 batch results fail closed and do not claim success", async () => {
-  const { env, captured } = mockEnv(emptyState(), [0, 0, 0]);
+  const { env, captured } = mockEnv(emptyState(), [0, 0, 0, 0]);
   const response = await handleProductionEmailBootstrap(request(), env, {
     checkSendPulseConnection: async () => ({ total: 1 }),
+        checkSendPulseFreeTier: async () => ({ tariffName: "SMTP Free", monthlyLimit: 12000, monthlyRemaining: 11999, hourlyLimit: 50 }),
     encryptEmailSecret: async () => "cipher",
   });
   assert.equal(response.status, 409);

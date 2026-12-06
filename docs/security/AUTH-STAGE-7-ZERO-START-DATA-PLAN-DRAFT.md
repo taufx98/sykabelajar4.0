@@ -2,7 +2,7 @@
 
 Date: 6 December 2026  
 Target: Production Supabase DB2 `mvdczyitbkxkldjughor`  
-Status: **READ-ONLY INVENTORY COMPLETE; PRESERVATION ALLOWLIST AND EXECUTION APPROVAL PENDING. DO NOT EXECUTE.**
+Status: **OWNER APPROVED FRESH-START GOAL AND FREE-ONLY INFRASTRUCTURE (6 DECEMBER 2026); EXACT ROW MANIFEST AND PRODUCTION EXECUTION APPROVAL STILL PENDING. DO NOT EXECUTE.**
 
 This document translates the owner-approved fresh-start directive into a reviewable table/data boundary. It is a planning and metadata record only. It contains no executable cleanup SQL and does not authorize Production DDL, DML, Auth API deletion, Worker deployment, secret changes, DNS changes or frontend routing.
 
@@ -13,6 +13,7 @@ This document translates the owner-approved fresh-start directive into a reviewa
 - Preserve the reviewed application schema and explicitly approved system/configuration setup only.
 - Do not delete schema objects or platform services as a shortcut. Do not run a broad `TRUNCATE ... CASCADE`, `DROP SCHEMA`, or an unreviewed bulk delete.
 - No account/application-data backup, restore or checksum is a prerequisite. Disposable PostgreSQL acceptance remains schema/catalog-only.
+- Owner decision on 6 December 2026: start with zero legacy/demo accounts and zero old user-linked application data; use free service tiers only; do not activate paid plans, add-ons, usage overages or paid alternatives. When a free quota is reached, reject/defer work until the quota resets or reduce usage; never auto-upgrade.
 - All Production execution remains blocked until the table-scoped preservation list, dependency plan, zero-state assertions and exact operations have been reviewed and explicitly approved.
 
 ## 2. Read-only Production metadata snapshot
@@ -235,22 +236,236 @@ The confirmed source paths are:
 - `src/services/commerce.service.ts` and `src/pages/AdminPlanUsagePage.tsx` — supported plan codes and Admin-editable catalog/entitlement behavior.
 - `src/pages/AdminOperationsPage.tsx` and `src/pages/AdminSocialNotificationSettingsPage.tsx` — editable feature flags and notification singleton.
 
-No live settings payload, plan price/limit, badge description or payment secret was used to create this classification. The full zero-start manifest remains **DRAFT / NO-GO** until the owner approves the exact row reset and source-default reseed plan. No DDL/DML, Auth Admin deletion, provisioning or cutover occurred; the Stage 7 checklist percentage remains unchanged.
+No live settings payload, plan price/limit, badge description or payment secret was used to create this classification. The owner has now approved the fresh-start target and free-only infrastructure constraint; the exact row manifest and Production execution approval remain **DRAFT / NO-GO**. No DDL/DML, Auth Admin deletion, provisioning or cutover occurred; the Stage 7 checklist percentage remains unchanged.
+
+### 3.2E Owner decision and free-tier constraints — 6 December 2026
+
+The owner explicitly accepted the **fresh zero-start direction** and the **free-only/no-new-service-cost requirement** on 6 December 2026. This approves the target state and constrains the implementation; it is not permission to run a broad Production DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover immediately. The exact table/row manifest, dependency order, live execution-window preflight and exact Production operation must be reviewed before execution.
+
+| Service | Current verified tier / free boundary | Implementation rule |
+|---|---|---|
+| Supabase organization `sykabelajar` | Verified through the connected Supabase organization record as `free / tier_free`; Production DB2 and staging are the two existing active projects | Keep both projects on Free. Do not create another project or upgrade. Free projects can pause after inactivity; plan around the inactivity policy rather than paying to prevent it |
+| GitHub Actions | Repository `taufx98/sykabelajar4.0` is public | Use standard GitHub-hosted runners only; no larger runners or paid private-runner services |
+| Cloudflare Workers / Pages / D1 | Account billing tier is not exposed to the connected repository/database tools; target must remain Workers Free and Pages Free | Do not upgrade or add paid bindings. Workers Free has 100,000 requests/day and 10 ms CPU/invocation; D1 Free has 5 million rows read/day, 100,000 rows written/day and 5 GB total storage. Pages static assets remain free; Pages Functions count against the Workers quota |
+| SendPulse SMTP | Official SMTP Free allowance is 12,000 emails/month, 50/hour, 400/day, and up to 2 authenticated domains; the current Production SendPulse account tier still needs owner-side confirmation | Only use SMTP Free. Production bootstrap and Admin defaults must hard-cap at 50/hour, 400/day and 12,000/month. If SendPulse refuses a delivery at its free quota, stop/defer; do not activate another provider or paid plan as failover |
+| Existing domain | `sykabelajar.my.id` is already in use | Domain registrar renewal is an existing external cost, not a new Better Auth service or migration charge |
+
+Official free-tier references: [Supabase pricing](https://supabase.com/pricing), [Supabase project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Cloudflare D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Cloudflare Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/), [SendPulse SMTP pricing](https://sendpulse.com/pricing/smtp), [SendPulse SMTP limits](https://sendpulse.com/knowledge-base/smtp/limits), and [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
+**Free service tier is separate from the in-app `FREE/PREMIUM/PRO` product catalog.** Better Auth does not need old product prices, entitlements or payment-provider state. Keep `public.plan_catalog` and the unresolved entitlement assignments on HOLD; do not copy legacy prices or payment settings into the new identity baseline. No application payment/catalog change is approved by this infrastructure decision.
+
+**Fresh-start seed direction, from repository source only:**
+- Recreate the six source-managed badge definitions from `20260908_badge_management.sql`; do not reuse live mutable badge payloads or creator UUIDs.
+- Recreate `public.daily_checkin_settings(id=true)` using migration defaults (50 XP / 10 coin) and no legacy updater UUID.
+- Recreate `private.referral_program_settings(id=true)` using the migration's default values only; do not copy live campaign/reward/promo values.
+- Recreate `public.notification_settings(id=true)` only from its confirmed schema defaults after the schema-only restore verifies them and a source-controlled seed is added.
+- Do not recreate `public.roles` lookup rows or `public.feature_flags` rows by default. Keep enum/table schema; all user role assignments are disposable.
+- Keep feature/content/catalog rows outside the above source defaults on HOLD or empty for the initial identity baseline. Payment gateway configuration, payment secrets and the existing payment state stay untouched because they are outside Better Auth.
+
+No Production data was changed by recording this owner decision. The current 37/69 non-empty Auth FK source columns still block Stage 3. The 6 December read-only snapshot remains a planning reference only; repeat the live catalog/row/Storage preflight at the execution window.
+
+### 3.2G Tables without application-to-application FK edges — 6 December 2026
+
+The same live catalog query counted 125 application tables (`public` + `private`) and 147 FKs whose source and target are both in those application schemas. **28 tables have no FK edge to another `public`/`private` application table.** This does not mean they have no Auth FK, contain no user data, or are safe to preserve: for example, `public.user_roles` and `public.user_settings` are still account-linked by the separate 69-FK Auth inventory.
+
+The 28 no-application-FK tables are recorded below so they cannot fall out of the zero-start row inventory:
+
+| Table | Initial classification for the Better Auth reset |
+|---|---|
+| `private.referral_program_settings` | Recreate only from the reviewed migration defaults; never copy mutable campaign/reward values |
+| `private.referral_tier_awards` | User/referral reward history — clear demo/test rows |
+| `public.ad_banner_settings` | Advertising configuration, outside Better Auth — HOLD, do not inspect or change live values |
+| `public.audit_logs` | Historical user/admin activity — clear demo/test rows after audit-retention review |
+| `public.chat_blocks` | User moderation/social state — clear demo/test rows |
+| `public.chat_spam_controls` | Moderation/runtime state — HOLD until schema and exact row keys are reconciled |
+| `public.daily_checkin_overrides` | Per-user or per-organizer overrides — clear demo/test rows; do not infer global defaults |
+| `public.daily_checkin_settings` | Recreate only the `id=true` singleton from source defaults (50 XP / 10 coin); no old updater UUID |
+| `public.edu_coin_ledger` | User balance/reward history — clear all demo/test ledger rows, no balance carry-over |
+| `public.feature_flags` | Mutable Admin toggles; no fixed default row — do not copy/reseed old values |
+| `public.follows` | User-generated social relationships — clear demo/test rows |
+| `public.global_settings` | Mixed operational keys — HOLD; classify exact keys; remove volatile RPC health state rather than carry it forward |
+| `public.home_slides` | Editable presentation content — HOLD; no live-row copy by default |
+| `public.job_runs` | Operational execution history — clear old run rows after operational dependency review |
+| `public.notification_preferences` | Per-user notification choices — clear all demo/test rows |
+| `public.notification_settings` | Recreate only `id=true` from confirmed schema defaults, after adding a source-controlled seed; do not copy live values |
+| `public.organizer_payment_field_settings` | Payment/checkout configuration — protected, outside Better Auth; do not read or change |
+| `public.payment_gateway_configs` | Payment secrets/configuration — protected, outside Better Auth; do not read, export or change |
+| `public.payment_gateway_state` | Existing payment enablement/provider state — protected, outside Better Auth; do not read or change |
+| `public.plan_catalog` | Mutable FREE/PREMIUM/PRO product terms/prices — HOLD; do not copy live prices/config or infer new pricing |
+| `public.plan_entitlements` | Reseed only three explicitly source-backed pairs; other 29 assignments remain HOLD |
+| `public.platform_settings` | Mutable mixed platform values — HOLD; only exact source-backed keys may be re-created after review |
+| `public.referral_codes` | Demo/user referral attribution — clear old codes; newly generated codes must belong to fresh identities |
+| `public.roles` | Keep enum/table schema; do not retain/reseed old lookup rows without a source consumer; user assignments live in `user_roles` |
+| `public.supabase_system_logs` | Operational diagnostic history — clear old logs after retention/dependency review |
+| `public.system_error_events` | Historical system error records — clear old logs after retention/dependency review |
+| `public.user_roles` | User role assignments — clear all old rows; first new Admin is granted only after fresh owner verification |
+| `public.user_settings` | Per-user preferences — clear all old rows |
+
+This is a conservative source/usage classification, not an executed SQL manifest. The exact live primary keys, columns, nullability, trigger side-effects and retention requirements still need a schema/catalog check for each table at the execution window. The owner has approved the zero-user/zero-demo-data target, but not a bulk operation that treats every row in these 28 tables identically. Protected payment rows and secret-bearing fields remain explicitly out of scope. Rows with no FK must still be considered for reset or retention because absence of a constraint does not imply absence of an account relationship.
+
 
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
-These rows are not included in the proposed keep list yet. Check whether they are immutable system defaults or disposable demo/user-generated content before assigning a final action:
+The following 23 application tables are outside the 102-table dependency closure reachable from the 62 direct Auth-FK source tables. They still need an explicit row disposition; being outside the Auth FK graph does not imply that their rows should be copied or that they are disposable.
 
-- `public.home_slides`
-- `public.academic_seasons`
-- `public.commerce_products`
-- `public.commerce_product_benefits`
-- `public.daily_tasks`
-- `public.schools`
-- `public.shop_voucher_definitions`
-- `public.shop_promo_banners`
+| Table | Initial disposition | Evidence / guardrail |
+|---|---|---|
+| `public.academic_seasons` | **HOLD / new-site reference data** | Time-bound season selected by grading/XP logic; no canonical default season seed was identified. Recreate only a new-site season with owner-approved dates; never copy the old period row. |
+| `public.achievements` | **HOLD / source consumer unresolved** | No canonical seed or current row consumer was established in this pass. Keep schema; do not copy live rows until its exact use is mapped. |
+| `public.ad_banner_settings` | **PROTECTED / outside Better Auth** | Advertising settings and pricing; do not read, export, reseed or change during auth work. |
+| `public.commerce_products` | **HOLD / shop catalog** | Admin-managed catalog, not an immutable auth default; don't copy live product/pricing rows. |
+| `public.commerce_product_benefits` | **HOLD / shop catalog** | Mutable product benefit rows; preserve no live values as an auth seed. |
+| `public.daily_checkin_events` | **HOLD / event configuration** | Admin-managed date-range event and presentation settings consumed by check-in logic; no canonical active event seed. Create new events only through the app after fresh start. |
+| `public.daily_checkin_overrides` | **HOLD / mutable reward configuration** | Admin-managed reward overrides; no old override or reward payload should carry over automatically. |
+| `public.daily_tasks` | **HOLD / Admin-authored task catalog** | Admin page supports create/update/delete and no canonical seed was identified; don't copy demo task content or activate it by accident. |
+| `public.feature_flags` | **NO DEFAULT ROWS** | Admin-controlled runtime toggles; schema default is disabled. Recreate only later when a source-controlled flag contract exists. |
+| `public.follows` | **CLEAR old user-generated rows** | Social relationship edges without a direct Auth FK; none of the old demo follow graph is imported into new identities. |
+| `public.global_settings` | **HOLD / classify exact keys** | Mixed config and volatile RPC-health state; do not blanket-retain. Recreate only stable source-backed keys; exclude old diagnostic/circuit state. |
+| `public.home_slides` | **HOLD / presentation content** | Admin-editable slides and nullable creator attribution; no live row copy by default. New slides are content setup after migration. |
+| `public.job_runs` | **CLEAR old execution history** | Operational job history, not Better Auth identity or required app defaults; preserve schema only. |
+| `public.notification_settings` | **RECREATE singleton from schema defaults only** | Stable `id=true` singleton and six TRUE column defaults were verified, but add a source-controlled seed and verify disposable restore before reseed; never copy live settings values. |
+| `public.organizer_payment_field_settings` | **PROTECTED / outside Better Auth** | Checkout field configuration; do not inspect or modify in the auth workstream. |
+| `public.organizer_payment_methods` | **PROTECTED / outside Better Auth** | Used by manual/gateway checkout and may contain payment destination details. Do not read, export, reseed or change these rows in the auth workstream. |
+| `public.plan_catalog` | **HOLD / new-site plan terms required** | FREE/PREMIUM/PRO are supported codes, not canonical prices/terms. Don't copy old prices, discounts or JSON config. |
+| `public.plan_entitlements` | **PARTIAL RESEED / remaining rows HOLD** | Only three explicit migration seed pairs are source-backed; the other 29 rows need a source manifest/owner decision. Don't blanket-retain current entitlement payloads. |
+| `public.platform_settings` | **HOLD / exact-key review** | Mutable platform values with sample-looking defaults; don't copy bank/WhatsApp/chat values as Production configuration. |
+| `public.roles` | **KEEP SCHEMA / NO LEGACY USER ASSIGNMENTS** | The business role enum/table definitions remain; per-user role assignments in `user_roles` are cleared. This lookup table has no verified need for old row data. |
+| `public.schools` | **HOLD / reference catalog** | Referenced by new profiles/participants but no source-controlled default list was found; current snapshot has zero rows. Populate only through a separately reviewed new-site school catalog. |
+| `public.shop_promo_banner_events` | **CLEAR historical event rows** | Impression/interaction telemetry for Admin-managed shop banners; not a required system default. |
+| `public.shop_promo_banners` | **HOLD / Admin-authored content** | Presentation/marketing content, not an auth default. Do not copy old campaign banners into the new baseline without a new-site content decision. |
+| `public.supabase_system_logs` | **CLEAR old diagnostic rows** | Operational/system log data; retain table/schema, not historical log rows. |
 
-Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The reviewed allowlist must identify exact stable keys/IDs and source-of-truth files. The table schema remains regardless of whether its rows are retained.
+This resolves the initial table-level disposition for all 23 tables outside the Auth-linked closure. **HOLD** and **PROTECTED** are deliberate blockers, not permission to keep live rows: payment settings/methods and secret-bearing configuration remain untouched; mutable catalogs/content remain empty or unrecreated until a separately reviewed new-site seed exists. Only the explicitly labelled old event/log/follow rows are candidates for clearing after live trigger/retention preflight. This document still does not generate or authorize any DML.
+
+The 102-table Auth-linked closure and the 23 outside-closure tables together cover the live 125-table `public`/`private` inventory. The 28-table no-application-FK inventory in §3.2G is an overlapping structural view, not an extra set of tables.
+
+Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The final execution manifest still needs exact row selectors/source seeds and a fresh schema/trigger catalog. The table schema remains regardless of whether its rows are retained.
+
+### 3.2F Live dependency-closure and cyclic-table audit — 6 December 2026
+
+A fresh read-only PostgreSQL catalog query followed every application FK edge from the 62 tables that directly reference `auth.users(id)`, across the full 216-constraint `public`/`private` graph. No row contents were read.
+
+| Check | Result |
+|---|---:|
+| Application FK edges inspected | 216 |
+| Direct Auth FK source tables | 62 |
+| Downstream dependency closure from those Auth-linked tables | 102 tables |
+| Tables outside the special comment dependency cluster | 99 |
+| Special comment dependency cluster | 3 tables: `public.comments`, `public.comment_likes`, `public.comment_reports` |
+| Comment relationships | `comment_likes.comment_id` → `comments.id` CASCADE; `comment_reports.comment_id` → `comments.id` CASCADE; `comments.parent_id` → `comments.id` CASCADE |
+
+The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables also depend on comments, and all three links are `ON DELETE CASCADE`. Keep the 99 other closure tables in the normal child-first order; handle the three-table comment cluster explicitly by deleting `public.comment_likes` and `public.comment_reports` before issuing one set-based `DELETE FROM public.comments` (which safely removes any remaining nested comments by its self-CASCADE). Never emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
+
+**Sanitized child-first dependency order from the 6 December catalog (102 tables; no row data):**
+
+```text
+public.xp_ledger
+public.user_settings
+public.user_roles
+public.user_product_entitlements
+public.user_order_history_archives
+public.user_badges
+public.user_achievements
+public.twibbon_templates
+public.organizer_serials
+public.grading_items
+public.exam_attempt_runtime
+public.exam_attempt_questions
+public.exam_attempt_events
+public.collective_certificate_orders
+public.collective_certificates
+public.certificate_verifications
+public.certificate_assets
+public.certificates
+public.answers
+public.attempts
+public.participants
+public.participant_access_credentials
+public.collective_access_sessions
+public.collective_portal_sessions
+public.collective_portal_credentials
+public.collective_portal_identities
+public.collective_chat_messages
+public.chat_group_messages
+public.chat_group_members
+public.chat_group_collective_reads
+private.collective_chat_realtime_sessions
+public.collective_participants
+public.roster_students
+public.teacher_rosters
+public.system_error_events
+public.shop_user_vouchers
+public.shop_voucher_definitions
+public.shipments
+public.referral_events
+public.registrations
+public.registration_rules
+public.referral_codes
+public.question_options
+public.questions
+public.post_likes
+public.comment_reports
+public.comment_likes
+public.comments
+public.posts
+public.competition_status_history
+public.competition_rewards
+public.collective_registrations
+public.competition_levels
+public.chat_group_reads
+public.chat_group_invites
+public.chat_groups
+public.awards
+public.competitions
+public.question_banks
+public.profile_ui_settings
+public.currency_adjustment_logs
+public.commerce_product_wishlist
+public.commerce_product_reviews
+public.chat_user_moderation
+public.chat_media
+public.badge_audit_logs
+public.profiles
+public.payment_events
+public.payment_intents
+public.payment_gateway_state
+public.payment_gateway_configs
+public.organizer_voucher_claims
+public.organizer_plans
+public.organizer_members
+public.organizer_custom_plan_requests
+public.ad_banners
+public.ad_banner_requests
+private.organizer_free_identity_claims
+private.organizer_access_codes
+public.organizers
+public.order_items
+public.orders
+public.organizer_vouchers
+public.notification_deliveries
+public.notifications
+public.notification_preferences
+public.home_slides
+public.edu_coin_ledger
+public.daily_task_claims
+public.daily_checkins
+public.daily_checkin_settings
+public.chat_thread_reads
+public.chat_thread_hidden
+public.chat_messages
+public.chat_threads
+public.chat_spam_controls
+public.chat_blocks
+public.badges
+public.audit_logs
+public.addresses
+private.referral_tier_awards
+private.referral_program_settings
+```
+
+This order is a dependency report only, not a table-wide DELETE instruction. The final row manifest must skip protected/retained tables, use exact row scopes for any approved deletion, and use source-default INSERTs for approved reseeds. The list is stale if any FK is added, removed or altered; recompute it from a fresh Production catalog before execution.
+
+This is a metadata dependency result, not an execution plan approval. It does not authorize any DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover. The reset plan must also account for the remaining child tables in the 102-table dependency closure and preserve only the exact approved system/configuration rows. Do not assume the 69 Auth FK columns alone describe all user-linked data.
 
 ## 4. User-linked and demo/test data to clear
 
@@ -267,21 +482,21 @@ Do not import or retain old UUIDs as `private.app_users` tombstones. The expecte
 
 ## 5. FK blockers that require explicit handling
 
-The current 69-FK catalog has eight `NO ACTION` references and one `RESTRICT` reference. These will block an Auth-user deletion unless the child row is removed or, for an approved preserved config row, its nullable actor field is cleared:
+The 6 December 2026 read-only live-column check confirmed the nullability and delete action for all nine blocking Auth FKs. Four source columns are **NOT NULL** and therefore their child rows must be removed before old Auth users can be deleted. Five source columns are nullable and can be set to NULL only if the exact row is explicitly approved for preservation; the fresh-start default is to clear the user-linked row or recreate a source-default system row without an actor UUID.
 
-| Source | Column | Action | Proposed handling |
-|---|---|---|---|
-| `private.organizer_access_codes` | `rotated_by` | NO ACTION | Clear the demo/test code row |
-| `public.badges` | `created_by` | NO ACTION | Preserve only approved code-seeded rows; set nullable creator pointer to NULL |
-| `public.chat_threads` | `handled_by` | NO ACTION | Clear demo/test chat thread rows |
-| `public.collective_certificate_orders` | `payer_user_id` | NO ACTION | Clear demo/test order rows |
-| `public.currency_adjustment_logs` | `admin_id` | NO ACTION | Clear demo/test ledger/audit rows |
-| `public.daily_checkin_settings` | `updated_by` | NO ACTION | Preserve only approved config row; set nullable updater pointer to NULL |
-| `public.organizer_voucher_claims` | `claimed_by` | NO ACTION | Clear demo/test claim rows |
-| `public.user_badges` | `awarded_by` | NO ACTION | Clear user badge assignment rows |
-| `public.collective_registrations` | `teacher_user_id` | RESTRICT | Clear demo/test collective registration rows |
+| Source | Column | Action | Nullability | Zero-start handling |
+|---|---|---|---|---|
+| `private.organizer_access_codes` | `rotated_by` | NO ACTION | nullable | Clear demo/test code row; only set NULL if an exact system code row is later allowlisted |
+| `public.badges` | `created_by` | NO ACTION | nullable | Reseed six code-managed badge defaults without creator UUID; do not preserve live row payloads |
+| `public.chat_threads` | `handled_by` | NO ACTION | nullable | Clear demo/test chat thread rows |
+| `public.collective_certificate_orders` | `payer_user_id` | NO ACTION | NOT NULL | Delete demo/test order rows; cannot solve with SET NULL |
+| `public.currency_adjustment_logs` | `admin_id` | NO ACTION | NOT NULL | Clear demo/test adjustment/audit rows |
+| `public.daily_checkin_settings` | `updated_by` | NO ACTION | nullable | Recreate singleton from source defaults with updater NULL |
+| `public.organizer_voucher_claims` | `claimed_by` | NO ACTION | NOT NULL | Delete demo/test claim rows; cannot solve with SET NULL |
+| `public.user_badges` | `awarded_by` | NO ACTION | nullable | Clear all old user badge assignment rows |
+| `public.collective_registrations` | `teacher_user_id` | RESTRICT | NOT NULL | Delete demo/test collective registration rows before deleting Auth identities |
 
-For the other Auth-linked config candidates, existing FK behavior includes `SET NULL` for fields such as `home_slides.created_by`, `payment_gateway_configs.updated_by`, `payment_gateway_state.updated_by` and `private.referral_program_settings.updated_by`. Verify the exact live constraint and nullability again at execution time; do not assume a stale catalog is current.
+The same read-only check confirmed nullable `SET NULL` actor pointers for `home_slides.created_by`, `payment_gateway_configs.updated_by`, `payment_gateway_state.updated_by` and `private.referral_program_settings.updated_by`. For protected payment configuration, retain the exact row and let its nullable actor pointer be set to NULL by the supported Auth Admin deletion semantics only if the live FK still confirms SET NULL; do not inspect or modify secret-bearing payloads. For referral settings, recreate from source defaults only with `updated_by=NULL`. Recheck the exact live constraint and nullability immediately before the reset; do not rely on a stale catalog.
 
 ## 6. Proposed dependency and execution sequence
 
@@ -289,7 +504,7 @@ This is the proposed order for a future, separately approved reset. It is not an
 
 1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the full application FK catalog (216 constraints in the 5 December snapshot), separately reconciling the 69 application constraints that reference `auth.users(id)` against the 6 December read-only audit. No app writes should be occurring during the reset.
 2. **Approve the keep manifest.** Lock the exact configuration table rows/keys that will remain, including source-controlled badge definitions. Anything not explicitly allowlisted is excluded from the target zero-start dataset. Do not read or echo secret-bearing config values.
-3. **Generate filtered child-first order.** Recompute the dependency order from the live catalog using only tables/rows in the reset scope. The full current 125-table graph is acyclic, but the execution order must be regenerated after the keep allowlist is final. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
+3. **Generate filtered child-first order.** Recompute all 216 application FK edges from the live catalog and use the 102-table dependency closure reachable from the 62 Auth-linked source tables. The 99 acyclic closure tables can be ordered child-first; treat the `public.comments` self-FK as a single table-level delete unit because `comment_likes` and `comment_reports` both cascade to it and `comments.parent_id` self-cascades. Revalidate all actions and deferrability before producing SQL. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
 4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches and exact table names. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
 5. **Resolve Auth ownership dependencies.** Recheck `storage.objects` ownership. If any user-owned object exists, stop and review it; do not remove Storage buckets or platform schemas as a workaround. The current metadata reported zero objects, but this must be rechecked at the actual execution window.
 6. **Remove old Auth demo identities through the Admin API.** Only after all application FK references are gone and the owner explicitly approves the exact user-reset operation. Never delete rows directly from `auth.users`, `auth.identities`, `auth.sessions` or `auth.refresh_tokens`. Do not treat Auth-user deletion as immediate invalidation of already-issued access JWTs.

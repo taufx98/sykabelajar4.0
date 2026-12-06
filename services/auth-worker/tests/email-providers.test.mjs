@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkSendPulseConnection, EmailProviderDeliveryError, normalizeCustomHttpConfig, sendEmailWithProvider } from "../src/email-providers.mjs";
+import { checkSendPulseConnection, checkSendPulseFreeTier, EmailProviderDeliveryError, normalizeCustomHttpConfig, sendEmailWithProvider } from "../src/email-providers.mjs";
 
 const account = { senderAddress: "noreply@sykabelajar.my.id", senderName: "SYKABELAJAR" };
+const freeTierTestCredentials = { apiKey: "x".repeat(32) };
 const message = { to: "admin@example.test", subject: "Tes SYKABELAJAR", text: "Isi tes", action: "verify-email" };
 
 test("SendPulse uses the official SMTP REST endpoint and Bearer static API key", async () => {
@@ -105,6 +106,61 @@ test("SendPulse delivery blocks cross-origin redirects and redirect chains", asy
       error.code === "EMAIL_PROVIDER_REDIRECT_BLOCKED",
   );
   assert.equal(chainCalls, 2, "only one same-origin redirect may be followed");
+});
+
+test("SendPulse free-tier preflight reads shared account usage and validates SMTP Free", async () => {
+  let captured;
+  const quota = await checkSendPulseFreeTier(
+    freeTierTestCredentials,
+    async (url, init) => {
+      captured = { url: String(url), init };
+      return new Response(JSON.stringify({
+        smtp: {
+          tariff_name: "SMTP Free",
+          email_qty: 12000,
+          email_qty_left: 11876,
+          qty_per_hour: 50,
+        },
+      }), { status: 200 });
+    },
+  );
+  assert.equal(captured.url, "https://api.sendpulse.com/user/balance/detail");
+  assert.equal(captured.init.method, "GET");
+  assert.equal(captured.init.headers.authorization, "Bearer " + freeTierTestCredentials.apiKey);
+  assert.deepEqual(quota, {
+    tariffName: "SMTP Free",
+    monthlyLimit: 12000,
+    monthlyRemaining: 11876,
+    hourlyLimit: 50,
+  });
+});
+
+test("SendPulse free-tier preflight rejects paid/unknown plans and exhausted account allowance", async () => {
+  for (const smtp of [
+    { tariff_name: "SMTP Pro", email_qty: 100000, email_qty_left: 90000, qty_per_hour: 8000 },
+    { tariff_name: "SMTP Free", email_qty: 12000, email_qty_left: 12000, qty_per_hour: 100 },
+    { tariff_name: "SMTP Free", email_qty: 12000, email_qty_left: 12001, qty_per_hour: 50 },
+  ]) {
+    await assert.rejects(
+      checkSendPulseFreeTier(
+        freeTierTestCredentials,
+        async () => new Response(JSON.stringify({ smtp }), { status: 200 }),
+      ),
+      (error) => error instanceof EmailProviderDeliveryError &&
+        error.code === "EMAIL_PROVIDER_FREE_TIER_REQUIRED",
+    );
+  }
+  await assert.rejects(
+    checkSendPulseFreeTier(
+      freeTierTestCredentials,
+      async () => new Response(JSON.stringify({
+        smtp: { tariff_name: "SMTP Free", email_qty: 12000, email_qty_left: 0, qty_per_hour: 50 },
+      }), { status: 200 }),
+    ),
+    (error) => error instanceof EmailProviderDeliveryError &&
+      error.code === "EMAIL_PROVIDER_QUOTA_REACHED" &&
+      error.allowFailover === false,
+  );
 });
 
 test("SendPulse connection check uses the read-only stats endpoint and never sends an email", async () => {

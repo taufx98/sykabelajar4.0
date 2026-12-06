@@ -363,6 +363,60 @@ function classifyFetchFailure(error) {
 }
 
 /**
+ * Read the current SendPulse SMTP account plan and remaining monthly allowance.
+ * This is an account-level value, so it includes usage shared with other Workers
+ * or applications that use the same SendPulse API account.
+ * @param {Record<string,string>} credentials
+ * @param {typeof fetch} [fetcher]
+ * @returns {Promise<{tariffName:string,monthlyLimit:number,monthlyRemaining:number,hourlyLimit:number}>}
+ */
+export async function checkSendPulseFreeTier(credentials, fetcher = fetch) {
+  const apiKey = required(credentials?.apiKey);
+  if (!apiKey) throw new EmailProviderDeliveryError("EMAIL_PROVIDER_CONFIGURATION_INCOMPLETE");
+
+  const { result } = await request(
+    "sendpulse",
+    fetcher,
+    "https://api.sendpulse.com/user/balance/detail",
+    {
+      method: "GET",
+      headers: { accept: "application/json", authorization: "Bearer " + apiKey },
+    },
+    {
+      allowedRedirectOrigin: "https://api.sendpulse.com",
+      rateLimitErrorCode: "EMAIL_PROVIDER_API_RATE_LIMITED",
+    },
+  );
+  const smtp = result?.smtp && typeof result.smtp === "object" && !Array.isArray(result.smtp)
+    ? /** @type {Record<string, unknown>} */ (result.smtp)
+    : null;
+  const tariffName = typeof smtp?.tariff_name === "string" ? smtp.tariff_name.trim() : "";
+  const monthlyLimit = Number(smtp?.email_qty);
+  const monthlyRemaining = Number(smtp?.email_qty_left);
+  const hourlyLimit = Number(smtp?.qty_per_hour);
+  if (
+    !smtp ||
+    tariffName.toLowerCase() !== "smtp free" ||
+    !Number.isSafeInteger(monthlyLimit) ||
+    monthlyLimit !== 12000 ||
+    !Number.isSafeInteger(monthlyRemaining) ||
+    monthlyRemaining < 0 ||
+    monthlyRemaining > monthlyLimit ||
+    !Number.isSafeInteger(hourlyLimit) ||
+    hourlyLimit !== 50
+  ) {
+    throw new EmailProviderDeliveryError("EMAIL_PROVIDER_FREE_TIER_REQUIRED");
+  }
+  if (monthlyRemaining === 0) {
+    throw new EmailProviderDeliveryError("EMAIL_PROVIDER_QUOTA_REACHED", {
+      allowFailover: false,
+      cooldownSeconds: 86400,
+    });
+  }
+  return { tariffName, monthlyLimit, monthlyRemaining, hourlyLimit };
+}
+
+/**
  * Check SendPulse API reachability and API-key acceptance without sending an
  * email. The official SMTP statistics endpoint is a read-only GET request.
  * @param {Record<string,string>} credentials
