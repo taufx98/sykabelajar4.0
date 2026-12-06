@@ -14,6 +14,18 @@ const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
 );
+const organizerResetFixtureSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-fixture.sql", import.meta.url),
+  "utf8",
+);
+const organizerResetPostflightSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql", import.meta.url),
+  "utf8",
+);
+const baselineWorkflow = readFileSync(
+  new URL("../../../.github/workflows/auth-schema-baseline.yml", import.meta.url),
+  "utf8",
+);
 
 test("pinned Production application trigger inventory contains only enabled, non-internal triggers", () => {
   assert.equal(snapshot.project_ref, "mvdczyitbkxkldjughor");
@@ -199,3 +211,32 @@ test("organizer membership reset draft disables only the pinned guard and restor
 });
 
 
+
+
+test("disposable runtime rehearsal proves the owner guard and resets only synthetic membership rows", () => {
+  assert.ok(organizerResetFixtureSql.startsWith("\\set ON_ERROR_STOP on"));
+  assert.ok(organizerResetFixtureSql.includes("public.better_auth_provision_user("));
+  assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a701'::uuid"));
+  assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a702'::uuid"));
+  assert.match(organizerResetFixtureSql, /STAGE7_DISPOSABLE_ORGANIZER_MEMBERS_NOT_EMPTY/);
+  assert.match(organizerResetFixtureSql, /OWNER_MEMBERSHIP_PROTECTED/);
+  assert.match(organizerResetFixtureSql, /STAGE7_OWNER_DELETE_GUARD_DID_NOT_BLOCK/);
+  assert.match(organizerResetFixtureSql, /COMMIT;/);
+  assert.doesNotMatch(organizerResetFixtureSql, /INSERT\\s+INTO\\s+auth\\.users/i);
+
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_MEMBERSHIPS_REMAIN/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ORGANIZER_ROLE_STILL_ACTIVE/);
+  assert.match(organizerResetPostflightSql, /v_count <> 3/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_GOVERNANCE_TRIGGER_NOT_RESTORED/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ROLE_SYNC_TRIGGER_CHANGED/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED/);
+
+  assert.match(baselineWorkflow, /stage7-organizer-membership-reset-fixture\\.sql/);
+  assert.match(baselineWorkflow, /AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT\\.sql/);
+  assert.match(baselineWorkflow, /stage7-organizer-membership-reset-postflight\\.sql/);
+  assert.ok(
+    baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal") <
+    baselineWorkflow.indexOf("Stop disposable local Supabase"),
+    "the synthetic runtime rehearsal must execute before the disposable project is stopped",
+  );
+});
