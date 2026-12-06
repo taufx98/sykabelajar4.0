@@ -139,6 +139,8 @@ test("organizer membership reset draft disables only the pinned guard and restor
   assert.match(sql, /v_organizer_profile_count <> 0/);
   assert.match(sql, /v_guard_type IS DISTINCT FROM 31/);
   assert.match(sql, /v_sync_type IS DISTINCT FROM 29/);
+  assert.match(sql, /v_guard_function IS DISTINCT FROM 'private\.guard_organizer_member_governance\(\)'::regprocedure/);
+  assert.match(sql, /v_sync_function IS DISTINCT FROM 'private\.sync_organizer_member_user_role\(\)'::regprocedure/);
   assert.match(sql, /v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0'/);
   assert.match(sql, /v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce'/);
   assert.match(sql, /IF v_guard_enabled IS DISTINCT FROM 'O'/);
