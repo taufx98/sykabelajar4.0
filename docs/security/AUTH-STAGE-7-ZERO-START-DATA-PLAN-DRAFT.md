@@ -1,6 +1,6 @@
 # Stage 7 Production zero-start data plan — DRAFT, not approved
 
-Date: 5 December 2026  
+Date: 6 December 2026  
 Target: Production Supabase DB2 `mvdczyitbkxkldjughor`  
 Status: **READ-ONLY INVENTORY COMPLETE; PRESERVATION ALLOWLIST AND EXECUTION APPROVAL PENDING. DO NOT EXECUTE.**
 
@@ -257,7 +257,7 @@ For the other Auth-linked config candidates, existing FK behavior includes `SET 
 
 This is the proposed order for a future, separately approved reset. It is not an executable runbook yet.
 
-1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the exact live 216-FK catalog. No app writes should be occurring during the reset.
+1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the full application FK catalog (216 constraints in the 5 December snapshot), separately reconciling the 69 application constraints that reference `auth.users(id)` against the 6 December read-only audit. No app writes should be occurring during the reset.
 2. **Approve the keep manifest.** Lock the exact configuration table rows/keys that will remain, including source-controlled badge definitions. Anything not explicitly allowlisted is excluded from the target zero-start dataset. Do not read or echo secret-bearing config values.
 3. **Generate filtered child-first order.** Recompute the dependency order from the live catalog using only tables/rows in the reset scope. The full current 125-table graph is acyclic, but the execution order must be regenerated after the keep allowlist is final. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
 4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches and exact table names. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
@@ -288,4 +288,4 @@ After Stage 3 FK cutover:
 
 ## 8. Current decision
 
-**NO-GO — draft only.** The 5 December inventory supplies a current structural baseline and a full-FK dependency graph, but it does not settle the exact row-level keep manifest for configurable/catalog tables. This plan must be reviewed against migration seeds and owner intent before any destructive operation. It is not a Production change request, not a backup/restore instruction and not authorization to run a cleanup, Auth Admin deletion, Stage 3 DDL or any Worker/secret/DNS operation.
+**NO-GO — draft only.** The 5 December full-schema inventory records 216 application FK constraints across 125 tables; the 6 December targeted identity audit separately reconfirms 79 constraints targeting `auth.users`, of which 69 are application FKs across 62 source tables. These structural baselines do not settle the exact row-level keep manifest for configurable/catalog tables. This plan must be reviewed against migration seeds and owner intent before any destructive operation. It is not a Production change request, not a backup/restore instruction and not authorization to run a cleanup, Auth Admin deletion, Stage 3 DDL or any Worker/secret/DNS operation.
