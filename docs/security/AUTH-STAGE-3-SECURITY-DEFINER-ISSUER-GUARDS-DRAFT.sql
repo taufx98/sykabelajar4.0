@@ -3,7 +3,7 @@
 -- Requires docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql to have created private.app_users.
 -- Captured from the current Production DB2 function definitions on 18 Nov 2026.
 -- CREATE OR REPLACE preserves existing function signatures/defaults/owners/ACLs.
--- Legacy Supabase Auth users/profiles/roles are retained; they are not authorized as Better Auth identities.
+-- Legacy/demo Auth accounts and user-linked profile/role rows are excluded from the fresh-start target and are handled by the separately approved zero-start operation. Keep only the role enum/schema definitions; the old user_roles assignments are not retained.
 
 BEGIN;
 
