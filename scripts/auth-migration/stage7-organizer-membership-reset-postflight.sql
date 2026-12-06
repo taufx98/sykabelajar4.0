@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Disposable-only assertions after AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql.
 -- This is run on the isolated schema restore immediately before it is destroyed.
