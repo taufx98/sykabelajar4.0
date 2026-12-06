@@ -27,8 +27,10 @@ DECLARE
   v_trigger_count integer;
   v_guard_type integer;
   v_guard_enabled "char";
+  v_guard_function oid;
   v_sync_type integer;
   v_sync_enabled "char";
+  v_sync_function oid;
   v_guard_hash text;
   v_sync_hash text;
 BEGIN
@@ -73,13 +75,13 @@ BEGIN
       v_trigger_count;
   END IF;
 
-  SELECT tgtype, tgenabled INTO v_guard_type, v_guard_enabled
+  SELECT tgtype, tgenabled, tgfoid INTO v_guard_type, v_guard_enabled, v_guard_function
   FROM pg_catalog.pg_trigger
   WHERE tgrelid = 'public.organizer_members'::regclass
     AND tgname = 'trg_guard_organizer_member_governance'
     AND NOT tgisinternal;
 
-  SELECT tgtype, tgenabled INTO v_sync_type, v_sync_enabled
+  SELECT tgtype, tgenabled, tgfoid INTO v_sync_type, v_sync_enabled, v_sync_function
   FROM pg_catalog.pg_trigger
   WHERE tgrelid = 'public.organizer_members'::regclass
     AND tgname = 'trg_sync_organizer_member_user_role'
@@ -91,11 +93,13 @@ BEGIN
     INTO v_sync_hash;
 
   IF v_guard_type IS DISTINCT FROM 31 OR v_guard_enabled IS DISTINCT FROM 'O'
+     OR v_guard_function IS DISTINCT FROM 'private.guard_organizer_member_governance()'::regprocedure
      OR v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_GOVERNANCE_TRIGGER_DRIFT';
   END IF;
 
   IF v_sync_type IS DISTINCT FROM 29 OR v_sync_enabled IS DISTINCT FROM 'O'
+     OR v_sync_function IS DISTINCT FROM 'private.sync_organizer_member_user_role()'::regprocedure
      OR v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_ROLE_SYNC_TRIGGER_DRIFT';
   END IF;
