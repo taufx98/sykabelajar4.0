@@ -225,7 +225,7 @@ for (const [trigger, schema, fn] of [
   ["trg_referral_signup_attribution", "private", "capture_signup_referral"],
   ["trg_referral_email_confirmed", "private", "process_referral_email_confirmation"],
 ]) {
-  assert.ok(draft.includes("('" + trigger + "', '" + schema + "', '" + fn + "')"),
+  assert.ok(draft.includes("('" + trigger + "', '" + schema + "', '" + fn + "',"),
     "Stage 3 preflight must pin the live trigger/function pair " + trigger);
 }
 assert.match(draft, /t[.]tgenabled = 'O'/,
