@@ -33,8 +33,12 @@ DECLARE
   v_sync_type integer;
   v_sync_enabled "char";
   v_sync_function oid;
+  v_updated_at_type integer;
+  v_updated_at_enabled "char";
+  v_updated_at_function oid;
   v_guard_hash text;
   v_sync_hash text;
+  v_updated_at_hash text;
 BEGIN
   IF current_user <> 'postgres' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_REQUIRES_POSTGRES';
@@ -71,9 +75,12 @@ BEGIN
   WHERE tgrelid = 'public.organizer_members'::regclass
     AND NOT tgisinternal;
 
-  IF v_trigger_count <> 2 THEN
+  -- The live relation has three non-internal triggers: the DELETE governance
+  -- guard, the DELETE role-sync trigger, and the UPDATE-only updated_at trigger.
+  -- Pin all three; disabling the guard must not weaken or alter the other two.
+  IF v_trigger_count <> 3 THEN
     RAISE EXCEPTION
-      'ORGANIZER_ZERO_START_TRIGGER_COUNT_DRIFT: expected 2, found %',
+      'ORGANIZER_ZERO_START_TRIGGER_COUNT_DRIFT: expected 3, found %',
       v_trigger_count;
   END IF;
 
@@ -89,10 +96,18 @@ BEGIN
     AND tgname = 'trg_sync_organizer_member_user_role'
     AND NOT tgisinternal;
 
+  SELECT tgtype, tgenabled, tgfoid INTO v_updated_at_type, v_updated_at_enabled, v_updated_at_function
+  FROM pg_catalog.pg_trigger
+  WHERE tgrelid = 'public.organizer_members'::regclass
+    AND tgname = 'trg_organizer_members_updated_at'
+    AND NOT tgisinternal;
+
   SELECT md5(pg_catalog.pg_get_functiondef('private.guard_organizer_member_governance()'::regprocedure))
     INTO v_guard_hash;
   SELECT md5(pg_catalog.pg_get_functiondef('private.sync_organizer_member_user_role()'::regprocedure))
     INTO v_sync_hash;
+  SELECT md5(pg_catalog.pg_get_functiondef('public.set_updated_at()'::regprocedure))
+    INTO v_updated_at_hash;
 
   IF v_guard_type IS DISTINCT FROM 31 OR v_guard_enabled IS DISTINCT FROM 'O'
      OR v_guard_function IS DISTINCT FROM 'private.guard_organizer_member_governance()'::regprocedure
@@ -104,6 +119,12 @@ BEGIN
      OR v_sync_function IS DISTINCT FROM 'private.sync_organizer_member_user_role()'::regprocedure
      OR v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_ROLE_SYNC_TRIGGER_DRIFT';
+  END IF;
+
+  IF v_updated_at_type IS DISTINCT FROM 19 OR v_updated_at_enabled IS DISTINCT FROM 'O'
+     OR v_updated_at_function IS DISTINCT FROM 'public.set_updated_at()'::regprocedure
+     OR v_updated_at_hash IS DISTINCT FROM '42a4d011b7ede419d85ec8d8fa0b14b3' THEN
+    RAISE EXCEPTION 'ORGANIZER_ZERO_START_UPDATED_AT_TRIGGER_DRIFT';
   END IF;
 END;
 $organizer_members_zero_start_preflight$;
@@ -125,8 +146,10 @@ DECLARE
   v_row_count bigint;
   v_guard_enabled "char";
   v_sync_enabled "char";
+  v_updated_at_enabled "char";
   v_guard_hash text;
   v_sync_hash text;
+  v_updated_at_hash text;
 BEGIN
   SELECT count(*) INTO v_row_count
   FROM public.organizer_members;
@@ -147,10 +170,18 @@ BEGIN
     AND tgname = 'trg_sync_organizer_member_user_role'
     AND NOT tgisinternal;
 
+  SELECT tgenabled INTO v_updated_at_enabled
+  FROM pg_catalog.pg_trigger
+  WHERE tgrelid = 'public.organizer_members'::regclass
+    AND tgname = 'trg_organizer_members_updated_at'
+    AND NOT tgisinternal;
+
   SELECT md5(pg_catalog.pg_get_functiondef('private.guard_organizer_member_governance()'::regprocedure))
     INTO v_guard_hash;
   SELECT md5(pg_catalog.pg_get_functiondef('private.sync_organizer_member_user_role()'::regprocedure))
     INTO v_sync_hash;
+  SELECT md5(pg_catalog.pg_get_functiondef('public.set_updated_at()'::regprocedure))
+    INTO v_updated_at_hash;
 
   IF v_guard_enabled IS DISTINCT FROM 'O'
      OR v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0' THEN
@@ -160,6 +191,11 @@ BEGIN
   IF v_sync_enabled IS DISTINCT FROM 'O'
      OR v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce' THEN
     RAISE EXCEPTION 'ORGANIZER_ZERO_START_ROLE_SYNC_TRIGGER_CHANGED';
+  END IF;
+
+  IF v_updated_at_enabled IS DISTINCT FROM 'O'
+     OR v_updated_at_hash IS DISTINCT FROM '42a4d011b7ede419d85ec8d8fa0b14b3' THEN
+    RAISE EXCEPTION 'ORGANIZER_ZERO_START_UPDATED_AT_TRIGGER_CHANGED';
   END IF;
 END;
 $organizer_members_zero_start_postflight$;

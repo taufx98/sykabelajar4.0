@@ -6,6 +6,7 @@ on:
       - security/auth-poc-stage-1
     paths:
       - "scripts/auth-migration/**"
+      - "services/auth-worker/tests/zero-start-trigger-catalog.test.mjs"
       - "docs/security/**"
       - ".github/workflows/auth-schema-baseline.yml"
       - ".github/workflows/auth-schema-pr-contracts.yml"
@@ -149,3 +150,6 @@ jobs:
           node scripts/auth-migration/create-organizer-ambiguity-fix.test.mjs
           node scripts/auth-migration/auth-production-worker-isolation.contract.test.mjs
           node scripts/auth-migration/export-live-auth-users-fk-plan.contract.test.mjs
+
+      - name: Verify Stage 7 application trigger inventory and organizer zero-start reset
+        run: node --test services/auth-worker/tests/zero-start-trigger-catalog.test.mjs

@@ -14,6 +14,18 @@ const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
 );
+const organizerResetFixtureSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-fixture.sql", import.meta.url),
+  "utf8",
+);
+const organizerResetPostflightSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql", import.meta.url),
+  "utf8",
+);
+const baselineWorkflow = readFileSync(
+  new URL("../../../.github/workflows/auth-schema-baseline.yml", import.meta.url),
+  "utf8",
+);
 
 test("pinned Production application trigger inventory contains only enabled, non-internal triggers", () => {
   assert.equal(snapshot.project_ref, "mvdczyitbkxkldjughor");
@@ -28,6 +40,44 @@ test("pinned Production application trigger inventory contains only enabled, non
     typeof trigger.function_definition_md5 === "string" &&
     /^[a-f0-9]{32}$/.test(trigger.function_definition_md5)
   ));
+});
+
+
+test("organizer membership relation pins all three non-internal triggers", () => {
+  const organizer = snapshot.triggers
+    .filter((trigger) => trigger.table_name === "organizer_members")
+    .map((trigger) => ({
+      name: trigger.trigger_name,
+      type: trigger.trigger_type,
+      enabled: trigger.enabled_mode,
+      function: trigger.function_name,
+      md5: trigger.function_definition_md5,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  assert.deepEqual(organizer, [
+    {
+      name: "trg_guard_organizer_member_governance",
+      type: 31,
+      enabled: "origin",
+      function: "guard_organizer_member_governance",
+      md5: "59526e1e7353e7ba53d698889f811da0",
+    },
+    {
+      name: "trg_organizer_members_updated_at",
+      type: 19,
+      enabled: "origin",
+      function: "set_updated_at",
+      md5: "42a4d011b7ede419d85ec8d8fa0b14b3",
+    },
+    {
+      name: "trg_sync_organizer_member_user_role",
+      type: 29,
+      enabled: "origin",
+      function: "sync_organizer_member_user_role",
+      md5: "158df34eab77fb74def3c1195d0d52ce",
+    },
+  ]);
 });
 
 test("the four DELETE triggers and their exact functions are pinned", () => {
@@ -139,8 +189,13 @@ test("organizer membership reset draft disables only the pinned guard and restor
   assert.match(sql, /current_user <> 'postgres'/);
   assert.match(sql, /v_row_count <> 2 OR v_owner_count <> 1/);
   assert.match(sql, /v_organizer_profile_count <> 0/);
+  assert.match(sql, /v_trigger_count <> 3/);
   assert.match(sql, /v_guard_type IS DISTINCT FROM 31/);
   assert.match(sql, /v_sync_type IS DISTINCT FROM 29/);
+  assert.match(sql, /v_updated_at_type IS DISTINCT FROM 19/);
+  assert.ok(sql.includes("v_updated_at_function IS DISTINCT FROM 'public.set_updated_at()'::regprocedure"));
+  assert.match(sql, /v_updated_at_hash IS DISTINCT FROM '42a4d011b7ede419d85ec8d8fa0b14b3'/);
+  assert.match(sql, /ORGANIZER_ZERO_START_UPDATED_AT_TRIGGER_CHANGED/);
   assert.match(sql, /v_guard_function IS DISTINCT FROM 'private\.guard_organizer_member_governance\(\)'::regprocedure/);
   assert.match(sql, /v_sync_function IS DISTINCT FROM 'private\.sync_organizer_member_user_role\(\)'::regprocedure/);
   assert.match(sql, /v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0'/);
@@ -156,3 +211,32 @@ test("organizer membership reset draft disables only the pinned guard and restor
 });
 
 
+
+
+test("disposable runtime rehearsal proves the owner guard and resets only synthetic membership rows", () => {
+  assert.ok(organizerResetFixtureSql.startsWith("\\set ON_ERROR_STOP on"));
+  assert.ok(organizerResetFixtureSql.includes("public.better_auth_provision_user("));
+  assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a701'::uuid"));
+  assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a702'::uuid"));
+  assert.match(organizerResetFixtureSql, /STAGE7_DISPOSABLE_ORGANIZER_MEMBERS_NOT_EMPTY/);
+  assert.match(organizerResetFixtureSql, /OWNER_MEMBERSHIP_PROTECTED/);
+  assert.match(organizerResetFixtureSql, /STAGE7_OWNER_DELETE_GUARD_DID_NOT_BLOCK/);
+  assert.match(organizerResetFixtureSql, /COMMIT;/);
+  assert.ok(!organizerResetFixtureSql.includes("INSERT INTO auth.users"));
+
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_MEMBERSHIPS_REMAIN/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ORGANIZER_ROLE_STILL_ACTIVE/);
+  assert.match(organizerResetPostflightSql, /v_count <> 3/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_GOVERNANCE_TRIGGER_NOT_RESTORED/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ROLE_SYNC_TRIGGER_CHANGED/);
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED/);
+
+  assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-fixture.sql"));
+  assert.ok(baselineWorkflow.includes("AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"));
+  assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-postflight.sql"));
+  assert.ok(
+    baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal") <
+    baselineWorkflow.indexOf("Stop disposable local Supabase"),
+    "the synthetic runtime rehearsal must execute before the disposable project is stopped",
+  );
+});
