@@ -4,7 +4,9 @@
 -- and after a fresh catalog/row-count preflight. This file does not touch auth.users.
 --
 -- The sole trigger disabled below is the BEFORE DELETE governance guard on
--- public.organizer_members. The AFTER DELETE role-sync trigger must stay enabled.
+-- public.organizer_members. Only private.current_user_is_admin() bypasses the owner-row
+-- DELETE guard; auth.uid() equal to the owner UUID does NOT bypass that DELETE branch.
+-- The AFTER DELETE role-sync trigger must stay enabled.
 -- The exact current catalog fingerprints and aggregate row counts are pinned
 -- in AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md and
 -- scripts/auth-migration/live-app-trigger-catalog.json.
