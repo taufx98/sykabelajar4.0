@@ -222,7 +222,7 @@ test("disposable runtime rehearsal proves the owner guard and resets only synthe
   assert.match(organizerResetFixtureSql, /OWNER_MEMBERSHIP_PROTECTED/);
   assert.match(organizerResetFixtureSql, /STAGE7_OWNER_DELETE_GUARD_DID_NOT_BLOCK/);
   assert.match(organizerResetFixtureSql, /COMMIT;/);
-  assert.doesNotMatch(organizerResetFixtureSql, /INSERT\\s+INTO\\s+auth\\.users/i);
+  assert.ok(!organizerResetFixtureSql.includes("INSERT INTO auth.users"));
 
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_MEMBERSHIPS_REMAIN/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ORGANIZER_ROLE_STILL_ACTIVE/);
@@ -231,9 +231,9 @@ test("disposable runtime rehearsal proves the owner guard and resets only synthe
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ROLE_SYNC_TRIGGER_CHANGED/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED/);
 
-  assert.match(baselineWorkflow, /stage7-organizer-membership-reset-fixture\\.sql/);
-  assert.match(baselineWorkflow, /AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT\\.sql/);
-  assert.match(baselineWorkflow, /stage7-organizer-membership-reset-postflight\\.sql/);
+  assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-fixture.sql"));
+  assert.ok(baselineWorkflow.includes("AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"));
+  assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-postflight.sql"));
   assert.ok(
     baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal") <
     baselineWorkflow.indexOf("Stop disposable local Supabase"),
