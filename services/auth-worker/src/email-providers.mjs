@@ -387,7 +387,9 @@ export async function checkSendPulseFreeTier(credentials, fetcher = fetch) {
       rateLimitErrorCode: "EMAIL_PROVIDER_API_RATE_LIMITED",
     },
   );
-  const smtp = result?.smtp;
+  const smtp = result?.smtp && typeof result.smtp === "object" && !Array.isArray(result.smtp)
+    ? /** @type {Record<string, unknown>} */ (result.smtp)
+    : null;
   const tariffName = typeof smtp?.tariff_name === "string" ? smtp.tariff_name.trim() : "";
   const monthlyLimit = Number(smtp?.email_qty);
   const monthlyRemaining = Number(smtp?.email_qty_left);
