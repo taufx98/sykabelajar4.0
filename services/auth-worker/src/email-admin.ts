@@ -2,7 +2,7 @@ import type { AuthWorkerEnv } from "./env";
 import { decryptEmailSecret, encryptEmailSecret } from "./email-secret.mjs";
 import { isAllowedOrigin } from "./security.mjs";
 import { getEmailAdminAllowedOrigins } from "./cors-origins.mjs";
-import { checkSendPulseConnection, EmailProviderDeliveryError, normalizeCustomHttpConfig, sendEmailWithProvider } from "./email-providers.mjs";
+import { checkSendPulseConnection, checkSendPulseFreeTier, EmailProviderDeliveryError, normalizeCustomHttpConfig, sendEmailWithProvider } from "./email-providers.mjs";
 import {
   BetterAuthAdminAuthError,
   isBetterAuthTokenForIssuer,
@@ -199,6 +199,32 @@ async function requireActiveAdmin(request: Request, env: AuthWorkerEnv): Promise
 }
 
 
+const PRODUCTION_EMAIL_ACCOUNT_ID = "production-sendpulse-primary";
+const SENDPULSE_FREE_LIMITS = Object.freeze({ hour: 50, day: 400, month: 12000 });
+const PRODUCTION_AUTH_ORIGIN = "https://auth-prod.sykabelajar.my.id";
+const PRODUCTION_SUPABASE_ORIGIN = "https://mvdczyitbkxkldjughor.supabase.co";
+
+function isProductionEmailEnvironment(env: AuthWorkerEnv): boolean {
+  return env.SUPABASE_PROVISIONING_ENV === "production";
+}
+
+function isPinnedProductionEmailEnvironment(env: AuthWorkerEnv): boolean {
+  try {
+    return env.BETTER_AUTH_URL === PRODUCTION_AUTH_ORIGIN &&
+      env.SUPABASE_PROVISIONING_ENV === "production" &&
+      new URL(env.SUPABASE_PROVISIONING_URL ?? "").origin === PRODUCTION_SUPABASE_ORIGIN &&
+      new URL(env.SUPABASE_URL ?? "").origin === PRODUCTION_SUPABASE_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+function withinProductionFreeQuota(hour: number, day: number, month: number): boolean {
+  return hour > 0 && hour <= SENDPULSE_FREE_LIMITS.hour &&
+    day > 0 && day <= SENDPULSE_FREE_LIMITS.day &&
+    month > 0 && month <= SENDPULSE_FREE_LIMITS.month;
+}
+
 const PROVIDERS = ["sendpulse", "brevo", "mailjet", "mailtrap", "resend", "custom_http"] as const;
 const DEFAULT_QUOTAS: Record<EmailProvider, { hour: number; day: number; month: number }> = {
   sendpulse: { hour: 50, day: 400, month: 12000 },
@@ -367,6 +393,14 @@ async function saveAccount(body: Record<string, unknown>, user: SupabaseAdminUse
   const senderAddress = nonEmpty(body.senderAddress).toLowerCase();
   const senderName = nonEmpty(body.senderName) || "SYKABELAJAR";
 
+  const production = isProductionEmailEnvironment(env);
+  if (production && (
+    !isPinnedProductionEmailEnvironment(env) ||
+    provider !== "sendpulse" ||
+    id !== PRODUCTION_EMAIL_ACCOUNT_ID
+  )) {
+    return json({ ok: false, error: "PRODUCTION_EMAIL_PROVIDER_LOCKED" }, 403);
+  }
   if (!PROVIDERS.includes(provider)) return json({ ok: false, error: "INVALID_EMAIL_PROVIDER" }, 422);
   if (!label || label.length > 80) return json({ ok: false, error: "INVALID_ACCOUNT_LABEL" }, 422);
   if (!validEmail(senderAddress)) return json({ ok: false, error: "INVALID_SENDER_ADDRESS" }, 422);
@@ -452,6 +486,17 @@ async function saveAccount(body: Record<string, unknown>, user: SupabaseAdminUse
   if (hour === null || day === null || month === null || priority === null) {
     return json({ ok: false, error: "INVALID_EMAIL_QUOTA" }, 422);
   }
+  if (production && !withinProductionFreeQuota(hour, day, month)) {
+    return json({ ok: false, error: "SENDPULSE_FREE_QUOTA_CANNOT_BE_RAISED_OR_DISABLED" }, 422);
+  }
+  if (production) {
+    try {
+      await checkSendPulseFreeTier(credentials ?? {});
+    } catch (error) {
+      const code = error instanceof EmailProviderDeliveryError ? error.code : "SENDPULSE_FREE_PLAN_UNVERIFIED";
+      return json({ ok: false, error: code }, 422);
+    }
+  }
   const now = new Date().toISOString();
   const result = await env.DB.prepare(
     "INSERT INTO auth_email_provider_accounts " +
@@ -473,6 +518,19 @@ async function configureRouting(body: Record<string, unknown>, user: SupabaseAdm
   if (typeof body.autoFailoverEnabled !== "boolean" || !Array.isArray(body.accounts) || body.accounts.length > 20) {
     return json({ ok: false, error: "EMAIL_ROUTING_CONFIGURATION_INVALID" }, 422);
   }
+  const production = isProductionEmailEnvironment(env);
+  if (production) {
+    if (!isPinnedProductionEmailEnvironment(env) || body.autoFailoverEnabled !== false || body.accounts.length !== 1) {
+      return json({ ok: false, error: "PRODUCTION_EMAIL_SINGLE_PROVIDER_REQUIRED" }, 422);
+    }
+    const inventory = await env.DB.prepare(
+      "SELECT COUNT(*) AS total, SUM(CASE WHEN id=?1 AND provider='sendpulse' THEN 1 ELSE 0 END) AS pinned " +
+      "FROM auth_email_provider_accounts",
+    ).bind(PRODUCTION_EMAIL_ACCOUNT_ID).first<{ total: number; pinned: number | null }>();
+    if (Number(inventory?.total) !== 1 || Number(inventory?.pinned) !== 1) {
+      return json({ ok: false, error: "PRODUCTION_EMAIL_PROVIDER_INVENTORY_INVALID" }, 409);
+    }
+  }
   const statements = [
     env.DB.prepare(
       "UPDATE auth_email_provider_settings SET auto_failover_enabled=?1,updated_at=?2,updated_by=?3 WHERE id=1",
@@ -490,6 +548,9 @@ async function configureRouting(body: Record<string, unknown>, user: SupabaseAdm
     if (!id || typeof enabled !== "boolean" || priority === null || priority < 0 || hour === null || day === null || month === null) {
       return json({ ok: false, error: "EMAIL_ROUTING_CONFIGURATION_INVALID" }, 422);
     }
+    if (production && (id !== PRODUCTION_EMAIL_ACCOUNT_ID || !withinProductionFreeQuota(hour, day, month))) {
+      return json({ ok: false, error: "PRODUCTION_EMAIL_FREE_QUOTA_REQUIRED" }, 422);
+    }
     statements.push(env.DB.prepare(
       "UPDATE auth_email_provider_accounts SET enabled=?1,priority=?2,quota_hour_limit=?3,quota_day_limit=?4,quota_month_limit=?5,updated_at=?6,updated_by=?7 WHERE id=?8",
     ).bind(enabled ? 1 : 0,priority,hour,day,month,new Date().toISOString(),user.id,id));
@@ -505,6 +566,9 @@ async function configureRouting(body: Record<string, unknown>, user: SupabaseAdm
 async function deleteAccount(body: Record<string, unknown>, env: AuthWorkerEnv): Promise<Response> {
   const id = nonEmpty(body.id);
   if (!id) return json({ ok: false, error: "EMAIL_ACCOUNT_REQUIRED" }, 422);
+  if (isProductionEmailEnvironment(env)) {
+    return json({ ok: false, error: "PRODUCTION_EMAIL_PRIMARY_DELETE_BLOCKED" }, 403);
+  }
   const result = await env.DB.prepare("DELETE FROM auth_email_provider_accounts WHERE id=?1").bind(id).run();
   if (!result.success || result.meta.changes !== 1) return json({ ok: false, error: "EMAIL_ACCOUNT_NOT_FOUND" }, 404);
   return listSettings(env);
@@ -534,6 +598,14 @@ async function testAccount(body: Record<string, unknown>, user: SupabaseAdminUse
     "SELECT id,provider,sender_address,sender_name,credentials_ciphertext FROM auth_email_provider_accounts WHERE id=?1",
   ).bind(id).first<{id:string;provider:EmailProvider;sender_address:string;sender_name:string;credentials_ciphertext:string}>();
   if (!account) return json({ ok: false, error: "EMAIL_ACCOUNT_NOT_FOUND" }, 404);
+  const production = isProductionEmailEnvironment(env);
+  if (production && (
+    !isPinnedProductionEmailEnvironment(env) ||
+    account.id !== PRODUCTION_EMAIL_ACCOUNT_ID ||
+    account.provider !== "sendpulse"
+  )) {
+    return json({ ok: false, error: "PRODUCTION_EMAIL_PROVIDER_LOCKED" }, 403);
+  }
 
   const now = Math.floor(Date.now()/1000);
   const limit = await env.DB.prepare(
@@ -563,6 +635,7 @@ async function testAccount(body: Record<string, unknown>, user: SupabaseAdminUse
 
   let sent: {messageId:string|null};
   try {
+    if (production) await checkSendPulseFreeTier(credentials);
     sent = await sendEmailWithProvider(account.provider,credentials,{
       senderAddress:account.sender_address,senderName:account.sender_name,
     },{
@@ -630,6 +703,19 @@ async function checkProviderConnection(body: Record<string, unknown>, env: AuthW
 
   try {
     await checkSendPulseConnection(credentials);
+    const production = isProductionEmailEnvironment(env);
+    if (production) {
+      if (!isPinnedProductionEmailEnvironment(env) || account.id !== PRODUCTION_EMAIL_ACCOUNT_ID) {
+        return json({ ok: false, error: "PRODUCTION_EMAIL_PROVIDER_LOCKED" }, 403);
+      }
+      const quota = await checkSendPulseFreeTier(credentials);
+      return json({
+        ok: true,
+        message: "Koneksi terverifikasi pada SMTP Free. Sisa kuota bulanan diperiksa; tidak ada email yang dikirim.",
+        monthlyQuota: quota.monthlyLimit,
+        monthlyRemaining: quota.monthlyRemaining,
+      });
+    }
     // This read-only API probe does not send an email, reserve delivery quota,
     // clear delivery errors, or alter routing/account state.
     return json({
