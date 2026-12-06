@@ -1038,46 +1038,69 @@ export function isBetterAuthFrontendEnabled(): boolean {
   const hostname = window.location.hostname.toLowerCase();
   const isLocalPreview = hostname === 'localhost' || hostname === '127.0.0.1';
   const isStagingDomain = hostname === 'staging.sykabelajar.my.id';
+  const isProductionDomain = hostname === 'sykabelajar.my.id';
 
   try {
     const worker = new URL(import.meta.env.VITE_AUTH_WORKER_URL);
     const localWorker = worker.hostname === 'localhost' || worker.hostname === '127.0.0.1';
     if (isLocalPreview) return localWorker && worker.protocol === 'http:';
-    return isStagingDomain && worker.protocol === 'https:' &&
-      worker.hostname === 'auth.sykabelajar.my.id';
+    if (isStagingDomain) {
+      return worker.protocol === 'https:' && worker.hostname === 'auth.sykabelajar.my.id';
+    }
+    if (isProductionDomain) {
+      // A second, Production-only opt-in prevents the staging flag from
+      // activating Better Auth on the live site by environment inheritance.
+      return import.meta.env.VITE_BETTER_AUTH_PRODUCTION_ENABLED === 'true' &&
+        worker.protocol === 'https:' && worker.hostname === 'auth-prod.sykabelajar.my.id';
+    }
+    return false;
   } catch {
     return false;
   }
 }
 
+export function isBetterAuthStagingHost(): boolean {
+  return typeof window !== 'undefined' &&
+    window.location.hostname.toLowerCase() === 'staging.sykabelajar.my.id';
+}
+
 /**
- * Custom OIDC is configured only on the isolated FREE staging project. Do not
- * send Better Auth resource tokens to production if a Pages build inherits
- * the staging-only feature flag by mistake.
+ * Pair the exact app hostname with its own Supabase project. Staging may only
+ * issue tokens for the isolated staging project; Production requires a second
+ * explicit opt-in and the DB2 project. Unknown hosts fail closed.
  */
 export function isBetterAuthFrontendEnabledForSupabase(projectUrl: string): boolean {
-  if (!isBetterAuthFrontendEnabled()) return false;
+  if (!isBetterAuthFrontendEnabled() || typeof window === 'undefined') return false;
+  const hostname = window.location.hostname.toLowerCase();
+  const expectedOrigin = hostname === 'staging.sykabelajar.my.id'
+    ? 'https://ydamszdfsxqisanazdkb.supabase.co'
+    : hostname === 'sykabelajar.my.id' &&
+        import.meta.env.VITE_BETTER_AUTH_PRODUCTION_ENABLED === 'true'
+      ? 'https://mvdczyitbkxkldjughor.supabase.co'
+      : null;
+  if (!expectedOrigin) return false;
   try {
-    return new URL(projectUrl).origin === 'https://ydamszdfsxqisanazdkb.supabase.co';
+    return new URL(projectUrl).origin === expectedOrigin;
   } catch {
     return false;
   }
 }
 
-let stagingClient: BetterAuthApiClient | null = null;
+let betterAuthClient: BetterAuthApiClient | null = null;
 
 /**
- * Only Stage 4 screens that are deliberately being tested may call this.
- * It throws unless an explicit non-production frontend flag is present.
+ * Shared Better Auth browser client. Exact host/Worker/project guards are
+ * checked before app use. The legacy getter name remains for compatibility
+ * with the already-accepted staging session integration.
  */
 export function getStagingBetterAuthClient(): BetterAuthApiClient {
   if (!isBetterAuthFrontendEnabled()) {
     throw new BetterAuthClientError(503, 'BETTER_AUTH_FRONTEND_DISABLED');
   }
-  if (!stagingClient) {
-    stagingClient = createBetterAuthApiClient({
+  if (!betterAuthClient) {
+    betterAuthClient = createBetterAuthApiClient({
       authWorkerUrl: import.meta.env.VITE_AUTH_WORKER_URL!,
     });
   }
-  return stagingClient;
+  return betterAuthClient;
 }
