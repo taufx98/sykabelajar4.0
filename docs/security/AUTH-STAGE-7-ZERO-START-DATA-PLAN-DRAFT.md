@@ -59,6 +59,7 @@ A second read-only Production DB2 query revalidated the full application FK inve
 | Application FKs targeting auth.users(id) | 69 across 62 source tables |
 | Auth FK source distribution | 65 from public, 4 from private |
 | Auth FKs validated | 69/69 |
+| Auth FK source columns with non-NULL references | 37/69 (702 aggregate FK cells; not unique users or rows) |
 | Auth FK delete actions | 42 CASCADE, 18 SET NULL, 8 NO ACTION, 1 RESTRICT |
 | Non-internal triggers attached to auth.users | 3, all enabled in origin mode |
 | storage.objects / storage.buckets | 0 / 1 |
@@ -71,9 +72,9 @@ The three live Auth triggers and their functions are:
 | trg_referral_signup_attribution | private.capture_signup_referral() | Enabled |
 | trg_referral_email_confirmed | private.process_referral_email_confirmation() | Enabled |
 
-This confirms the three-trigger count previously recorded in the identity design. The triggers have not been dropped or disabled. The Stage 3 cutover draft must retire exactly these three Auth lifecycle triggers only inside the separately approved identity-root/FK transaction, with the documented Better Auth provisioning and email-verification replacements ready. Do not disable them early: the Production website has not been switched and the Auth-backed legacy environment remains live.
+This confirms the three-trigger count previously recorded in the identity design. The triggers have not been dropped or disabled. The Stage 3 identity-root draft groups creation of private.app_users, the trusted provisioning surface and retirement of these three legacy Auth triggers in one transaction; it does not perform the FK re-home. The 69-FK re-home is a separate three-phase plan: bounded NOT VALID replacement constraints, validation, then one atomic drop/rename cutover. Preserve this transaction boundary in the runbook and execution review. Do not disable the Auth triggers early: the Production website has not been switched and the Auth-backed legacy environment remains live.
 
-The Storage result is a snapshot, not a permanent guarantee. Recheck object ownership and bucket metadata at the execution window; do not remove the existing bucket. The 69 FK source columns still have nonzero references as recorded in §3.2C, so zero-start remains blocked.
+The Storage result is a snapshot, not a permanent guarantee. Recheck object ownership and bucket metadata at the execution window; do not remove the existing bucket. Non-NULL references remain in 37 of the 69 FK source columns (702 aggregate FK cells, not 702 unique records) as recorded in §3.2C, so zero-start remains blocked.
 
 This follow-up supersedes any older statement that the three Auth triggers were not revalidated after 20 November. It does not supersede the need for a fresh execution-window preflight, exact zero-state assertions, owner approval of the keep manifest, or explicit approval of the exact Production operation.
 
