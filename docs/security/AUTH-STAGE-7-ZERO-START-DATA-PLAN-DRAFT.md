@@ -328,11 +328,11 @@ A fresh read-only PostgreSQL catalog query followed every application FK edge fr
 | Application FK edges inspected | 216 |
 | Direct Auth FK source tables | 62 |
 | Downstream dependency closure from those Auth-linked tables | 102 tables |
-| Closure tables in acyclic child/parent order | 99 |
-| Special self-referential dependency | `public.comments` |
-| Comment child relationships | `comment_likes.comment_id` → `comments.id` CASCADE; `comment_reports.comment_id` → `comments.id` CASCADE; `comments.parent_id` → `comments.id` CASCADE |
+| Tables outside the special comment dependency cluster | 99 |
+| Special comment dependency cluster | 3 tables: `public.comments`, `public.comment_likes`, `public.comment_reports` |
+| Comment relationships | `comment_likes.comment_id` → `comments.id` CASCADE; `comment_reports.comment_id` → `comments.id` CASCADE; `comments.parent_id` → `comments.id` CASCADE |
 
-The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables depend on comments and are removed by the comments CASCADE relationship. The eventual cleanup generator must treat `public.comments` as one atomic table-level DELETE unit (or delete the like/report children first, then the comments table); it must not emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
+The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables also depend on comments, and all three links are `ON DELETE CASCADE`. Keep the 99 other closure tables in the normal child-first order; handle the three-table comment cluster explicitly by deleting `public.comment_likes` and `public.comment_reports` before issuing one set-based `DELETE FROM public.comments` (which safely removes any remaining nested comments by its self-CASCADE). Never emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
 
 This is a metadata dependency result, not an execution plan approval. It does not authorize any DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover. The reset plan must also account for the remaining child tables in the 102-table dependency closure and preserve only the exact approved system/configuration rows. Do not assume the 69 Auth FK columns alone describe all user-linked data.
 
