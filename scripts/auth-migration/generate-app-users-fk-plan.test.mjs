@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { generatePlan, validateCatalog } from "./generate-app-users-fk-plan.mjs";
+import { generatePlan, validateCatalog, validateProductionCatalog } from "./generate-app-users-fk-plan.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = JSON.parse(readFileSync(path.join(here, "live-auth-users-fk-catalog.json"), "utf8"));
 const records = validateCatalog(catalog);
 
 assert.equal(records.length, 69, "the committed production snapshot must contain exactly 69 FKs");
+assert.equal(validateProductionCatalog(catalog).length,69);
 assert.deepEqual(
   records.reduce((counts, fk) => {
     counts[fk.on_delete] = (counts[fk.on_delete] ?? 0) + 1;
@@ -83,6 +84,11 @@ assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.fo
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], source_columns: ["user_id", "other_id"] }] }), /exactly one source column/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], target_table: "profiles" }] }), /does not reference auth.users/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], on_delete: "UNKNOWN" }] }), /unsupported ON DELETE/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: "wrong-production-project" }), /must target mvdczyitbkxkldjughor/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: "" }), /must target mvdczyitbkxkldjughor/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: null }), /must target mvdczyitbkxkldjughor/);
+assert.throws(() => validateProductionCatalog(fixture), /requires a catalog explicitly pinned to Production DB2/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: "mvdczyitbkxkldjughor" }), /Expected 69 production FK records/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], validated: false }] }), /validated, non-deferrable/);
 
 console.log("Identity FK plan generator contract passed: 69 live constraints, zero-start identity/FK guards, exact delete semantics, three gated FK phases, no DB execution.");
