@@ -84,6 +84,15 @@ test("organizer membership role-sync and active-exam guards remain part of zero-
 });
 
 test("zero-start table order overlays the live organizer role-sync and exam guards", () => {
+  const outsideHeading = zeroStartPlan.indexOf("### 3.3 Hold for classification");
+  const outsideTable = zeroStartPlan.indexOf("| Table | Initial disposition | Evidence / guardrail |", outsideHeading);
+  const outsideEnd = zeroStartPlan.indexOf("\n\nThe live `public.home_slides` table", outsideTable);
+  assert.ok(outsideHeading >= 0 && outsideTable > outsideHeading && outsideEnd > outsideTable);
+  const outsideRows = zeroStartPlan.slice(outsideTable, outsideEnd)
+    .split("\n").filter((line) => /^\| `(?:public|private)\./.test(line));
+  assert.equal(outsideRows.length, 23, "all and only the 23 tables outside the Auth-linked closure must be dispositioned");
+  assert.ok(!outsideRows.some((line) => line.includes("public.home_slides")));
+  assert.match(zeroStartPlan, /public.home_slides.*auth\.users/);
   const orderStart = zeroStartPlan.indexOf("public.xp_ledger");
   const orderEnd = zeroStartPlan.indexOf("\n\x60\x60\x60", orderStart);
   assert.ok(orderStart >= 0 && orderEnd > orderStart, "the pinned child-first table order must exist");
