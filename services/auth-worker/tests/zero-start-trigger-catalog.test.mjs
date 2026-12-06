@@ -231,7 +231,9 @@ test("pre-Stage-3 disposable rehearsal uses synthetic legacy Auth rows and remov
   assert.match(organizerResetFixtureSql, /OWNER_MEMBERSHIP_PROTECTED/);
   assert.match(organizerResetFixtureSql, /STAGE7_OWNER_DELETE_GUARD_DID_NOT_BLOCK/);
   assert.match(organizerResetFixtureSql, /COMMIT;/);
-  assert.doesNotMatch(organizerResetFixtureSql, /private\\.app_users|better_auth_provision_user|SET LOCAL ROLE service_role/i);
+  assert.ok(!organizerResetFixtureSql.includes("private.app_users"));
+  assert.ok(!organizerResetFixtureSql.includes("better_auth_provision_user"));
+  assert.ok(!organizerResetFixtureSql.includes("SET LOCAL ROLE service_role"));
 
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_AUTH_FIXTURE_USERS_MISSING/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_MEMBERSHIPS_REMAIN/);
@@ -242,8 +244,8 @@ test("pre-Stage-3 disposable rehearsal uses synthetic legacy Auth rows and remov
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED/);
 
   assert.ok(organizerResetCleanupSql.startsWith("\\set ON_ERROR_STOP on"));
-  assert.match(organizerResetCleanupSql, /DELETE FROM public\\.organizers/);
-  assert.match(organizerResetCleanupSql, /DELETE FROM auth\\.users/);
+  assert.ok(organizerResetCleanupSql.includes("DELETE FROM public.organizers"));
+  assert.ok(organizerResetCleanupSql.includes("DELETE FROM auth.users"));
   assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_IDENTITIES_REMAIN/);
   assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_PROFILES_REMAIN/);
   assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_ROLES_REMAIN/);
