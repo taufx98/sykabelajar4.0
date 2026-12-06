@@ -79,6 +79,10 @@ test("SendPulse is the only active provider prerequisite and identity state stay
   assert.match(workflow, /provider='sendpulse'/);
   assert.match(workflow, /active_sendpulse/);
   assert.match(workflow, /email_verification_required/);
+  assert.match(workflow, /id='production-sendpulse-primary'/);
+  assert.match(workflow, /quota_hour_limit=50 AND quota_day_limit=400 AND quota_month_limit=12000/);
+  assert.match(workflow, /auto_failover_enabled\)!==0/);
+  assert.match(workflow, /active_sendpulse_free_quota/);
   assert.match(workflow, /production_email_bootstrap/);
   assert.match(workflow, /first_account_marker/);
   assert.match(workflow, /AS users/);
