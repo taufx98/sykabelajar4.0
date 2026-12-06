@@ -216,6 +216,8 @@ test("organizer membership reset draft disables only the pinned guard and restor
 test("disposable runtime rehearsal proves the owner guard and resets only synthetic membership rows", () => {
   assert.ok(organizerResetFixtureSql.startsWith("\\set ON_ERROR_STOP on"));
   assert.ok(organizerResetFixtureSql.includes("public.better_auth_provision_user("));
+  assert.ok(organizerResetFixtureSql.includes("SET LOCAL ROLE service_role;"));
+  assert.ok(organizerResetFixtureSql.includes("RESET ROLE;"));
   assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a701'::uuid"));
   assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a702'::uuid"));
   assert.match(organizerResetFixtureSql, /STAGE7_DISPOSABLE_ORGANIZER_MEMBERS_NOT_EMPTY/);
