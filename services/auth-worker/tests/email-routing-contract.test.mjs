@@ -15,6 +15,27 @@ test("managed auth email uses all enabled providers in configured priority order
   }
 });
 
+test("Production mail delivery is pinned to one SendPulse Free account", () => {
+  assert.ok(emailSource.includes('PRODUCTION_EMAIL_ACCOUNT_ID = "production-sendpulse-primary"'));
+  assert.ok(emailSource.includes("isPinnedProductionEmailEnvironment(env)"));
+  assert.ok(emailSource.includes("accounts.length !== 1"));
+  assert.ok(emailSource.includes('account.provider !== "sendpulse"'));
+  assert.ok(emailSource.includes("await checkSendPulseFreeTier(credentials)"));
+  assert.ok(emailSource.includes("const autoFailover = production ? false"));
+  assert.ok(emailSource.includes('throw new Error(error.code)'));
+});
+
+test("Production email Admin cannot add alternative providers or relax Free limits", () => {
+  assert.ok(adminSource.includes('provider !== "sendpulse"'));
+  assert.ok(adminSource.includes("id !== PRODUCTION_EMAIL_ACCOUNT_ID"));
+  assert.ok(adminSource.includes("withinProductionFreeQuota(hour, day, month)"));
+  assert.ok(adminSource.includes("body.autoFailoverEnabled !== false"));
+  assert.ok(adminSource.includes("body.accounts.length !== 1"));
+  assert.ok(adminSource.includes("PRODUCTION_EMAIL_PROVIDER_INVENTORY_INVALID"));
+  assert.ok(adminSource.includes("checkSendPulseFreeTier(credentials"));
+  assert.ok(adminSource.includes("PRODUCTION_EMAIL_PRIMARY_DELETE_BLOCKED"));
+});
+
 test("D1 quota reservation is atomic and checks hourly, daily, monthly limits and cooldown", () => {
   assert.match(adminSource, /sendpulse:\s*\{\s*hour:\s*50,\s*day:\s*400,\s*month:\s*12000\s*\}/,
     "SendPulse Admin defaults must match the SMTP Free plan hard caps");
