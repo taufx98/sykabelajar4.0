@@ -137,6 +137,47 @@ Related source paths checked on `security/auth-poc-stage-1`:
 
 This narrows the source review, but it does **not** complete the keep manifest. Exact runtime key sets and the intended initial content/configuration still require owner review. The owner has not approved a destructive Production reset or any configuration copy. Do not run DML, Auth Admin deletion, Stage 3 DDL, provisioning, Worker deployment, DNS or secret operations as a result of this classification. The Stage 7 checklist percentage does not increase from documentation-only source review.
 
+
+### 3.2C Live Production DB2 read-only revalidation — 6 December 2026
+
+A fresh, read-only inspection was run directly against Production DB2 `mvdczyitbkxkldjughor` on PostgreSQL 17.6. The queries read catalog metadata, exact stable keys and aggregate counts only. They did not return user identifiers, emails, credentials, session data, mutable settings payloads or payment secrets. No DDL, DML, Auth Admin operation, Worker operation, DNS change or secret operation was performed.
+
+**Identity and foreign-key state**
+
+| Check | Live result | Interpretation |
+|---|---:|---|
+| `auth.users` rows | 12 | Legacy/demo identities still exist; do not delete by SQL |
+| `private.app_users` | absent | Expected before the Stage 3 identity-root draft |
+| All FK constraints targeting `auth.users` | 79 | Includes Supabase-owned internal Auth relationships |
+| Application FKs from `public`/`private` to `auth.users(id)` | 69 | Exact application scope across 62 source tables |
+| Validated application FKs | 69/69 | Matches the reviewed FK generator baseline |
+| Application FK delete semantics | CASCADE 42; SET NULL 18; NO ACTION 8; RESTRICT 1 | Matches the committed 69-FK contract |
+| FK source columns with non-NULL values | 37/69 | Zero-start assertion currently fails |
+| Aggregate non-NULL FK cell values | 702 | Counts references across columns; not a count of unique users or unique child rows |
+
+The 10 additional constraints are internal to Supabase's `auth` schema and are not part of the 69 application-FK rehome. The 702 figure is a sum across the 69 FK columns; the same underlying identity can appear in more than one column. It must not be interpreted as 702 unique records.
+
+The live result confirms that no Stage 3 DDL may run yet. The application child references must be cleared under a separately approved, reviewed zero-start manifest, and the 12 Auth identities must be handled through the supported Auth Admin API only after all dependent application references are gone. Never issue direct `DELETE` or `TRUNCATE` statements against Supabase-managed Auth tables.
+
+**Configuration key and row-count recheck**
+
+| Candidate | Live metadata | Source review / current disposition |
+|---|---|---|
+| `public.badges` | 6 rows; exact six code keys match the six code-managed badge keys in `20260908_badge_management.sql` | Strong source-backed candidate by key set only. Live mutable descriptions/rules/status were not read or compared; do not retain row payloads blindly. Reseed from reviewed source defaults or compare exact definitions before any separately approved keep action. |
+| `public.plan_entitlements` | 32 rows / key pairs | The reviewed migration seed contains only three explicit idempotent pairs: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, and `PREMIUM/twibbon_canvas`. The other 29 live pairs are not explained by those source inserts and remain HOLD. No limit/config payload was read. |
+| `public.plan_catalog` | 3 rows: `FREE`, `PREMIUM`, `PRO` | Runtime-supported identifiers, but prices, discounts, display text and JSON config are mutable. HOLD; require an explicit fresh-site plan manifest rather than carrying live values forward. |
+| `public.roles` | 4 role keys: `admin`, `organizer_member`, `student`, `teacher` | The table's seed/default source is not yet established. HOLD. User assignments in `public.user_roles` are user-linked and are not preserved. |
+| `public.feature_flags` | 1 row | Runtime switch state is mutable; no immutable default manifest was established. HOLD. |
+| `public.daily_checkin_settings` | 1 singleton key (`id=true`) | Migration defines a singleton and source defaults, but current mutable XP/coin values were not read. Candidate for recreation from source defaults only after review; do not retain the legacy updater UUID. |
+| `private.referral_program_settings` | 1 singleton key (`id=true`) | Migration defines the singleton, but Admin can change reward/event/promo values. HOLD; never copy the live mutable row as a default. Recreate from source defaults only if explicitly accepted. |
+| `public.notification_settings` | 1 singleton key (`id=true`) | The row is Admin-editable and no canonical value manifest was established. HOLD. |
+| `public.home_slides`, `public.academic_seasons`, `public.schools` | 1, 1, and 0 rows respectively | Presentation/reference content, not Better Auth identity configuration. HOLD; do not copy content rows automatically. |
+| `public.commerce_products`, `public.commerce_product_benefits`, `public.shop_voucher_definitions`, `public.shop_promo_banners` | 3, 0, 0, and 0 rows respectively | App/commerce content, outside the Better Auth keep-list. Keep schema, but do not import these rows as authentication configuration. Payment settings and secret-bearing tables were not inspected. |
+
+The plan-entitlement source search covered the current migration files mentioning that table; it found the three seed inserts above, not a complete 32-pair source manifest. This does not prove the other 29 pairs are invalid; it proves they are not safe to preserve automatically without a source-controlled default or explicit fresh-site decision.
+
+**Decision after this recheck:** the structural FK baseline is confirmed, and the six badge keys plus three exact entitlement seed pairs are identified as source-backed candidates. The complete configuration keep manifest is still unresolved. This read-only audit does not authorize any cleanup, row retention/copy, Auth Admin deletion, Stage 3 migration, provisioning or cutover. The Stage 7 completion percentage does **not** increase from this audit because no tracked production gate was completed.
+
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
 These rows are not included in the proposed keep list yet. Check whether they are immutable system defaults or disposable demo/user-generated content before assigning a final action:
