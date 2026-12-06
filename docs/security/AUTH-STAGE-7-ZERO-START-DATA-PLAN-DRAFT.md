@@ -321,7 +321,6 @@ The following 23 application tables are outside the 102-table dependency closure
 | `public.feature_flags` | **NO DEFAULT ROWS** | Admin-controlled runtime toggles; schema default is disabled. Recreate only later when a source-controlled flag contract exists. |
 | `public.follows` | **CLEAR old user-generated rows** | Social relationship edges without a direct Auth FK; none of the old demo follow graph is imported into new identities. |
 | `public.global_settings` | **HOLD / classify exact keys** | Mixed config and volatile RPC-health state; do not blanket-retain. Recreate only stable source-backed keys; exclude old diagnostic/circuit state. |
-| `public.home_slides` | **HOLD / presentation content** | Admin-editable slides and nullable creator attribution; no live row copy by default. New slides are content setup after migration. |
 | `public.job_runs` | **CLEAR old execution history** | Operational job history, not Better Auth identity or required app defaults; preserve schema only. |
 | `public.notification_settings` | **RECREATE singleton from schema defaults only** | Stable `id=true` singleton and six TRUE column defaults were verified, but add a source-controlled seed and verify disposable restore before reseed; never copy live settings values. |
 | `public.organizer_payment_field_settings` | **PROTECTED / outside Better Auth** | Checkout field configuration; do not inspect or modify in the auth workstream. |
@@ -334,6 +333,8 @@ The following 23 application tables are outside the 102-table dependency closure
 | `public.shop_promo_banner_events` | **CLEAR historical event rows** | Impression/interaction telemetry for Admin-managed shop banners; not a required system default. |
 | `public.shop_promo_banners` | **HOLD / Admin-authored content** | Presentation/marketing content, not an auth default. Do not copy old campaign banners into the new baseline without a new-site content decision. |
 | `public.supabase_system_logs` | **CLEAR old diagnostic rows** | Operational/system log data; retain table/schema, not historical log rows. |
+
+The live `public.home_slides` table is intentionally not in this 23-table outside-closure list: its nullable `created_by` FK points to `auth.users`, so it belongs to the 102-table Auth-linked closure and remains **HOLD / presentation content** there. Do not copy its live slide rows; any fresh slides are new-site content setup.
 
 This resolves the initial table-level disposition for all 23 tables outside the Auth-linked closure. **HOLD** and **PROTECTED** are deliberate blockers, not permission to keep live rows: payment settings/methods and secret-bearing configuration remain untouched; mutable catalogs/content remain empty or unrecreated until a separately reviewed new-site seed exists. Only the explicitly labelled old event/log/follow rows are candidates for clearing after live trigger/retention preflight. This document still does not generate or authorize any DML.
 
