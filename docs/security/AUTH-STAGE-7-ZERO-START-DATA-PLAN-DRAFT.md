@@ -264,6 +264,46 @@ Official free-tier references: [Supabase pricing](https://supabase.com/pricing),
 
 No Production data was changed by recording this owner decision. The current 37/69 non-empty Auth FK source columns still block Stage 3. The 6 December read-only snapshot remains a planning reference only; repeat the live catalog/row/Storage preflight at the execution window.
 
+### 3.2G Tables without application-to-application FK edges — 6 December 2026
+
+The same live catalog query counted 125 application tables (`public` + `private`) and 147 FKs whose source and target are both in those application schemas. **28 tables have no FK edge to another `public`/`private` application table.** This does not mean they have no Auth FK, contain no user data, or are safe to preserve: for example, `public.user_roles` and `public.user_settings` are still account-linked by the separate 69-FK Auth inventory.
+
+The 28 no-application-FK tables are recorded below so they cannot fall out of the zero-start row inventory:
+
+| Table | Initial classification for the Better Auth reset |
+|---|---|
+| `private.referral_program_settings` | Recreate only from the reviewed migration defaults; never copy mutable campaign/reward values |
+| `private.referral_tier_awards` | User/referral reward history — clear demo/test rows |
+| `public.ad_banner_settings` | Advertising configuration, outside Better Auth — HOLD, do not inspect or change live values |
+| `public.audit_logs` | Historical user/admin activity — clear demo/test rows after audit-retention review |
+| `public.chat_blocks` | User moderation/social state — clear demo/test rows |
+| `public.chat_spam_controls` | Moderation/runtime state — HOLD until schema and exact row keys are reconciled |
+| `public.daily_checkin_overrides` | Per-user or per-organizer overrides — clear demo/test rows; do not infer global defaults |
+| `public.daily_checkin_settings` | Recreate only the `id=true` singleton from source defaults (50 XP / 10 coin); no old updater UUID |
+| `public.edu_coin_ledger` | User balance/reward history — clear all demo/test ledger rows, no balance carry-over |
+| `public.feature_flags` | Mutable Admin toggles; no fixed default row — do not copy/reseed old values |
+| `public.follows` | User-generated social relationships — clear demo/test rows |
+| `public.global_settings` | Mixed operational keys — HOLD; classify exact keys; remove volatile RPC health state rather than carry it forward |
+| `public.home_slides` | Editable presentation content — HOLD; no live-row copy by default |
+| `public.job_runs` | Operational execution history — clear old run rows after operational dependency review |
+| `public.notification_preferences` | Per-user notification choices — clear all demo/test rows |
+| `public.notification_settings` | Recreate only `id=true` from confirmed schema defaults, after adding a source-controlled seed; do not copy live values |
+| `public.organizer_payment_field_settings` | Payment/checkout configuration — protected, outside Better Auth; do not read or change |
+| `public.payment_gateway_configs` | Payment secrets/configuration — protected, outside Better Auth; do not read, export or change |
+| `public.payment_gateway_state` | Existing payment enablement/provider state — protected, outside Better Auth; do not read or change |
+| `public.plan_catalog` | Mutable FREE/PREMIUM/PRO product terms/prices — HOLD; do not copy live prices/config or infer new pricing |
+| `public.plan_entitlements` | Reseed only three explicitly source-backed pairs; other 29 assignments remain HOLD |
+| `public.platform_settings` | Mutable mixed platform values — HOLD; only exact source-backed keys may be re-created after review |
+| `public.referral_codes` | Demo/user referral attribution — clear old codes; newly generated codes must belong to fresh identities |
+| `public.roles` | Keep enum/table schema; do not retain/reseed old lookup rows without a source consumer; user assignments live in `user_roles` |
+| `public.supabase_system_logs` | Operational diagnostic history — clear old logs after retention/dependency review |
+| `public.system_error_events` | Historical system error records — clear old logs after retention/dependency review |
+| `public.user_roles` | User role assignments — clear all old rows; first new Admin is granted only after fresh owner verification |
+| `public.user_settings` | Per-user preferences — clear all old rows |
+
+This is a conservative source/usage classification, not an executed SQL manifest. The exact live primary keys, columns, nullability, trigger side-effects and retention requirements still need a schema/catalog check for each table at the execution window. The owner has approved the zero-user/zero-demo-data target, but not a bulk operation that treats every row in these 28 tables identically. Protected payment rows and secret-bearing fields remain explicitly out of scope. Rows with no FK must still be considered for reset or retention because absence of a constraint does not imply absence of an account relationship.
+
+
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
 These rows are not included in the proposed keep list yet. Check whether they are immutable system defaults or disposable demo/user-generated content before assigning a final action:
