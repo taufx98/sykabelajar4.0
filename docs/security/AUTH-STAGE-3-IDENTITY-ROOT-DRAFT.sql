@@ -36,10 +36,10 @@ BEGIN
     INTO v_expected_count
   FROM (
     VALUES
-      ('on_auth_user_created', 'public', 'handle_new_auth_user'),
-      ('trg_referral_signup_attribution', 'private', 'capture_signup_referral'),
-      ('trg_referral_email_confirmed', 'private', 'process_referral_email_confirmation')
-  ) AS expected(trigger_name, function_schema, function_name)
+      ('on_auth_user_created', 'public', 'handle_new_auth_user', 5, '', NULL::text),
+      ('trg_referral_signup_attribution', 'private', 'capture_signup_referral', 5, '', NULL::text),
+      ('trg_referral_email_confirmed', 'private', 'process_referral_email_confirmation', 17, '7', '47b9c7fdde03246fdad9e4b9596b48d3')
+  ) AS expected(trigger_name, function_schema, function_name, trigger_type, trigger_attributes, when_expression_md5)
   JOIN pg_catalog.pg_trigger t
     ON t.tgname = expected.trigger_name
   JOIN pg_catalog.pg_proc p
@@ -49,6 +49,10 @@ BEGIN
   WHERE t.tgrelid = 'auth.users'::regclass
     AND NOT t.tgisinternal
     AND t.tgenabled = 'O'
+    AND t.tgtype = expected.trigger_type
+    AND t.tgattr::text = expected.trigger_attributes
+    AND CASE WHEN t.tgqual IS NULL THEN NULL::text ELSE pg_catalog.md5(t.tgqual::text) END
+        IS NOT DISTINCT FROM expected.when_expression_md5
     AND pn.nspname = expected.function_schema
     AND p.proname = expected.function_name;
 
