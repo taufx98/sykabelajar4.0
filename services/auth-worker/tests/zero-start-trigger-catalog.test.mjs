@@ -10,6 +10,10 @@ const zeroStartPlan = readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
   "utf8",
 );
+const organizerMembershipResetDraft = readFileSync(
+  new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
+  "utf8",
+);
 
 test("pinned Production application trigger inventory contains only enabled, non-internal triggers", () => {
   assert.equal(snapshot.project_ref, "mvdczyitbkxkldjughor");
@@ -115,4 +119,34 @@ test("zero-start table order overlays the live organizer role-sync and exam guar
   assert.ok(index("public.comment_reports") < index("public.comments"));
   assert.match(zeroStartPlan, /(?:one|1) owner-membership row/i);
   assert.match(zeroStartPlan, /active non-preview attempts and 2 exam-question link rows/);
+});
+
+test("organizer membership reset draft disables only the pinned guard and restores it before commit", () => {
+  const sql = organizerMembershipResetDraft;
+  const disable = sql.indexOf("DISABLE TRIGGER trg_guard_organizer_member_governance");
+  const deletion = sql.indexOf("DELETE FROM public.organizer_members;");
+  const enable = sql.indexOf("ENABLE TRIGGER trg_guard_organizer_member_governance");
+  const commit = sql.lastIndexOf("COMMIT;");
+
+  assert.ok(sql.trimStart().startsWith("-- DRAFT ONLY"));
+  assert.ok(sql.includes("BEGIN;") && commit > 0);
+  assert.ok(disable > 0 && deletion > disable && enable > deletion && commit > enable);
+  assert.equal((sql.match(/DISABLE TRIGGER/g) || []).length, 1);
+  assert.equal((sql.match(/ENABLE TRIGGER/g) || []).length, 1);
+  assert.match(sql, /LOCK TABLE public\.organizer_members, public\.profiles, public\.user_roles\s+IN ACCESS EXCLUSIVE MODE/);
+  assert.match(sql, /current_user <> 'postgres'/);
+  assert.match(sql, /v_row_count <> 2 OR v_owner_count <> 1/);
+  assert.match(sql, /v_organizer_profile_count <> 0/);
+  assert.match(sql, /v_guard_type IS DISTINCT FROM 31/);
+  assert.match(sql, /v_sync_type IS DISTINCT FROM 29/);
+  assert.match(sql, /v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0'/);
+  assert.match(sql, /v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce'/);
+  assert.match(sql, /IF v_guard_enabled IS DISTINCT FROM 'O'/);
+  assert.match(sql, /IF v_sync_enabled IS DISTINCT FROM 'O'/);
+  assert.doesNotMatch(sql, /DELETE\s+FROM\s+auth\./i);
+  assert.doesNotMatch(sql, /TRUNCATE|DROP SCHEMA|session_replication_role/i);
+  assert.ok(sql.indexOf("DISABLE TRIGGER trg_guard_organizer_member_governance") <
+    sql.indexOf("DELETE FROM public.organizer_members;"));
+  assert.ok(sql.indexOf("DELETE FROM public.organizer_members;") <
+    sql.indexOf("ENABLE TRIGGER trg_guard_organizer_member_governance"));
 });
