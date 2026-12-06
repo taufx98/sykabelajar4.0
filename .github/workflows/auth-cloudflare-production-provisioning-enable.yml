@@ -374,8 +374,9 @@ jobs:
             (SELECT COUNT(*) FROM \"verification\") AS verifications,
             (SELECT COUNT(*) FROM oauthAccessToken) AS access_tokens,
             (SELECT COUNT(*) FROM oauthRefreshToken) AS refresh_tokens,
-            (SELECT COUNT(*) FROM auth_email_provider_accounts WHERE provider='sendpulse' AND enabled=1 AND credentials_ciphertext IS NOT NULL AND length(trim(credentials_ciphertext))>0) AS active_sendpulse,
+            (SELECT COUNT(*) FROM auth_email_provider_accounts WHERE id='production-sendpulse-primary' AND provider='sendpulse' AND enabled=1 AND credentials_ciphertext IS NOT NULL AND length(trim(credentials_ciphertext))>0) AS active_sendpulse,
             (SELECT COUNT(*) FROM auth_email_provider_accounts WHERE enabled=1) AS active_providers,
+            (SELECT COUNT(*) FROM auth_email_provider_accounts WHERE id='production-sendpulse-primary' AND provider='sendpulse' AND enabled=1 AND quota_hour_limit=50 AND quota_day_limit=400 AND quota_month_limit=12000) AS active_sendpulse_free_quota,
             (SELECT COUNT(*) FROM auth_worker_internal_config WHERE key='production_email_bootstrap' AND value='consumed') AS sendpulse_bootstrap_consumed,
             (SELECT COUNT(*) FROM auth_worker_internal_config WHERE key='production_first_account_bootstrap') AS first_account_marker,
             (SELECT email_verification_required FROM auth_runtime_settings WHERE id=1) AS email_verification_required,
@@ -399,10 +400,11 @@ jobs:
           if(Number(s.migration_count)!==11 ||
              Number(s.active_sendpulse)!==1 ||
              Number(s.active_providers)!==1 ||
+             Number(s.active_sendpulse_free_quota)!==1 ||
              Number(s.sendpulse_bootstrap_consumed)!==1 ||
              Number(s.email_verification_required)!==1 ||
-             Number(s.auto_failover_enabled)!==1) {
-            throw new Error("Production D1 does not meet the reviewed SendPulse/verification/0000-0010 preconditions.");
+             Number(s.auto_failover_enabled)!==0) {
+            throw new Error("Production D1 does not meet the reviewed SendPulse SMTP Free, no-failover, verification and 0000-0010 preconditions.");
           }
           writeFileSync(root+"/production-provisioning-d1-summary.json",JSON.stringify(s));
           const providerRows=walk(JSON.parse(read(root+"/production-provisioning-provider-before.json","utf8")))
@@ -413,7 +415,7 @@ jobs:
           }
           writeFileSync(root+"/production-provisioning-provider-before-normalized.json",JSON.stringify(providerRows));
           writeFileSync(root+"/production-provisioning-provider-before.sha256",sha256Hex(JSON.stringify(providerRows)));
-          console.log("PASS: Production D1 is still identity-empty; one active encrypted SendPulse account, mandatory verification and default failover are present.");
+          console.log("PASS: Production D1 is identity-empty; the pinned encrypted SendPulse SMTP Free route has exact quotas, mandatory verification and failover is disabled.");
           NODE
 
           node --input-type=module <<'NODE'
