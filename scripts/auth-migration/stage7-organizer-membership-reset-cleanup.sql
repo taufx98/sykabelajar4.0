@@ -39,13 +39,16 @@ BEGIN
 END;
 $stage7_cleanup_preflight$;
 
-DELETE FROM public.organizers
-WHERE id = '00000000-0000-4000-8000-00000000a710'::uuid
-  AND slug = 'stage7-disposable-owner-reset';
 DO $stage7_workspace_deleted$
+DECLARE
+  v_deleted integer;
 BEGIN
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'STAGE7_DISPOSABLE_CLEANUP_WORKSPACE_NOT_FOUND';
+  DELETE FROM public.organizers
+  WHERE id = '00000000-0000-4000-8000-00000000a710'::uuid
+    AND slug = 'stage7-disposable-owner-reset';
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  IF v_deleted <> 1 THEN
+    RAISE EXCEPTION 'STAGE7_DISPOSABLE_CLEANUP_WORKSPACE_ROW_COUNT: %', v_deleted;
   END IF;
 END;
 $stage7_workspace_deleted$;
