@@ -201,7 +201,7 @@ async function requireActiveAdmin(request: Request, env: AuthWorkerEnv): Promise
 
 const PROVIDERS = ["sendpulse", "brevo", "mailjet", "mailtrap", "resend", "custom_http"] as const;
 const DEFAULT_QUOTAS: Record<EmailProvider, { hour: number; day: number; month: number }> = {
-  sendpulse: { hour: 50, day: 400, month: 0 },
+  sendpulse: { hour: 50, day: 400, month: 12000 },
   brevo: { hour: 0, day: 300, month: 0 },
   mailjet: { hour: 0, day: 200, month: 6000 },
   mailtrap: { hour: 0, day: 150, month: 4000 },
