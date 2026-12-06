@@ -116,6 +116,9 @@ function hasRequiredProviderCredentials(provider: EmailProvider, credentials: Re
  */
 export async function isAuthEmailVerificationConfigured(env: AuthWorkerEnv): Promise<boolean> {
   const providerMode = (env.AUTH_EMAIL_PROVIDER ?? "webhook").trim().toLowerCase();
+  // Production must never escape the pinned SendPulse Free quota path via a
+  // separately configured webhook or other external delivery integration.
+  if (isProductionEmailEnvironment(env) && providerMode !== "managed") return false;
   if (providerMode === "webhook") return isEmailDeliveryConfigured(env);
   if (providerMode !== "managed") return false;
   if (!env.AUTH_EMAIL_ENCRYPTION_KEY || env.AUTH_EMAIL_ENCRYPTION_KEY.length < 32) return false;
@@ -269,6 +272,9 @@ export async function sendAuthEmail(
   message: AuthEmailMessage,
 ): Promise<void> {
   const providerMode = (env.AUTH_EMAIL_PROVIDER ?? "webhook").trim().toLowerCase();
+  if (isProductionEmailEnvironment(env) && providerMode !== "managed") {
+    throw new Error("AUTH_EMAIL_PRODUCTION_PROVIDER_MODE_INVALID");
+  }
   if (providerMode === "managed") return sendManagedEmail(env, message);
   if (providerMode !== "webhook") throw new Error("AUTH_EMAIL_PROVIDER_UNSUPPORTED");
   await deliverAuthEmail(env, message);
