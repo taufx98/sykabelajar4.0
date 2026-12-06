@@ -30,6 +30,44 @@ test("pinned Production application trigger inventory contains only enabled, non
   ));
 });
 
+
+test("organizer membership relation pins all three non-internal triggers", () => {
+  const organizer = snapshot.triggers
+    .filter((trigger) => trigger.table_name === "organizer_members")
+    .map((trigger) => ({
+      name: trigger.trigger_name,
+      type: trigger.trigger_type,
+      enabled: trigger.enabled_mode,
+      function: trigger.function_name,
+      md5: trigger.function_definition_md5,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  assert.deepEqual(organizer, [
+    {
+      name: "trg_guard_organizer_member_governance",
+      type: 31,
+      enabled: "origin",
+      function: "guard_organizer_member_governance",
+      md5: "59526e1e7353e7ba53d698889f811da0",
+    },
+    {
+      name: "trg_organizer_members_updated_at",
+      type: 19,
+      enabled: "origin",
+      function: "set_updated_at",
+      md5: "42a4d011b7ede419d85ec8d8fa0b14b3",
+    },
+    {
+      name: "trg_sync_organizer_member_user_role",
+      type: 29,
+      enabled: "origin",
+      function: "sync_organizer_member_user_role",
+      md5: "158df34eab77fb74def3c1195d0d52ce",
+    },
+  ]);
+});
+
 test("the four DELETE triggers and their exact functions are pinned", () => {
   const deletes = snapshot.triggers
     .filter((trigger) => trigger.fires_on_delete)
@@ -139,8 +177,13 @@ test("organizer membership reset draft disables only the pinned guard and restor
   assert.match(sql, /current_user <> 'postgres'/);
   assert.match(sql, /v_row_count <> 2 OR v_owner_count <> 1/);
   assert.match(sql, /v_organizer_profile_count <> 0/);
+  assert.match(sql, /v_trigger_count <> 3/);
   assert.match(sql, /v_guard_type IS DISTINCT FROM 31/);
   assert.match(sql, /v_sync_type IS DISTINCT FROM 29/);
+  assert.match(sql, /v_updated_at_type IS DISTINCT FROM 19/);
+  assert.match(sql, /v_updated_at_function IS DISTINCT FROM 'public\\.set_updated_at\\(\\)'::regprocedure/);
+  assert.match(sql, /v_updated_at_hash IS DISTINCT FROM '42a4d011b7ede419d85ec8d8fa0b14b3'/);
+  assert.match(sql, /ORGANIZER_ZERO_START_UPDATED_AT_TRIGGER_CHANGED/);
   assert.match(sql, /v_guard_function IS DISTINCT FROM 'private\.guard_organizer_member_governance\(\)'::regprocedure/);
   assert.match(sql, /v_sync_function IS DISTINCT FROM 'private\.sync_organizer_member_user_role\(\)'::regprocedure/);
   assert.match(sql, /v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0'/);
