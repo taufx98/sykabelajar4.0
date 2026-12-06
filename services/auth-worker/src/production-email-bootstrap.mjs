@@ -230,6 +230,12 @@ export async function handleProductionEmailBootstrap(request, env, dependencies 
       ? /** @type {{code?: unknown}} */ (error)
       : {};
     const code = typeof structuredError.code === "string" ? structuredError.code : "";
+    if (code === "EMAIL_PROVIDER_FREE_TIER_REQUIRED") {
+      return json({ ok: false, error: "SENDPULSE_SMTP_FREE_PLAN_REQUIRED" }, 422);
+    }
+    if (code === "EMAIL_PROVIDER_QUOTA_REACHED") {
+      return json({ ok: false, error: "SENDPULSE_SMTP_FREE_QUOTA_EXHAUSTED" }, 429);
+    }
     const status = code === "EMAIL_PROVIDER_CREDENTIAL_REJECTED" ? 422 : 503;
     return json({
       ok: false,
