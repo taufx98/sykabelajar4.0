@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const snapshot = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
+  "utf8",
+));
+const zeroStartPlan = readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
+  "utf8",
+);
+const organizerMembershipResetDraft = readFileSync(
+  new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
+  "utf8",
+);
+
+test("pinned Production application trigger inventory contains only enabled, non-internal triggers", () => {
+  assert.equal(snapshot.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(snapshot.snapshot_date, "2026-12-06");
+  assert.equal(snapshot.trigger_count, 63);
+  assert.equal(snapshot.delete_trigger_count, 4);
+  assert.equal(snapshot.triggers.length, 63);
+  assert.ok(snapshot.triggers.every((trigger) =>
+    trigger.is_internal === false && trigger.enabled_mode === "origin"
+  ));
+  assert.ok(snapshot.triggers.every((trigger) =>
+    typeof trigger.function_definition_md5 === "string" &&
+    /^[a-f0-9]{32}$/.test(trigger.function_definition_md5)
+  ));
+});
+
+test("the four DELETE triggers and their exact functions are pinned", () => {
+  const deletes = snapshot.triggers
+    .filter((trigger) => trigger.fires_on_delete)
+    .map((trigger) => ({
+      table: trigger.table_name,
+      name: trigger.trigger_name,
+      function: trigger.function_name,
+      md5: trigger.function_definition_md5,
+      type: trigger.trigger_type,
+    }))
+    .sort((a, b) => a.table.localeCompare(b.table) || a.name.localeCompare(b.name));
+
+  assert.deepEqual(deletes, [
+    {
+      table: "organizer_members",
+      name: "trg_guard_organizer_member_governance",
+      function: "guard_organizer_member_governance",
+      md5: "59526e1e7353e7ba53d698889f811da0",
+      type: 31,
+    },
+    {
+      table: "organizer_members",
+      name: "trg_sync_organizer_member_user_role",
+      function: "sync_organizer_member_user_role",
+      md5: "158df34eab77fb74def3c1195d0d52ce",
+      type: 29,
+    },
+    {
+      table: "question_options",
+      name: "protect_question_options_during_linear_exam",
+      function: "prevent_option_mutation_during_exam",
+      md5: "4e6d1a46cd4e6df0de7b331951261799",
+      type: 31,
+    },
+    {
+      table: "questions",
+      name: "protect_question_during_linear_exam",
+      function: "prevent_question_mutation_during_exam",
+      md5: "966a2a4887406d3da30d6c3100bcce78",
+      type: 27,
+    },
+  ]);
+});
+
+test("organizer membership role-sync and active-exam guards remain part of zero-start reset ordering", () => {
+  const byName = new Map(snapshot.triggers.map((trigger) => [trigger.trigger_name, trigger]));
+  const governance = byName.get("trg_guard_organizer_member_governance");
+  const roleSync = byName.get("trg_sync_organizer_member_user_role");
+  const optionGuard = byName.get("protect_question_options_during_linear_exam");
+  const questionGuard = byName.get("protect_question_during_linear_exam");
+
+  assert.match(governance.trigger_definition, /BEFORE INSERT OR DELETE OR UPDATE ON organizer_members/);
+  assert.match(roleSync.trigger_definition, /AFTER INSERT OR DELETE OR UPDATE ON organizer_members/);
+  assert.match(optionGuard.trigger_definition, /BEFORE INSERT OR DELETE OR UPDATE ON question_options/);
+  assert.match(questionGuard.trigger_definition, /BEFORE DELETE OR UPDATE ON questions/);
+});
+
+test("zero-start table order overlays the live organizer role-sync and exam guards", () => {
+  const outsideHeading = zeroStartPlan.indexOf("### 3.3 Hold for classification");
+  const outsideTable = zeroStartPlan.indexOf("| Table | Initial disposition | Evidence / guardrail |", outsideHeading);
+  const outsideEnd = zeroStartPlan.indexOf("\n\nThe live `public.home_slides` table", outsideTable);
+  assert.ok(outsideHeading >= 0 && outsideTable > outsideHeading && outsideEnd > outsideTable);
+  const outsideRows = zeroStartPlan.slice(outsideTable, outsideEnd)
+    .split("\n").filter((line) => /^\| `(?:public|private)\./.test(line));
+  assert.equal(outsideRows.length, 23, "all and only the 23 tables outside the Auth-linked closure must be dispositioned");
+  assert.ok(!outsideRows.some((line) => line.includes("public.home_slides")));
+  assert.match(zeroStartPlan, /public.home_slides.*auth\.users/);
+  const orderStart = zeroStartPlan.indexOf("public.xp_ledger");
+  const orderEnd = zeroStartPlan.indexOf("\n\x60\x60\x60", orderStart);
+  assert.ok(orderStart >= 0 && orderEnd > orderStart, "the pinned child-first table order must exist");
+  const order = zeroStartPlan.slice(orderStart, orderEnd).split("\n").map((line) => line.trim()).filter(Boolean);
+  assert.equal(order.length, 102, "all tables in the Auth-linked dependency closure must be listed once");
+  const index = (table) => order.indexOf(table);
+  for (const table of [
+    "public.organizer_members", "public.user_roles", "public.profiles",
+    "public.attempts", "public.exam_attempt_questions", "public.question_options",
+    "public.questions", "public.comment_likes", "public.comment_reports", "public.comments",
+  ]) {
+    assert.notEqual(index(table), -1, table + " must be in the child-first plan");
+  }
+  assert.ok(index("public.profiles") < index("public.organizer_members"));
+  assert.ok(index("public.organizer_members") < index("public.user_roles"));
+  assert.ok(index("public.exam_attempt_questions") < index("public.attempts"));
+  assert.ok(index("public.attempts") < index("public.question_options"));
+  assert.ok(index("public.question_options") < index("public.questions"));
+  assert.ok(index("public.comment_likes") < index("public.comments"));
+  assert.ok(index("public.comment_reports") < index("public.comments"));
+  assert.match(zeroStartPlan, /(?:one|1) owner-membership row/i);
+  assert.match(zeroStartPlan, /owner identity alone does not bypass this guard/i);
+  assert.match(organizerMembershipResetDraft, /auth\.uid\(\) equal to the owner UUID does NOT bypass that DELETE branch/);
+  assert.match(zeroStartPlan, /active non-preview attempts and 2 exam-question link rows/);
+});
+
+test("organizer membership reset draft disables only the pinned guard and restores it before commit", () => {
+  const sql = organizerMembershipResetDraft;
+  const disable = sql.indexOf("DISABLE TRIGGER trg_guard_organizer_member_governance");
+  const deletion = sql.indexOf("DELETE FROM public.organizer_members;");
+  const enable = sql.indexOf("ENABLE TRIGGER trg_guard_organizer_member_governance");
+  const commit = sql.lastIndexOf("COMMIT;");
+
+  assert.ok(sql.trimStart().startsWith("-- DRAFT ONLY"));
+  assert.ok(sql.includes("BEGIN;") && commit > 0);
+  assert.ok(disable > 0 && deletion > disable && enable > deletion && commit > enable);
+  assert.equal((sql.match(/DISABLE TRIGGER/g) || []).length, 1);
+  assert.equal((sql.match(/ENABLE TRIGGER/g) || []).length, 1);
+  assert.match(sql, /LOCK TABLE public\.organizer_members, public\.profiles, public\.user_roles\s+IN ACCESS EXCLUSIVE MODE/);
+  assert.match(sql, /current_user <> 'postgres'/);
+  assert.match(sql, /v_row_count <> 2 OR v_owner_count <> 1/);
+  assert.match(sql, /v_organizer_profile_count <> 0/);
+  assert.match(sql, /v_guard_type IS DISTINCT FROM 31/);
+  assert.match(sql, /v_sync_type IS DISTINCT FROM 29/);
+  assert.match(sql, /v_guard_function IS DISTINCT FROM 'private\.guard_organizer_member_governance\(\)'::regprocedure/);
+  assert.match(sql, /v_sync_function IS DISTINCT FROM 'private\.sync_organizer_member_user_role\(\)'::regprocedure/);
+  assert.match(sql, /v_guard_hash IS DISTINCT FROM '59526e1e7353e7ba53d698889f811da0'/);
+  assert.match(sql, /v_sync_hash IS DISTINCT FROM '158df34eab77fb74def3c1195d0d52ce'/);
+  assert.match(sql, /IF v_guard_enabled IS DISTINCT FROM 'O'/);
+  assert.match(sql, /IF v_sync_enabled IS DISTINCT FROM 'O'/);
+  assert.doesNotMatch(sql, /DELETE\s+FROM\s+auth\./i);
+  assert.doesNotMatch(sql, /TRUNCATE|DROP SCHEMA|session_replication_role/i);
+  assert.ok(sql.indexOf("DISABLE TRIGGER trg_guard_organizer_member_governance") <
+    sql.indexOf("DELETE FROM public.organizer_members;"));
+  assert.ok(sql.indexOf("DELETE FROM public.organizer_members;") <
+    sql.indexOf("ENABLE TRIGGER trg_guard_organizer_member_governance"));
+});
+
+
