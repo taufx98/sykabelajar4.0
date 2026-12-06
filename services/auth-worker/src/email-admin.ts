@@ -205,7 +205,7 @@ const PRODUCTION_AUTH_ORIGIN = "https://auth-prod.sykabelajar.my.id";
 const PRODUCTION_SUPABASE_ORIGIN = "https://mvdczyitbkxkldjughor.supabase.co";
 
 function isProductionEmailEnvironment(env: AuthWorkerEnv): boolean {
-  return env.SUPABASE_PROVISIONING_ENV === "production";
+  return env.SUPABASE_PROVISIONING_ENV === "production" || env.BETTER_AUTH_URL === PRODUCTION_AUTH_ORIGIN;
 }
 
 function isPinnedProductionEmailEnvironment(env: AuthWorkerEnv): boolean {
