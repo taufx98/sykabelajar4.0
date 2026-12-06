@@ -36,7 +36,7 @@ export function validateCatalog(snapshot) {
     [a.source_schema, a.source_table, a.name].join(".")
       .localeCompare([b.source_schema, b.source_table, b.name].join(".")),
   );
-  if (snapshot.project_ref) {
+  if (Object.hasOwn(snapshot, "project_ref")) {
     if (snapshot.project_ref !== PRODUCTION_PROJECT_REF) {
       throw new Error("Production FK snapshot must target " + PRODUCTION_PROJECT_REF);
     }
@@ -80,6 +80,14 @@ export function validateCatalog(snapshot) {
   }
 
   return records;
+}
+
+/** Reject synthetic or unpinned snapshots from the SQL-generating CLI. */
+export function validateProductionCatalog(snapshot) {
+  if (snapshot?.project_ref !== PRODUCTION_PROJECT_REF) {
+    throw new Error("SQL generation requires a catalog explicitly pinned to Production DB2 " + PRODUCTION_PROJECT_REF);
+  }
+  return validateCatalog(snapshot);
 }
 
 function temporaryName(fk, index) {
@@ -412,6 +420,7 @@ async function main() {
   }
 
   const snapshot = JSON.parse(readFileSync(catalogPath, "utf8"));
+  validateProductionCatalog(snapshot);
   const plan = generatePlan(snapshot);
   mkdirSync(outDir, { recursive: true });
   for (const [filename, sql] of Object.entries(plan)) {
