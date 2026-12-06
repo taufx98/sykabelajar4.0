@@ -22,6 +22,10 @@ const organizerResetPostflightSql = readFileSync(
   new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql", import.meta.url),
   "utf8",
 );
+const organizerResetCleanupSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-organizer-membership-reset-cleanup.sql", import.meta.url),
+  "utf8",
+);
 const baselineWorkflow = readFileSync(
   new URL("../../../.github/workflows/auth-schema-baseline.yml", import.meta.url),
   "utf8",
@@ -213,19 +217,23 @@ test("organizer membership reset draft disables only the pinned guard and restor
 
 
 
-test("disposable runtime rehearsal proves the owner guard and resets only synthetic membership rows", () => {
+test("pre-Stage-3 disposable rehearsal uses synthetic legacy Auth rows and removes them afterwards", () => {
   assert.ok(organizerResetFixtureSql.startsWith("\\set ON_ERROR_STOP on"));
-  assert.ok(organizerResetFixtureSql.includes("public.better_auth_provision_user("));
-  assert.ok(organizerResetFixtureSql.includes("SET LOCAL ROLE service_role;"));
-  assert.ok(organizerResetFixtureSql.includes("RESET ROLE;"));
+  assert.ok(organizerResetFixtureSql.includes("INSERT INTO auth.users"));
+  assert.ok(organizerResetFixtureSql.includes("INSERT INTO auth.identities"));
+  assert.ok(organizerResetFixtureSql.includes("on_auth_user_created"));
+  assert.ok(organizerResetFixtureSql.includes("stage7-reset-owner@example.test"));
+  assert.ok(organizerResetFixtureSql.includes("stage7-reset-member@example.test"));
   assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a701'::uuid"));
   assert.ok(organizerResetFixtureSql.includes("'00000000-0000-4000-8000-00000000a702'::uuid"));
+  assert.match(organizerResetFixtureSql, /STAGE7_DISPOSABLE_AUTH_USERS_NOT_EMPTY/);
   assert.match(organizerResetFixtureSql, /STAGE7_DISPOSABLE_ORGANIZER_MEMBERS_NOT_EMPTY/);
   assert.match(organizerResetFixtureSql, /OWNER_MEMBERSHIP_PROTECTED/);
   assert.match(organizerResetFixtureSql, /STAGE7_OWNER_DELETE_GUARD_DID_NOT_BLOCK/);
   assert.match(organizerResetFixtureSql, /COMMIT;/);
-  assert.ok(!organizerResetFixtureSql.includes("INSERT INTO auth.users"));
+  assert.doesNotMatch(organizerResetFixtureSql, /private\\.app_users|better_auth_provision_user|SET LOCAL ROLE service_role/i);
 
+  assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_AUTH_FIXTURE_USERS_MISSING/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_MEMBERSHIPS_REMAIN/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ORGANIZER_ROLE_STILL_ACTIVE/);
   assert.match(organizerResetPostflightSql, /v_count <> 3/);
@@ -233,11 +241,25 @@ test("disposable runtime rehearsal proves the owner guard and resets only synthe
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_ROLE_SYNC_TRIGGER_CHANGED/);
   assert.match(organizerResetPostflightSql, /STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED/);
 
+  assert.ok(organizerResetCleanupSql.startsWith("\\set ON_ERROR_STOP on"));
+  assert.match(organizerResetCleanupSql, /DELETE FROM public\\.organizers/);
+  assert.match(organizerResetCleanupSql, /DELETE FROM auth\\.users/);
+  assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_IDENTITIES_REMAIN/);
+  assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_PROFILES_REMAIN/);
+  assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_ROLES_REMAIN/);
+  assert.match(organizerResetCleanupSql, /STAGE7_DISPOSABLE_CLEANUP_SETTINGS_REMAIN/);
+
   assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-fixture.sql"));
   assert.ok(baselineWorkflow.includes("AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"));
   assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-postflight.sql"));
+  assert.ok(baselineWorkflow.includes("stage7-organizer-membership-reset-cleanup.sql"));
   assert.ok(
-    baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal") <
+    baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal on the pre-Stage-3 disposable schema") <
+    baselineWorkflow.indexOf("Apply Better Auth Stage 3 identity-root draft to disposable restore only"),
+    "the legacy Auth user fixture/reset/cleanup must run before the Stage 3 identity-root migration",
+  );
+  assert.ok(
+    baselineWorkflow.indexOf("Run Stage 7 organizer membership runtime rehearsal on the pre-Stage-3 disposable schema") <
     baselineWorkflow.indexOf("Stop disposable local Supabase"),
     "the synthetic runtime rehearsal must execute before the disposable project is stopped",
   );
