@@ -83,6 +83,8 @@ assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.fo
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], source_columns: ["user_id", "other_id"] }] }), /exactly one source column/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], target_table: "profiles" }] }), /does not reference auth.users/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], on_delete: "UNKNOWN" }] }), /unsupported ON DELETE/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: "wrong-production-project" }), /must target mvdczyitbkxkldjughor/);
+assert.throws(() => validateCatalog({ ...fixture, project_ref: "mvdczyitbkxkldjughor" }), /Expected 69 production FK records/);
 assert.throws(() => validateCatalog({ ...fixture, foreign_keys: [{ ...fixture.foreign_keys[0], validated: false }] }), /validated, non-deferrable/);
 
 console.log("Identity FK plan generator contract passed: 69 live constraints, zero-start identity/FK guards, exact delete semantics, three gated FK phases, no DB execution.");
