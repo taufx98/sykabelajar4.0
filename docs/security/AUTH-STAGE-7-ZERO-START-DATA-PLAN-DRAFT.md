@@ -306,18 +306,40 @@ This is a conservative source/usage classification, not an executed SQL manifest
 
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
-These rows are not included in the proposed keep list yet. Check whether they are immutable system defaults or disposable demo/user-generated content before assigning a final action:
+The following 23 application tables are outside the 102-table dependency closure reachable from the 62 direct Auth-FK source tables. They still need an explicit row disposition; being outside the Auth FK graph does not imply that their rows should be copied or that they are disposable.
 
-- `public.home_slides`
-- `public.academic_seasons`
-- `public.commerce_products`
-- `public.commerce_product_benefits`
-- `public.daily_tasks`
-- `public.schools`
-- `public.shop_voucher_definitions`
-- `public.shop_promo_banners`
+| Table | Initial disposition | Evidence / guardrail |
+|---|---|---|
+| `public.academic_seasons` | **HOLD / new-site reference data** | Time-bound season selected by grading/XP logic; no canonical default season seed was identified. Recreate only a new-site season with owner-approved dates; never copy the old period row. |
+| `public.achievements` | **HOLD / source consumer unresolved** | No canonical seed or current row consumer was established in this pass. Keep schema; do not copy live rows until its exact use is mapped. |
+| `public.ad_banner_settings` | **PROTECTED / outside Better Auth** | Advertising settings and pricing; do not read, export, reseed or change during auth work. |
+| `public.commerce_products` | **HOLD / shop catalog** | Admin-managed catalog, not an immutable auth default; don't copy live product/pricing rows. |
+| `public.commerce_product_benefits` | **HOLD / shop catalog** | Mutable product benefit rows; preserve no live values as an auth seed. |
+| `public.daily_checkin_events` | **HOLD / event configuration** | Admin-managed date-range event and presentation settings consumed by check-in logic; no canonical active event seed. Create new events only through the app after fresh start. |
+| `public.daily_checkin_overrides` | **HOLD / mutable reward configuration** | Admin-managed reward overrides; no old override or reward payload should carry over automatically. |
+| `public.daily_tasks` | **HOLD / Admin-authored task catalog** | Admin page supports create/update/delete and no canonical seed was identified; don't copy demo task content or activate it by accident. |
+| `public.feature_flags` | **NO DEFAULT ROWS** | Admin-controlled runtime toggles; schema default is disabled. Recreate only later when a source-controlled flag contract exists. |
+| `public.follows` | **CLEAR old user-generated rows** | Social relationship edges without a direct Auth FK; none of the old demo follow graph is imported into new identities. |
+| `public.global_settings` | **HOLD / classify exact keys** | Mixed config and volatile RPC-health state; do not blanket-retain. Recreate only stable source-backed keys; exclude old diagnostic/circuit state. |
+| `public.home_slides` | **HOLD / presentation content** | Admin-editable slides and nullable creator attribution; no live row copy by default. New slides are content setup after migration. |
+| `public.job_runs` | **CLEAR old execution history** | Operational job history, not Better Auth identity or required app defaults; preserve schema only. |
+| `public.notification_settings` | **RECREATE singleton from schema defaults only** | Stable `id=true` singleton and six TRUE column defaults were verified, but add a source-controlled seed and verify disposable restore before reseed; never copy live settings values. |
+| `public.organizer_payment_field_settings` | **PROTECTED / outside Better Auth** | Checkout field configuration; do not inspect or modify in the auth workstream. |
+| `public.organizer_payment_methods` | **PROTECTED / outside Better Auth** | Used by manual/gateway checkout and may contain payment destination details. Do not read, export, reseed or change these rows in the auth workstream. |
+| `public.plan_catalog` | **HOLD / new-site plan terms required** | FREE/PREMIUM/PRO are supported codes, not canonical prices/terms. Don't copy old prices, discounts or JSON config. |
+| `public.plan_entitlements` | **PARTIAL RESEED / remaining rows HOLD** | Only three explicit migration seed pairs are source-backed; the other 29 rows need a source manifest/owner decision. Don't blanket-retain current entitlement payloads. |
+| `public.platform_settings` | **HOLD / exact-key review** | Mutable platform values with sample-looking defaults; don't copy bank/WhatsApp/chat values as Production configuration. |
+| `public.roles` | **KEEP SCHEMA / NO LEGACY USER ASSIGNMENTS** | The business role enum/table definitions remain; per-user role assignments in `user_roles` are cleared. This lookup table has no verified need for old row data. |
+| `public.schools` | **HOLD / reference catalog** | Referenced by new profiles/participants but no source-controlled default list was found; current snapshot has zero rows. Populate only through a separately reviewed new-site school catalog. |
+| `public.shop_promo_banner_events` | **CLEAR historical event rows** | Impression/interaction telemetry for Admin-managed shop banners; not a required system default. |
+| `public.shop_promo_banners` | **HOLD / Admin-authored content** | Presentation/marketing content, not an auth default. Do not copy old campaign banners into the new baseline without a new-site content decision. |
+| `public.supabase_system_logs` | **CLEAR old diagnostic rows** | Operational/system log data; retain table/schema, not historical log rows. |
 
-Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The reviewed allowlist must identify exact stable keys/IDs and source-of-truth files. The table schema remains regardless of whether its rows are retained.
+This resolves the initial table-level disposition for all 23 tables outside the Auth-linked closure. **HOLD** and **PROTECTED** are deliberate blockers, not permission to keep live rows: payment settings/methods and secret-bearing configuration remain untouched; mutable catalogs/content remain empty or unrecreated until a separately reviewed new-site seed exists. Only the explicitly labelled old event/log/follow rows are candidates for clearing after live trigger/retention preflight. This document still does not generate or authorize any DML.
+
+The 102-table Auth-linked closure and the 23 outside-closure tables together cover the live 125-table `public`/`private` inventory. The 28-table no-application-FK inventory in §3.2G is an overlapping structural view, not an extra set of tables.
+
+Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The final execution manifest still needs exact row selectors/source seeds and a fresh schema/trigger catalog. The table schema remains regardless of whether its rows are retained.
 
 ### 3.2F Live dependency-closure and cyclic-table audit — 6 December 2026
 
