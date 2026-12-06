@@ -2,7 +2,7 @@
 
 Date: 6 December 2026  
 Target: Production Supabase DB2 `mvdczyitbkxkldjughor`  
-Status: **READ-ONLY INVENTORY COMPLETE; PRESERVATION ALLOWLIST AND EXECUTION APPROVAL PENDING. DO NOT EXECUTE.**
+Status: **OWNER APPROVED FRESH-START GOAL AND FREE-ONLY INFRASTRUCTURE (6 DECEMBER 2026); EXACT ROW MANIFEST AND PRODUCTION EXECUTION APPROVAL STILL PENDING. DO NOT EXECUTE.**
 
 This document translates the owner-approved fresh-start directive into a reviewable table/data boundary. It is a planning and metadata record only. It contains no executable cleanup SQL and does not authorize Production DDL, DML, Auth API deletion, Worker deployment, secret changes, DNS changes or frontend routing.
 
@@ -13,6 +13,7 @@ This document translates the owner-approved fresh-start directive into a reviewa
 - Preserve the reviewed application schema and explicitly approved system/configuration setup only.
 - Do not delete schema objects or platform services as a shortcut. Do not run a broad `TRUNCATE ... CASCADE`, `DROP SCHEMA`, or an unreviewed bulk delete.
 - No account/application-data backup, restore or checksum is a prerequisite. Disposable PostgreSQL acceptance remains schema/catalog-only.
+- Owner decision on 6 December 2026: start with zero legacy/demo accounts and zero old user-linked application data; use free service tiers only; do not activate paid plans, add-ons, usage overages or paid alternatives. When a free quota is reached, reject/defer work until the quota resets or reduce usage; never auto-upgrade.
 - All Production execution remains blocked until the table-scoped preservation list, dependency plan, zero-state assertions and exact operations have been reviewed and explicitly approved.
 
 ## 2. Read-only Production metadata snapshot
@@ -235,7 +236,33 @@ The confirmed source paths are:
 - `src/services/commerce.service.ts` and `src/pages/AdminPlanUsagePage.tsx` — supported plan codes and Admin-editable catalog/entitlement behavior.
 - `src/pages/AdminOperationsPage.tsx` and `src/pages/AdminSocialNotificationSettingsPage.tsx` — editable feature flags and notification singleton.
 
-No live settings payload, plan price/limit, badge description or payment secret was used to create this classification. The full zero-start manifest remains **DRAFT / NO-GO** until the owner approves the exact row reset and source-default reseed plan. No DDL/DML, Auth Admin deletion, provisioning or cutover occurred; the Stage 7 checklist percentage remains unchanged.
+No live settings payload, plan price/limit, badge description or payment secret was used to create this classification. The owner has now approved the fresh-start target and free-only infrastructure constraint; the exact row manifest and Production execution approval remain **DRAFT / NO-GO**. No DDL/DML, Auth Admin deletion, provisioning or cutover occurred; the Stage 7 checklist percentage remains unchanged.
+
+### 3.2E Owner decision and free-tier constraints — 6 December 2026
+
+The owner explicitly accepted the **fresh zero-start direction** and the **free-only/no-new-service-cost requirement** on 6 December 2026. This approves the target state and constrains the implementation; it is not permission to run a broad Production DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover immediately. The exact table/row manifest, dependency order, live execution-window preflight and exact Production operation must be reviewed before execution.
+
+| Service | Current verified tier / free boundary | Implementation rule |
+|---|---|---|
+| Supabase organization `sykabelajar` | Verified through the connected Supabase organization record as `free / tier_free`; Production DB2 and staging are the two existing active projects | Keep both projects on Free. Do not create another project or upgrade. Free projects can pause after inactivity; plan around the inactivity policy rather than paying to prevent it |
+| GitHub Actions | Repository `taufx98/sykabelajar4.0` is public | Use standard GitHub-hosted runners only; no larger runners or paid private-runner services |
+| Cloudflare Workers / Pages / D1 | Account billing tier is not exposed to the connected repository/database tools; target must remain Workers Free and Pages Free | Do not upgrade or add paid bindings. Workers Free has 100,000 requests/day and 10 ms CPU/invocation; D1 Free has 5 million rows read/day, 100,000 rows written/day and 5 GB total storage. Pages static assets remain free; Pages Functions count against the Workers quota |
+| SendPulse SMTP | Official SMTP Free allowance is 12,000 emails/month, 50/hour, 400/day, and up to 2 authenticated domains; the current Production SendPulse account tier still needs owner-side confirmation | Only use SMTP Free. Production bootstrap and Admin defaults must hard-cap at 50/hour, 400/day and 12,000/month. If SendPulse refuses a delivery at its free quota, stop/defer; do not activate another provider or paid plan as failover |
+| Existing domain | `sykabelajar.my.id` is already in use | Domain registrar renewal is an existing external cost, not a new Better Auth service or migration charge |
+
+Official free-tier references: [Supabase pricing](https://supabase.com/pricing), [Supabase project pausing](https://supabase.com/docs/guides/platform/free-project-pausing), [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Cloudflare D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [Cloudflare Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/), [SendPulse SMTP pricing](https://sendpulse.com/pricing/smtp), [SendPulse SMTP limits](https://sendpulse.com/knowledge-base/smtp/limits), and [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
+**Free service tier is separate from the in-app `FREE/PREMIUM/PRO` product catalog.** Better Auth does not need old product prices, entitlements or payment-provider state. Keep `public.plan_catalog` and the unresolved entitlement assignments on HOLD; do not copy legacy prices or payment settings into the new identity baseline. No application payment/catalog change is approved by this infrastructure decision.
+
+**Fresh-start seed direction, from repository source only:**
+- Recreate the six source-managed badge definitions from `20260908_badge_management.sql`; do not reuse live mutable badge payloads or creator UUIDs.
+- Recreate `public.daily_checkin_settings(id=true)` using migration defaults (50 XP / 10 coin) and no legacy updater UUID.
+- Recreate `private.referral_program_settings(id=true)` using the migration's default values only; do not copy live campaign/reward/promo values.
+- Recreate `public.notification_settings(id=true)` only from its confirmed schema defaults after the schema-only restore verifies them and a source-controlled seed is added.
+- Do not recreate `public.roles` lookup rows or `public.feature_flags` rows by default. Keep enum/table schema; all user role assignments are disposable.
+- Keep feature/content/catalog rows outside the above source defaults on HOLD or empty for the initial identity baseline. Payment gateway configuration, payment secrets and the existing payment state stay untouched because they are outside Better Auth.
+
+No Production data was changed by recording this owner decision. The current 37/69 non-empty Auth FK source columns still block Stage 3. The 6 December read-only snapshot remains a planning reference only; repeat the live catalog/row/Storage preflight at the execution window.
 
 ### 3.3 Hold for classification — do not preserve or delete by table name alone
 
