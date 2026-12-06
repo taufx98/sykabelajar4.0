@@ -46,8 +46,10 @@ BEGIN
 END;
 $stage7_fixture_preflight$;
 
--- Use the same server-only Better Auth provisioner used by the existing Stage 3
--- disposable regression. These are synthetic app_users; no auth.users row is made.
+-- Use the same server-only Better Auth provisioner and caller role used by the
+-- existing Stage 3 disposable regression. These synthetic app_users do not create
+-- auth.users rows; return to postgres before inserting memberships and testing DDL.
+SET LOCAL ROLE service_role;
 SELECT public.better_auth_provision_user(
   '00000000-0000-4000-8000-00000000a701'::uuid,
   'student',
@@ -72,6 +74,7 @@ SELECT public.better_auth_provision_user(
   NULL::text,
   NULL::text
 );
+RESET ROLE;
 
 INSERT INTO public.organizers (id, name, slug, owner_user_id, status)
 VALUES (
