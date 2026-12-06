@@ -387,6 +387,7 @@ jobs:
           import { readFileSync as read, writeFileSync } from "node:fs";
           import {createHash} from "node:crypto";
           const root=process.env.RUNNER_TEMP;
+          const sha256Hex=(value)=>{const digest=createHash("sha256").update(value).digest("hex");if(!/^[a-f0-9]{64}$/.test(digest))throw new Error("Invalid SHA-256 digest length or encoding.");return digest;};
           const walk=(v,out=[])=>{if(Array.isArray(v))v.forEach(x=>walk(x,out));else if(v&&typeof v==="object"){if(Array.isArray(v.results))v.results.forEach(x=>{if(x&&typeof x==="object")out.push(x);});else Object.values(v).forEach(x=>{if(x&&typeof x==="object")walk(x,out);});}return out;};
           const parsed=JSON.parse(read(root+"/production-provisioning-d1-before.json","utf8"));
           const rows=walk(parsed).filter(x=>Object.hasOwn(x,"migration_count"));
@@ -411,13 +412,14 @@ jobs:
             throw new Error("Production SendPulse provider snapshot does not contain exactly one active SendPulse account.");
           }
           writeFileSync(root+"/production-provisioning-provider-before-normalized.json",JSON.stringify(providerRows));
-          writeFileSync(root+"/production-provisioning-provider-before.sha256",createHash("sha256").update(JSON.stringify(providerRows)).digest("hex"));
+          writeFileSync(root+"/production-provisioning-provider-before.sha256",sha256Hex(JSON.stringify(providerRows)));
           console.log("PASS: Production D1 is still identity-empty; one active encrypted SendPulse account, mandatory verification and default failover are present.");
           NODE
 
           node --input-type=module <<'NODE'
           import {createHash} from "node:crypto";
           import {writeFileSync} from "node:fs";
+          const sha256Hex=(value)=>{const digest=createHash("sha256").update(value).digest("hex");if(!/^[a-f0-9]{64}$/.test(digest))throw new Error("Invalid SHA-256 digest length or encoding.");return digest;};
           const token=process.env.CLOUDFLARE_API_TOKEN;
           const account=encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID);
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
@@ -445,7 +447,7 @@ jobs:
             delete values.SUPABASE_PROVISIONING_ENABLED;
             return Object.entries(values).sort(([a],[b])=>a.localeCompare(b));
           };
-          const varsHash=createHash("sha256").update(JSON.stringify(varEntries(prodSettings))).digest("hex");
+          const varsHash=sha256Hex(JSON.stringify(varEntries(prodSettings)));
           writeFileSync(process.env.RUNNER_TEMP+"/production-provisioning-vars-before.sha256",varsHash);
           for(const required of ["BETTER_AUTH_SECRET","AUTH_PROVIDER_ENCRYPTION_KEY","AUTH_EMAIL_ENCRYPTION_KEY","SUPABASE_PROVISIONING_API_KEY"])if(names.filter(x=>x===required).length!==1)throw new Error("Missing required Production secret binding: "+required);
           for(const forbidden of ["SUPABASE_SERVICE_ROLE_KEY","AUTH_EMAIL_BOOTSTRAP_TOKEN","AUTH_FIRST_ACCOUNT_BOOTSTRAP_TOKEN"])if(names.includes(forbidden))throw new Error("Remove conflicting/temporary secret binding before provisioning activation: "+forbidden);
@@ -531,7 +533,8 @@ jobs:
             return Object.entries(values).sort(([a],[b])=>a.localeCompare(b));
           };
           const beforeVars=readFileSync(process.env.RUNNER_TEMP+"/production-provisioning-vars-before.sha256","utf8");
-          const afterVars=createHash("sha256").update(JSON.stringify(varEntries(prodSettings))).digest("hex");
+          if(!/^[a-f0-9]{64}$/.test(beforeVars))throw new Error("Stored Production variable hash is not SHA-256.");
+          const afterVars=sha256Hex(JSON.stringify(varEntries(prodSettings)));
           assert.equal(afterVars,beforeVars,"A Production Worker variable other than SUPABASE_PROVISIONING_ENABLED changed.");
           assert.equal(val("AUTH_FIRST_ACCOUNT_EMAIL"),undefined,"First-owner allowlist must remain absent until its separate bootstrap step.");
           console.log("PASS: Production provisioning enabled, public signup still disabled, exact Production D1 and secret names preserved; staging Worker/D1/hostname unchanged.");
@@ -571,6 +574,7 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from "node:fs";
           import {createHash} from "node:crypto";
+          const sha256Hex=(value)=>{const digest=createHash("sha256").update(value).digest("hex");if(!/^[a-f0-9]{64}$/.test(digest))throw new Error("Invalid SHA-256 digest length or encoding.");return digest;};
           const walk=(v,out=[])=>{if(Array.isArray(v))v.forEach(x=>walk(x,out));else if(v&&typeof v==="object"){if(Array.isArray(v.results))v.results.forEach(x=>{if(x&&typeof x==="object")out.push(x);});else Object.values(v).forEach(x=>{if(x&&typeof x==="object")walk(x,out);});}return out;};
           const before=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/production-provisioning-d1-summary.json","utf8"));
           const afterRows=walk(JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/production-provisioning-d1-after.json","utf8"))).filter(x=>Object.hasOwn(x,"users"));
@@ -583,7 +587,8 @@ jobs:
             .filter(x=>typeof x.id==="string"&&typeof x.provider==="string")
             .sort((a,b)=>a.id.localeCompare(b.id));
           const beforeProviderHash=readFileSync(process.env.RUNNER_TEMP+"/production-provisioning-provider-before.sha256","utf8");
-          const afterProviderHash=createHash("sha256").update(JSON.stringify(afterProvider)).digest("hex");
+          if(!/^[a-f0-9]{64}$/.test(beforeProviderHash))throw new Error("Stored Production provider hash is not SHA-256.");
+          const afterProviderHash=sha256Hex(JSON.stringify(afterProvider));
           if(beforeProviderHash!==afterProviderHash)throw new Error("Encrypted SendPulse credentials, routing/quota/delivery state changed during flag-only activation.");
           console.log("PASS: no Better Auth identity/session state or SendPulse provider configuration was altered by the flag-only activation.");
           NODE
