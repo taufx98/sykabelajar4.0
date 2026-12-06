@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 -- Disposable-only runtime fixture for the Stage 7 organizer-membership reset.
 -- Run only against the schema-only local restore; this file commits two synthetic
