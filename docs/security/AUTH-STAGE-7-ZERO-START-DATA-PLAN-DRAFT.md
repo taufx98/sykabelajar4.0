@@ -279,6 +279,23 @@ These rows are not included in the proposed keep list yet. Check whether they ar
 
 Do not infer that a row is system configuration merely because its table name contains `settings`, `catalog`, `products`, `badges` or `slides`. The reviewed allowlist must identify exact stable keys/IDs and source-of-truth files. The table schema remains regardless of whether its rows are retained.
 
+### 3.2F Live dependency-closure and cyclic-table audit — 6 December 2026
+
+A fresh read-only PostgreSQL catalog query followed every application FK edge from the 62 tables that directly reference `auth.users(id)`, across the full 216-constraint `public`/`private` graph. No row contents were read.
+
+| Check | Result |
+|---|---:|
+| Application FK edges inspected | 216 |
+| Direct Auth FK source tables | 62 |
+| Downstream dependency closure from those Auth-linked tables | 102 tables |
+| Closure tables in acyclic child/parent order | 99 |
+| Special self-referential dependency | `public.comments` |
+| Comment child relationships | `comment_likes.comment_id` → `comments.id` CASCADE; `comment_reports.comment_id` → `comments.id` CASCADE; `comments.parent_id` → `comments.id` CASCADE |
+
+The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables depend on comments and are removed by the comments CASCADE relationship. The eventual cleanup generator must treat `public.comments` as one atomic table-level DELETE unit (or delete the like/report children first, then the comments table); it must not emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
+
+This is a metadata dependency result, not an execution plan approval. It does not authorize any DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover. The reset plan must also account for the remaining child tables in the 102-table dependency closure and preserve only the exact approved system/configuration rows. Do not assume the 69 Auth FK columns alone describe all user-linked data.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
@@ -316,7 +333,7 @@ This is the proposed order for a future, separately approved reset. It is not an
 
 1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the full application FK catalog (216 constraints in the 5 December snapshot), separately reconciling the 69 application constraints that reference `auth.users(id)` against the 6 December read-only audit. No app writes should be occurring during the reset.
 2. **Approve the keep manifest.** Lock the exact configuration table rows/keys that will remain, including source-controlled badge definitions. Anything not explicitly allowlisted is excluded from the target zero-start dataset. Do not read or echo secret-bearing config values.
-3. **Generate filtered child-first order.** Recompute the dependency order from the live catalog using only tables/rows in the reset scope. The full current 125-table graph is acyclic, but the execution order must be regenerated after the keep allowlist is final. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
+3. **Generate filtered child-first order.** Recompute all 216 application FK edges from the live catalog and use the 102-table dependency closure reachable from the 62 Auth-linked source tables. The 99 acyclic closure tables can be ordered child-first; treat the `public.comments` self-FK as a single table-level delete unit because `comment_likes` and `comment_reports` both cascade to it and `comments.parent_id` self-cascades. Revalidate all actions and deferrability before producing SQL. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
 4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches and exact table names. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
 5. **Resolve Auth ownership dependencies.** Recheck `storage.objects` ownership. If any user-owned object exists, stop and review it; do not remove Storage buckets or platform schemas as a workaround. The current metadata reported zero objects, but this must be rechecked at the actual execution window.
 6. **Remove old Auth demo identities through the Admin API.** Only after all application FK references are gone and the owner explicitly approves the exact user-reset operation. Never delete rows directly from `auth.users`, `auth.identities`, `auth.sessions` or `auth.refresh_tokens`. Do not treat Auth-user deletion as immediate invalidation of already-issued access JWTs.
