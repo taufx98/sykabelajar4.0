@@ -351,21 +351,21 @@ Do not import or retain old UUIDs as `private.app_users` tombstones. The expecte
 
 ## 5. FK blockers that require explicit handling
 
-The current 69-FK catalog has eight `NO ACTION` references and one `RESTRICT` reference. These will block an Auth-user deletion unless the child row is removed or, for an approved preserved config row, its nullable actor field is cleared:
+The 6 December 2026 read-only live-column check confirmed the nullability and delete action for all nine blocking Auth FKs. Four source columns are **NOT NULL** and therefore their child rows must be removed before old Auth users can be deleted. Five source columns are nullable and can be set to NULL only if the exact row is explicitly approved for preservation; the fresh-start default is to clear the user-linked row or recreate a source-default system row without an actor UUID.
 
-| Source | Column | Action | Proposed handling |
-|---|---|---|---|
-| `private.organizer_access_codes` | `rotated_by` | NO ACTION | Clear the demo/test code row |
-| `public.badges` | `created_by` | NO ACTION | Preserve only approved code-seeded rows; set nullable creator pointer to NULL |
-| `public.chat_threads` | `handled_by` | NO ACTION | Clear demo/test chat thread rows |
-| `public.collective_certificate_orders` | `payer_user_id` | NO ACTION | Clear demo/test order rows |
-| `public.currency_adjustment_logs` | `admin_id` | NO ACTION | Clear demo/test ledger/audit rows |
-| `public.daily_checkin_settings` | `updated_by` | NO ACTION | Preserve only approved config row; set nullable updater pointer to NULL |
-| `public.organizer_voucher_claims` | `claimed_by` | NO ACTION | Clear demo/test claim rows |
-| `public.user_badges` | `awarded_by` | NO ACTION | Clear user badge assignment rows |
-| `public.collective_registrations` | `teacher_user_id` | RESTRICT | Clear demo/test collective registration rows |
+| Source | Column | Action | Nullability | Zero-start handling |
+|---|---|---|---|---|
+| `private.organizer_access_codes` | `rotated_by` | NO ACTION | nullable | Clear demo/test code row; only set NULL if an exact system code row is later allowlisted |
+| `public.badges` | `created_by` | NO ACTION | nullable | Reseed six code-managed badge defaults without creator UUID; do not preserve live row payloads |
+| `public.chat_threads` | `handled_by` | NO ACTION | nullable | Clear demo/test chat thread rows |
+| `public.collective_certificate_orders` | `payer_user_id` | NO ACTION | NOT NULL | Delete demo/test order rows; cannot solve with SET NULL |
+| `public.currency_adjustment_logs` | `admin_id` | NO ACTION | NOT NULL | Clear demo/test adjustment/audit rows |
+| `public.daily_checkin_settings` | `updated_by` | NO ACTION | nullable | Recreate singleton from source defaults with updater NULL |
+| `public.organizer_voucher_claims` | `claimed_by` | NO ACTION | NOT NULL | Delete demo/test claim rows; cannot solve with SET NULL |
+| `public.user_badges` | `awarded_by` | NO ACTION | nullable | Clear all old user badge assignment rows |
+| `public.collective_registrations` | `teacher_user_id` | RESTRICT | NOT NULL | Delete demo/test collective registration rows before deleting Auth identities |
 
-For the other Auth-linked config candidates, existing FK behavior includes `SET NULL` for fields such as `home_slides.created_by`, `payment_gateway_configs.updated_by`, `payment_gateway_state.updated_by` and `private.referral_program_settings.updated_by`. Verify the exact live constraint and nullability again at execution time; do not assume a stale catalog is current.
+The same read-only check confirmed nullable `SET NULL` actor pointers for `home_slides.created_by`, `payment_gateway_configs.updated_by`, `payment_gateway_state.updated_by` and `private.referral_program_settings.updated_by`. For protected payment configuration, retain the exact row and let its nullable actor pointer be set to NULL by the supported Auth Admin deletion semantics only if the live FK still confirms SET NULL; do not inspect or modify secret-bearing payloads. For referral settings, recreate from source defaults only with `updated_by=NULL`. Recheck the exact live constraint and nullability immediately before the reset; do not rely on a stale catalog.
 
 ## 6. Proposed dependency and execution sequence
 
