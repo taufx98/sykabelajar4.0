@@ -225,11 +225,20 @@ for (const [trigger, schema, fn] of [
   ["trg_referral_signup_attribution", "private", "capture_signup_referral"],
   ["trg_referral_email_confirmed", "private", "process_referral_email_confirmation"],
 ]) {
-  assert.ok(draft.includes("('" + trigger + "', '" + schema + "', '" + fn + "')"),
+  assert.ok(draft.includes("('" + trigger + "', '" + schema + "', '" + fn + "',"),
     "Stage 3 preflight must pin the live trigger/function pair " + trigger);
 }
 assert.match(draft, /t[.]tgenabled = 'O'/,
   "the expected legacy Auth triggers must be enabled in origin mode before retirement");
+assert.match(draft, /t[.]tgtype = expected[.]trigger_type/,
+  "Stage 3 must pin the exact Auth trigger timing/event semantics");
+assert.match(draft, /t[.]tgattr::text = expected[.]trigger_attributes/,
+  "Stage 3 must pin the exact Auth trigger update-column attributes");
+assert.match(draft, /pg_catalog[.]md5\(t[.]tgqual::text\)/,
+  "Stage 3 must pin the exact Auth trigger WHEN-clause fingerprint");
+assert.ok(draft.includes("'on_auth_user_created', 'public', 'handle_new_auth_user', 5, '', NULL::text"));
+assert.ok(draft.includes("'trg_referral_signup_attribution', 'private', 'capture_signup_referral', 5, '', NULL::text"));
+assert.ok(draft.includes("'trg_referral_email_confirmed', 'private', 'process_referral_email_confirmation', 17, '7', '47b9c7fdde03246fdad9e4b9596b48d3"));
 
 
 // The identity-root changes and legacy Auth trigger retirement must be one
