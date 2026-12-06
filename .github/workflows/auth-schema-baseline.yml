@@ -1364,11 +1364,12 @@ jobs:
             -v "$GITHUB_WORKSPACE/docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql:/baseline/organizer-membership-zero-start-draft.sql:ro" \
             -v "$GITHUB_WORKSPACE/scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql:/baseline/stage7-organizer-membership-reset-postflight.sql:ro" \
             postgres:17.6-alpine \
-            psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
-              -X -q --set=ON_ERROR_STOP=1 \
-              --file=/baseline/stage7-organizer-membership-reset-fixture.sql \
-              --file=/baseline/organizer-membership-zero-start-draft.sql \
-              --file=/baseline/stage7-organizer-membership-reset-postflight.sql
+            sh -ceu '
+              DB_URL="postgresql://postgres:postgres@127.0.0.1:55432/postgres"
+              psql "$DB_URL" -X -q --set=ON_ERROR_STOP=1 --file=/baseline/stage7-organizer-membership-reset-fixture.sql
+              psql "$DB_URL" -X -q --set=ON_ERROR_STOP=1 --file=/baseline/organizer-membership-zero-start-draft.sql
+              psql "$DB_URL" -X -q --set=ON_ERROR_STOP=1 --file=/baseline/stage7-organizer-membership-reset-postflight.sql
+            '
           echo "- Stage 7 owner-delete guard, narrow organizer-membership reset, role-sync effects and all three trigger postconditions passed on the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stop disposable local Supabase
