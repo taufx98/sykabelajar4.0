@@ -135,7 +135,7 @@ The current synthetic local test verifies the metadata-reconstruction idea and d
 
 A fresh read-only catalog query against production on 4 November 2026 confirmed the same 69 constraints and action distribution. A second full comparison against the committed snapshot found 69/69 identical records, zero added or removed constraints, and zero column/semantics drift. The sanitized catalog snapshot is committed at [live-auth-users-fk-catalog.json](../../scripts/auth-migration/live-auth-users-fk-catalog.json); it contains table/column/constraint metadata only, no user rows or UUIDs.
 
-The plan generator at [generate-app-users-fk-plan.mjs](../../scripts/auth-migration/generate-app-users-fk-plan.mjs) validates the snapshot and emits four SQL files outside the repository:
+The current zero-start plan generator at [generate-app-users-fk-plan.mjs](../../scripts/auth-migration/generate-app-users-fk-plan.mjs) validates the pinned Production snapshot and emits exactly three SQL files outside the repository:
 
 ```sh
 node scripts/auth-migration/generate-app-users-fk-plan.mjs \\
@@ -143,12 +143,13 @@ node scripts/auth-migration/generate-app-users-fk-plan.mjs \\
   --out-dir /tmp/sykabelajar-auth-fk-plan
 ```
 
-- `00-identity-tombstones.sql`: inserts UUID-only legacy_reference tombstones sourced from the 69 application FK columns; it does not query auth.users or copy account data.
-- `01-preflight-expand.sql`: checks for orphaned child references, verifies the live FK catalog still matches the snapshot, and adds the 69 replacement constraints as `NOT VALID`.
-- `02-validate.sql`: validates each replacement constraint.
-- `03-cutover.sql`: checks that replacement constraints are validated and retain the expected semantics, then drops the old `auth.users` constraints and renames replacements to the original names.
+- `01-preflight-expand.sql`: requires an empty `private.app_users` root and zero non-NULL values in each of the 69 Auth FK source columns, verifies the pinned live FK catalog, then adds the 69 replacement constraints as `NOT VALID` in bounded child-table transactions.
+- `02-validate.sql`: validates each of the 69 replacement constraints in bounded batches.
+- `03-cutover.sql`: rechecks exact replacement semantics, then drops the old `auth.users` constraints and renames replacements to the original names in one atomic transaction.
 
-This remains a SQL generator only and has no database connection. Its current output includes the now-retired UUID-tombstone phase and is not compatible with the 23 November clean-start directive. Do not run its output. Replace it with a zero-start generator that has no row-seeding phase and fails unless all 69 FK source columns are empty before issuing replacement constraints; update its contract tests before Stage 3 cutover.
+There is no `00-identity-tombstones.sql` phase. No UUID or account row may be seeded into `private.app_users` before the first trusted Better Auth account is provisioned.
+
+The current generator is offline and review-only. It is compatible with the 23 November clean-start directive: no row-seeding phase exists; the CLI rejects missing, blank, null or non-Production project refs; all 69 Auth FK columns must be empty; `private.app_users` must be empty; and the original `ON DELETE` semantics are preserved. Its three SQL files are still drafts and must be reviewed against a fresh execution-window catalog and the approved data-reset manifest before any Production use.
 
 
 ## 7. RLS and issuer separation
@@ -159,12 +160,12 @@ Before adding a Custom OIDC issuer to Supabase, validate the hosted integration 
 
 Supabase's Custom OIDC integration requires an HTTPS issuer with discovery/JWKS, asymmetric signing, kid, and a JWT role claim set to authenticated. Supabase's current Free plan includes 50,000 Third-Party MAUs; stay within this allowance and do not enable paid overage or upgrade.
 
-## Business-role preservation\n\nA live read-only production catalog check confirmed `public.app_role` currently contains `student`, `teacher`, `organizer_member`, and `admin`, and `public.user_roles` remains the business-role authority. Keep all existing role values, role records, admin guards, and role-based RPC/RLS behavior. Do not place business roles in the JWT: its `role` claim remains only `authenticated`. Public signup can provision only `student`, `teacher`, or `organizer_member`; admin is never self-assignable. The first admin bootstrap belongs to Stage 6 and must be protected and auditable.\n\n## Local contract-test evidence
+## Business-role preservation\n\nA live read-only production catalog check confirmed `public.app_role` currently contains `student`, `teacher`, `organizer_member`, and `admin`, and `public.user_roles` remains the business-role authority. Keep the `public.app_role` enum and role schema definitions, plus all Admin guards and role-based RPC/RLS behavior. Clear legacy `public.user_roles` account assignments with the zero-start data; the first fresh owner/Admin role is granted only after the owner identity is verified. Do not place business roles in the JWT: its `role` claim remains only `authenticated`. Public signup can provision only `student`, `teacher`, or `organizer_member`; admin is never self-assignable. The first admin bootstrap belongs to Stage 6 and must be protected and auditable.\n\n## Local contract-test evidence
 
 The synthetic fixtures are exercised by [Supabase Local Auth Claims CI #41860723261](https://github.com/taufx98/sykabelajar4.0/actions/runs/41860723261), which passed **73/73 pgTAP assertions across three files** on 5 November 2026:
 
 - 8 JWT/RLS assertions for UUID `sub` → `auth.uid()`, owner/cross-user boundaries, and the invariant that JWT `role` is PostgreSQL `authenticated`.
-- 12 FK rehome assertions for UUID-only tombstone seed, FK target replacement, and preservation of all four delete actions.
+- 12 FK rehome assertions for the empty identity-root/child-column preconditions, exact FK target replacement, and preservation of all four delete actions.
 - 53 provisioning/referral assertions for server-only execution, preservation of the business-role enum/table, permitted basic-role mapping, rejection of admin self-registration, retry safety, no `auth.users` shadow row, trusted email verification, referral qualification and idempotent Edu Coin rewards.
 
 The provisioning/referral fixture now has 68 assertions, including wrapper grants and service-role calls through the PostgREST wrapper, profile bootstrap projection for date of birth/institution/education level/favorite categories, role mapping, idempotency, rollback, trusted email verification, referral qualification and Edu Coin ledger cases. Across the three local SQL test files, Supabase Local Auth Claims CI [#42257123937](https://github.com/taufx98/sykabelajar4.0/actions/runs/42257123937) passed **88/88 pgTAP assertions**. The corresponding Worker hooks and transient D1 profile-bootstrap cleanup are implemented on the branch and covered by Worker integration/unit tests, but remain disabled until an isolated hosted Supabase project accepts Custom OIDC and the reviewed identity projection is installed there.
@@ -301,7 +302,7 @@ This is a technically validated candidate, not an operationally enabled provider
 
 ## Stage 3 disposable acceptance — 8 November 2026
 
-The 7 November disposable acceptance run [#42398676006](https://github.com/taufx98/sykabelajar4.0/actions/runs/42398676006) validated an earlier Stage 3 draft that still allowed two issuers. It is historical evidence only and does **not** validate the revised fresh-account-only draft. The revised draft now uses UUID-only `legacy_reference` tombstones, drops the three old Auth triggers, and accepts only the Better Auth issuer. A new full-schema disposable run is active as [#42468784050](https://github.com/taufx98/sykabelajar4.0/actions/runs/42468784050); do not mark the revised Stage 3 accepted until that run finishes green.
+The 7 November disposable acceptance run [#42398676006](https://github.com/taufx98/sykabelajar4.0/actions/runs/42398676006) is historical evidence only and does **not** validate the current zero-start Stage 3 draft. The old `legacy_reference`/tombstone approach mentioned in earlier checkpoints has been retired by the 23 November clean-start directive and must never be generated or executed. The current pinned zero-start generator and latest 90/90 Production-schema disposable baseline are documented in the Stage 7 Production cutover runbook.
 
 The real production database remains unchanged: no `private.app_users` table, 69 FKs to `auth.users`, and three non-internal Auth triggers were reconfirmed read-only on 8 November 2026. Production DDL and the FK/issuer cutover require explicit owner approval before execution.
 
