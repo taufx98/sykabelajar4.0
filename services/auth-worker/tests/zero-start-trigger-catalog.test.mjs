@@ -118,6 +118,8 @@ test("zero-start table order overlays the live organizer role-sync and exam guar
   assert.ok(index("public.comment_likes") < index("public.comments"));
   assert.ok(index("public.comment_reports") < index("public.comments"));
   assert.match(zeroStartPlan, /(?:one|1) owner-membership row/i);
+  assert.match(zeroStartPlan, /owner identity alone does not bypass this guard/i);
+  assert.match(organizerMembershipResetDraft, /auth\.uid\(\) equal to the owner UUID does NOT bypass that DELETE branch/);
   assert.match(zeroStartPlan, /active non-preview attempts and 2 exam-question link rows/);
 });
 
