@@ -25,6 +25,27 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_count
+  FROM auth.users
+  WHERE id IN (
+    '00000000-0000-4000-8000-00000000a701'::uuid,
+    '00000000-0000-4000-8000-00000000a702'::uuid
+  );
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'STAGE7_DISPOSABLE_AUTH_FIXTURE_USERS_MISSING: %', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.profiles
+  WHERE id IN (
+    '00000000-0000-4000-8000-00000000a701'::uuid,
+    '00000000-0000-4000-8000-00000000a702'::uuid
+  )
+    AND account_type = 'student';
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'STAGE7_DISPOSABLE_AUTH_FIXTURE_PROFILES_MISSING: %', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
   FROM public.organizer_members
   WHERE organizer_id = '00000000-0000-4000-8000-00000000a710'::uuid;
   IF v_count <> 0 THEN
@@ -100,6 +121,6 @@ BEGIN
     RAISE EXCEPTION 'STAGE7_DISPOSABLE_UPDATED_AT_TRIGGER_CHANGED';
   END IF;
 
-  RAISE NOTICE 'Stage 7 disposable organizer reset passed: owner delete guard failed closed; the narrow reset cleared exactly two memberships; role-sync deactivated both demo organizer roles; all three original triggers were restored and fingerprint-identical.';
+  RAISE NOTICE 'Stage 7 pre-Stage-3 disposable organizer reset passed: owner delete guard failed closed; the narrow reset cleared exactly two memberships; role-sync deactivated both synthetic organizer roles; all three original triggers were restored and fingerprint-identical. Synthetic Auth rows remain until the immediate cleanup step.';
 END;
 $stage7_organizer_membership_postflight$;
