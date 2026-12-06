@@ -226,6 +226,8 @@ test("bootstrap checks the SendPulse API key, encrypts it and consumes a single 
   assert.equal(serializedBindings.includes("v1.encrypted-test-ciphertext"), true);
   assert.match(captured.statements[0].sql, /auth_worker_internal_config/);
   assert.match(captured.statements[1].sql, /auth_email_provider_accounts/);
+  assert.match(captured.statements[1].sql, /\?4, 1, 1, 50, 400, 12000, \?5/,
+    "Production SendPulse bootstrap must enforce the free plan hourly, daily and monthly caps");
   assert.match(captured.statements[2].sql, /SET value = 'consumed'/);
 });
 
