@@ -213,6 +213,25 @@ assert.match(draft, /does not perform the FK cutover/i);
 assert.ok(draft.includes("BEGIN;") && draft.includes("COMMIT;"),
   "identity-root draft must be wrapped in a SQL transaction");
 
+const authTriggerPreflight = draft.indexOf("DO $stage3_auth_trigger_inventory_preflight$");
+assert.ok(authTriggerPreflight > draft.indexOf("BEGIN;"),
+  "legacy Auth trigger inventory must be checked inside the identity-root transaction");
+assert.ok(authTriggerPreflight < draft.indexOf("CREATE TABLE private.app_users"),
+  "trigger inventory drift must fail before any identity-root DDL");
+assert.match(draft, /STAGE3_AUTH_TRIGGER_COUNT_DRIFT/);
+assert.match(draft, /STAGE3_AUTH_TRIGGER_FINGERPRINT_DRIFT/);
+for (const [trigger, schema, fn] of [
+  ["on_auth_user_created", "public", "handle_new_auth_user"],
+  ["trg_referral_signup_attribution", "private", "capture_signup_referral"],
+  ["trg_referral_email_confirmed", "private", "process_referral_email_confirmation"],
+]) {
+  assert.ok(draft.includes("('" + trigger + "', '" + schema + "', '" + fn + "')"),
+    "Stage 3 preflight must pin the live trigger/function pair " + trigger);
+}
+assert.match(draft, /t[.]tgenabled = 'O'/,
+  "the expected legacy Auth triggers must be enabled in origin mode before retirement");
+
+
 // The identity-root changes and legacy Auth trigger retirement must be one
 // atomic transaction. Any failure in trigger cleanup must roll back Stage 3.
 const commitMatches = draft.match(/COMMIT;/gi) ?? [];

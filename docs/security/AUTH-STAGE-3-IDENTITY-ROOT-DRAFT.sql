@@ -12,6 +12,54 @@
 
 BEGIN;
 
+-- Fail closed if the live Auth lifecycle differs from the exact three-trigger
+-- inventory reviewed on 6 December 2026. This must run before any identity-root
+-- DDL so an unexpected/missing/disabled trigger cannot be silently ignored.
+DO $stage3_auth_trigger_inventory_preflight$
+DECLARE
+  v_non_internal_count integer;
+  v_expected_count integer;
+BEGIN
+  SELECT count(*)
+    INTO v_non_internal_count
+  FROM pg_catalog.pg_trigger
+  WHERE tgrelid = 'auth.users'::regclass
+    AND NOT tgisinternal;
+
+  IF v_non_internal_count <> 3 THEN
+    RAISE EXCEPTION
+      'STAGE3_AUTH_TRIGGER_COUNT_DRIFT: expected 3 non-internal auth.users triggers, found %',
+      v_non_internal_count;
+  END IF;
+
+  SELECT count(*)
+    INTO v_expected_count
+  FROM (
+    VALUES
+      ('on_auth_user_created', 'public', 'handle_new_auth_user'),
+      ('trg_referral_signup_attribution', 'private', 'capture_signup_referral'),
+      ('trg_referral_email_confirmed', 'private', 'process_referral_email_confirmation')
+  ) AS expected(trigger_name, function_schema, function_name)
+  JOIN pg_catalog.pg_trigger t
+    ON t.tgname = expected.trigger_name
+  JOIN pg_catalog.pg_proc p
+    ON p.oid = t.tgfoid
+  JOIN pg_catalog.pg_namespace pn
+    ON pn.oid = p.pronamespace
+  WHERE t.tgrelid = 'auth.users'::regclass
+    AND NOT t.tgisinternal
+    AND t.tgenabled = 'O'
+    AND pn.nspname = expected.function_schema
+    AND p.proname = expected.function_name;
+
+  IF v_expected_count <> 3 THEN
+    RAISE EXCEPTION
+      'STAGE3_AUTH_TRIGGER_FINGERPRINT_DRIFT: expected all three reviewed enabled trigger/function pairs, found %',
+      v_expected_count;
+  END IF;
+END
+$stage3_auth_trigger_inventory_preflight$;
+
 -- Pin the exact post-ambiguity-fix function before the identity-root draft
 -- replaces it. The original Production definition is checked first by the
 -- preceding ambiguity-fix migration; the later Stage 3 SECURITY DEFINER draft
