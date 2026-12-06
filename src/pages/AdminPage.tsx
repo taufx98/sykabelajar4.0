@@ -18,6 +18,7 @@ import { TransactionalEmailSettingsPanel } from '@/components/admin/Transactiona
 import { LoginProvidersSettingsPanel } from '@/components/admin/LoginProvidersSettingsPanel';
 import { AuthVerificationSettingsPanel } from '@/components/admin/AuthVerificationSettingsPanel';
 import { BetterAuthAcceptancePanel } from '@/components/admin/BetterAuthAcceptancePanel';
+import { isBetterAuthStagingHost } from '@/services/betterAuthApi.client';
 
 type CoreAdminTab = 'dashboard' | 'competitions' | 'users' | 'posts' | 'orders' | 'shop' | 'settings' | 'referral';
 const tabs: { key: CoreAdminTab; label: string; icon: typeof Trophy }[] = [
@@ -36,6 +37,7 @@ type CompetitionDeleteState = {
 };
 
 export function AdminPage() {
+  const showStagingAuthSettings = isBetterAuthStagingHost();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') as CoreAdminTab | null;
   const [tab, setTab] = useState<CoreAdminTab>(tabs.some(t => t.key === requestedTab) ? requestedTab! : 'dashboard');
@@ -350,7 +352,7 @@ export function AdminPage() {
               </div>}
         <ShopInsightsPanel products={products}/>
       </div>}
-      {tab === 'settings' && <div className="space-y-4"><BetterAuthAcceptancePanel /><AuthVerificationSettingsPanel /><LoginProvidersSettingsPanel /><TransactionalEmailSettingsPanel /><Card className="p-5"><h3 className="font-semibold text-fg">Pengaturan Platform</h3><p className="text-sm text-fg-muted mt-1">Akses lanjutan tetap tersedia melalui modul admin khusus.</p><Link to="/admin/roles" className="inline-block mt-4"><Button icon={<ShieldCheck size={15}/>}>Role & Akses</Button></Link></Card></div>}
+      {tab === 'settings' && <div className="space-y-4">{showStagingAuthSettings && <><BetterAuthAcceptancePanel /><AuthVerificationSettingsPanel /><LoginProvidersSettingsPanel /><TransactionalEmailSettingsPanel /></>}<Card className="p-5"><h3 className="font-semibold text-fg">Pengaturan Platform</h3><p className="text-sm text-fg-muted mt-1">Akses lanjutan tetap tersedia melalui modul admin khusus.</p><Link to="/admin/roles" className="inline-block mt-4"><Button icon={<ShieldCheck size={15}/>}>Role & Akses</Button></Link></Card></div>}
       {tab === 'referral' && <ReferralSettingsPanel />}
     </section>
     {usernameEditor&&<AdminUsernameModal user={usernameEditor} onClose={()=>setUsernameEditor(null)} onSaved={username=>{setUsers(rows=>rows.map(row=>row.id===usernameEditor.id?{...row,username}:row));setUsernameEditor(null);}}/>}
