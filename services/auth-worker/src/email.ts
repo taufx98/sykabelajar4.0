@@ -133,7 +133,15 @@ export async function isAuthEmailVerificationConfigured(env: AuthWorkerEnv): Pro
       "provider" | "sender_address" | "sender_name" | "credentials_ciphertext" |
       "quota_hour_limit" | "quota_day_limit" | "quota_month_limit"
     > & { hour_used: number; day_used: number; month_used: number; cooldown_until: string | null }>();
-    for (const account of accounts.results ?? []) {
+    const availableAccounts = accounts.results ?? [];
+    if (isProductionEmailEnvironment(env) && (
+      !isPinnedProductionEmailEnvironment(env) ||
+      availableAccounts.length !== 1 ||
+      availableAccounts[0].id !== PRODUCTION_EMAIL_ACCOUNT_ID ||
+      availableAccounts[0].provider !== "sendpulse" ||
+      !hasProductionFreeTierQuotas(availableAccounts[0])
+    )) return false;
+    for (const account of availableAccounts) {
       if (!account.sender_address?.trim() || !account.sender_name?.trim()) continue;
       if (account.cooldown_until && Date.parse(account.cooldown_until) > Date.now()) continue;
       if (account.quota_hour_limit > 0 && account.hour_used >= account.quota_hour_limit) continue;
