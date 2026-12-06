@@ -81,7 +81,7 @@ assert.match(client, /\/sign-out/);
 assert.match(client, /VITE_BETTER_AUTH_FRONTEND_ENABLED !== 'true'/);
 assert.match(client, /hostname === 'staging\.sykabelajar\.my\.id'/);
 assert.match(client, /hostname === 'sykabelajar\.my\.id'/);
-assert.match(client, /VITE_BETTER_AUTH_PRODUCTION_ENABLED !== 'true'/);
+assert.match(client, /VITE_BETTER_AUTH_PRODUCTION_ENABLED === 'true'/);
 assert.match(client, /worker\.hostname === 'auth-prod\.sykabelajar\.my\.id'/);
 assert.match(client, /https:\/\/mvdczyitbkxkldjughor\.supabase\.co/);
 assert.match(client, /expectedOrigin/);
@@ -96,6 +96,7 @@ assert.match(client, /https:\/\/ydamszdfsxqisanazdkb\.supabase\.co/);
 
 assert.match(viteEnv, /VITE_AUTH_WORKER_URL\?: string/);
 assert.match(viteEnv, /VITE_BETTER_AUTH_FRONTEND_ENABLED\?: string/);
+assert.match(viteEnv, /VITE_BETTER_AUTH_PRODUCTION_ENABLED/);
 
 // The token broker must not create a browser-side persistence path.
 assert.equal(client.includes('.localStorage'), false);
