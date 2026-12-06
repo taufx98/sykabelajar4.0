@@ -595,14 +595,18 @@ async function testAccount(body: Record<string, unknown>, user: SupabaseAdminUse
     return json({ ok: false, error: "EMAIL_ENCRYPTION_NOT_CONFIGURED" }, 503);
   }
   const account = await env.DB.prepare(
-    "SELECT id,provider,sender_address,sender_name,credentials_ciphertext FROM auth_email_provider_accounts WHERE id=?1",
-  ).bind(id).first<{id:string;provider:EmailProvider;sender_address:string;sender_name:string;credentials_ciphertext:string}>();
+    "SELECT id,provider,sender_address,sender_name,credentials_ciphertext,quota_hour_limit,quota_day_limit,quota_month_limit FROM auth_email_provider_accounts WHERE id=?1",
+  ).bind(id).first<{
+    id:string;provider:EmailProvider;sender_address:string;sender_name:string;credentials_ciphertext:string;
+    quota_hour_limit:number;quota_day_limit:number;quota_month_limit:number;
+  }>();
   if (!account) return json({ ok: false, error: "EMAIL_ACCOUNT_NOT_FOUND" }, 404);
   const production = isProductionEmailEnvironment(env);
   if (production && (
     !isPinnedProductionEmailEnvironment(env) ||
     account.id !== PRODUCTION_EMAIL_ACCOUNT_ID ||
-    account.provider !== "sendpulse"
+    account.provider !== "sendpulse" ||
+    !withinProductionFreeQuota(account.quota_hour_limit, account.quota_day_limit, account.quota_month_limit)
   )) {
     return json({ ok: false, error: "PRODUCTION_EMAIL_PROVIDER_LOCKED" }, 403);
   }
