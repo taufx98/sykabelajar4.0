@@ -48,6 +48,36 @@ The live FK catalog has these `ON DELETE` actions across all 216 application con
 
 The 69 `auth.users` FK inventory still matches the expected 21 November count, but the checked-in `scripts/auth-migration/live-auth-users-fk-catalog.json` is a review snapshot, not an execution input. Re-export the current live catalog immediately before any approved operation.
 
+### 2A. Follow-up identity/FK, Auth-trigger and Storage audit — 6 December 2026
+
+A second read-only Production DB2 query revalidated the full application FK inventory and the legacy Auth-trigger/Storage metadata. It queried PostgreSQL catalogs and a count of Storage objects only; it did not read Auth user identifiers, account/profile payloads, Storage object paths, configuration values or secrets. No writes or platform operations were performed.
+
+| Check | Live result |
+|---|---:|
+| Application FK constraints from public/private | 216 across 104 source tables |
+| Application FKs targeting public | 147 |
+| Application FKs targeting auth.users(id) | 69 across 62 source tables |
+| Auth FK source distribution | 65 from public, 4 from private |
+| Auth FKs validated | 69/69 |
+| Auth FK source columns with non-NULL references | 37/69 (702 aggregate FK cells; not unique users or rows) |
+| Auth FK delete actions | 42 CASCADE, 18 SET NULL, 8 NO ACTION, 1 RESTRICT |
+| Non-internal triggers attached to auth.users | 3, all enabled in origin mode |
+| storage.objects / storage.buckets | 0 / 1 |
+
+The three live Auth triggers and their functions are:
+
+| Trigger | Function | Current state |
+|---|---|---|
+| on_auth_user_created | public.handle_new_auth_user() | Enabled |
+| trg_referral_signup_attribution | private.capture_signup_referral() | Enabled |
+| trg_referral_email_confirmed | private.process_referral_email_confirmation() | Enabled |
+
+This confirms the three-trigger count previously recorded in the identity design. The triggers have not been dropped or disabled. The Stage 3 identity-root draft groups creation of private.app_users, the trusted provisioning surface and retirement of these three legacy Auth triggers in one transaction; it does not perform the FK re-home. The 69-FK re-home is a separate three-phase plan: bounded NOT VALID replacement constraints, validation, then one atomic drop/rename cutover. Preserve this transaction boundary in the runbook and execution review. Do not disable the Auth triggers early: the Production website has not been switched and the Auth-backed legacy environment remains live.
+
+The Storage result is a snapshot, not a permanent guarantee. Recheck object ownership and bucket metadata at the execution window; do not remove the existing bucket. Non-NULL references remain in 37 of the 69 FK source columns (702 aggregate FK cells, not 702 unique records) as recorded in §3.2C, so zero-start remains blocked.
+
+This follow-up supersedes any older statement that the three Auth triggers were not revalidated after 20 November. It does not supersede the need for a fresh execution-window preflight, exact zero-state assertions, owner approval of the keep manifest, or explicit approval of the exact Production operation.
+
 ## 3. What must remain intact
 
 ### 3.1 Schema and platform setup
