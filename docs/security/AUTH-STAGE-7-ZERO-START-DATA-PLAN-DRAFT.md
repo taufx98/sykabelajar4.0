@@ -354,14 +354,13 @@ A fresh read-only PostgreSQL catalog query followed every application FK edge fr
 | Special comment dependency cluster | 3 tables: `public.comments`, `public.comment_likes`, `public.comment_reports` |
 | Comment relationships | `comment_likes.comment_id` → `comments.id` CASCADE; `comment_reports.comment_id` → `comments.id` CASCADE; `comments.parent_id` → `comments.id` CASCADE |
 
-The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables also depend on comments, and all three links are `ON DELETE CASCADE`. Keep the 99 other closure tables in the normal child-first order; handle the three-table comment cluster explicitly by deleting `public.comment_likes` and `public.comment_reports` before issuing one set-based `DELETE FROM public.comments` (which safely removes any remaining nested comments by its self-CASCADE). Never emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
+The live catalog shows that the only cycle in this user-linked dependency closure is the self-referential `public.comments.parent_id` FK. The likes and reports tables also depend on comments, and all three links are `ON DELETE CASCADE`. Keep the acyclic closure tables in the child-first order with the row-trigger overlay in §3.2H; move `public.user_roles` after `public.organizer_members`. Handle the three-table comment cluster explicitly by deleting `public.comment_likes` and `public.comment_reports` before issuing one set-based `DELETE FROM public.comments` (which safely removes any remaining nested comments by its self-CASCADE). Never emit a row-by-row parent deletion sequence. The exact three FK definitions and delete actions must be rechecked at the execution window.
 
 **Sanitized child-first dependency order from the 6 December catalog (102 tables; no row data):**
 
 ```text
 public.xp_ledger
 public.user_settings
-public.user_roles
 public.user_product_entitlements
 public.user_order_history_archives
 public.user_badges
@@ -433,6 +432,7 @@ public.payment_gateway_configs
 public.organizer_voucher_claims
 public.organizer_plans
 public.organizer_members
+public.user_roles
 public.organizer_custom_plan_requests
 public.ad_banners
 public.ad_banner_requests
@@ -466,6 +466,23 @@ private.referral_program_settings
 This order is a dependency report only, not a table-wide DELETE instruction. The final row manifest must skip protected/retained tables, use exact row scopes for any approved deletion, and use source-default INSERTs for approved reseeds. The list is stale if any FK is added, removed or altered; recompute it from a fresh Production catalog before execution.
 
 This is a metadata dependency result, not an execution plan approval. It does not authorize any DELETE, Auth Admin deletion, Stage 3 DDL or FK cutover. The reset plan must also account for the remaining child tables in the 102-table dependency closure and preserve only the exact approved system/configuration rows. Do not assume the 69 Auth FK columns alone describe all user-linked data.
+
+### 3.2H Live application DELETE-trigger audit — 6 December 2026
+
+A fresh read-only catalog inspection found **63 non-internal triggers** on `public`/`private` application tables, all enabled in origin mode. Four include the DELETE event bit. No trigger was disabled or changed.
+
+| Table / trigger | DELETE behavior | Zero-start consequence |
+|---|---|---|
+| `public.organizer_members.trg_guard_organizer_member_governance` | BEFORE DELETE; rejects deletion of a row where `member_role='owner'` or `role='owner'` unless the database context is a recognized Admin or the owner | **Execution blocker.** The live aggregate inventory reports 1 owner-membership row. A normal child-first DELETE or an Auth Admin cascade may fail closed on this row. Do not forge `auth.uid()`, impersonate an old demo Admin, edit the function, or disable the trigger as an unreviewed workaround. The exact one-row treatment and a narrow, separately rehearsed maintenance procedure require owner approval before any reset. |
+| `public.organizer_members.trg_sync_organizer_member_user_role` | AFTER DELETE; calls `private.sync_organizer_member_role_for_user`. That helper can insert/reactivate `user_roles.organizer_member` when another active membership or an `organizer` profile remains; otherwise it deactivates that role | Delete old `organizer_members` only after the old profile/active memberships are being cleared, then clear `public.user_roles` **after** all organizer membership rows so the trigger cannot recreate an old role assignment. The zero-state assertion must verify no legacy role rows remain. |
+| `public.question_options.protect_question_options_during_linear_exam` | BEFORE DELETE; rejects option deletion while a non-preview attempt is `IN_PROGRESS`, `SUBMITTED` or `GRADING` and still references the question | Delete attempt/event/runtime/question-link data first. At the execution window assert zero active exam attempts and no residual `exam_attempt_questions` links before deleting questions/options. |
+| `public.questions.protect_question_during_linear_exam` | BEFORE DELETE; the same active-attempt guard for the question | Same order and assertions as above. The 6 December aggregate read found 0 active non-preview attempts and 2 exam-question link rows; those links are disposable and must be cleared before question/option cleanup. |
+
+The count and trigger definitions are planning metadata only. The exact trigger/function hashes, enabled state, and event bits must be rechecked immediately before the operation. A final postflight must show all 63 application triggers still exist with their expected enabled state/definitions (except only an expressly approved temporary maintenance treatment, which must be fully restored before commit), and all demo/user-linked trigger side effects are absent. Triggers that only run on INSERT/UPDATE do not fire for a pure DELETE, but their schema definitions remain intact.
+
+**Ordering overlay:** the FK graph's 102-table order is not by itself sufficient because row-level triggers create side effects not represented by FKs. Move `public.user_roles` from the early FK-only position to **after `public.organizer_members`** in the final execution order. Delete `public.profiles` before `public.organizer_members`; then let the still-enabled role-sync trigger settle and delete `public.user_roles` last among these role-related rows. For the question cluster, keep `exam_attempt_questions` and attempts ahead of `public.question_options` and `public.questions`. The generator must overlay these trigger dependencies on the FK graph and abort if the owner-membership guard has not been specifically resolved.
+
+This audit does not authorize DML, trigger disablement, function replacement, Auth Admin deletion, Stage 3 DDL or FK cutover. The owner-membership blocker means the exact executable zero-start manifest remains **DRAFT / NO-GO** even though the broader fresh-start target is approved.
 
 ## 4. User-linked and demo/test data to clear
 
@@ -505,7 +522,7 @@ This is the proposed order for a future, separately approved reset. It is not an
 1. **Freeze and revalidate.** Keep the Production frontend disconnected and public signup closed. Confirm project ref, PostgreSQL version, schema/migration head and the full application FK catalog (216 constraints in the 5 December snapshot), separately reconciling the 69 application constraints that reference `auth.users(id)` against the 6 December read-only audit. No app writes should be occurring during the reset.
 2. **Approve the keep manifest.** Lock the exact configuration table rows/keys that will remain, including source-controlled badge definitions. Anything not explicitly allowlisted is excluded from the target zero-start dataset. Do not read or echo secret-bearing config values.
 3. **Generate filtered child-first order.** Recompute all 216 application FK edges from the live catalog and use the 102-table dependency closure reachable from the 62 Auth-linked source tables. The 99 acyclic closure tables can be ordered child-first; treat the `public.comments` self-FK as a single table-level delete unit because `comment_likes` and `comment_reports` both cascade to it and `comments.parent_id` self-cascades. Revalidate all actions and deferrability before producing SQL. Respect every `CASCADE`, `SET NULL`, `NO ACTION` and `RESTRICT` relationship.
-4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches and exact table names. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
+4. **Clear application/demo rows.** Use explicit child-first `DELETE` batches from the reviewed FK order plus the trigger overlay in §3.2H. Resolve the owner-membership DELETE guard through a separately approved/rehearsed procedure; until resolved, stop before touching `organizer_members` or deleting affected Auth users. Remove organizer memberships before final clearing of `user_roles`; clear attempts/question links and assert no active attempt before deleting questions/options. Do not use global `TRUNCATE CASCADE`, and do not reset identities/sequences unless a separately reviewed requirement exists. Retain only approved configuration rows and clear only the approved nullable Auth actor pointers.
 5. **Resolve Auth ownership dependencies.** Recheck `storage.objects` ownership. If any user-owned object exists, stop and review it; do not remove Storage buckets or platform schemas as a workaround. The current metadata reported zero objects, but this must be rechecked at the actual execution window.
 6. **Remove old Auth demo identities through the Admin API.** Only after all application FK references are gone and the owner explicitly approves the exact user-reset operation. Never delete rows directly from `auth.users`, `auth.identities`, `auth.sessions` or `auth.refresh_tokens`. Do not treat Auth-user deletion as immediate invalidation of already-issued access JWTs.
 7. **Apply Stage 3 only after zero assertions pass.** Create the empty `private.app_users` identity root from the reviewed Stage 3 draft, then run the freshly generated 69-FK three-phase plan: bounded replacement constraints `NOT VALID`, validation, and atomic cutover. No tombstone/user seeding is allowed.
@@ -518,6 +535,9 @@ PostgreSQL FK actions have different semantics: `CASCADE` deletes child rows, `S
 Before Stage 3 DDL:
 - `private.app_users` does not exist yet; after the identity-root draft it exists and contains **zero rows**.
 - Every one of the 69 live application FK source columns referencing `auth.users(id)` contains zero non-NULL values.
+- No legacy organizer membership/owner row remains; `public.user_roles` has zero old assignments after the organizer-member role-sync trigger has run.
+- Non-preview active attempts are zero and `exam_attempt_questions` has zero links before question/option cleanup.
+- All 63 application triggers match the reviewed live definition/event/enabled-state inventory; no temporary trigger disablement or altered guard remains.
 - All remaining application rows are exactly the approved preservation manifest; every non-allowlisted user/demo table is empty.
 - User/profile/role/ledger/chat/registration/order/attempt/participant/referral/notification/diagnostic data is absent.
 - No legacy Auth user, identity, session, refresh token or pending email/phone verification row remains after the approved Auth Admin deletion.
