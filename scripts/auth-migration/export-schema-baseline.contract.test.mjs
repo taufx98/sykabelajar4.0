@@ -24,7 +24,7 @@ assert.ok(script.includes('APP_FK_CATALOG_SQL="$(cat "$REPO_ROOT/scripts/auth-mi
 assert.ok(script.includes('--set=project_ref="$SUPABASE_PROJECT_REF"'));
 assert.ok(script.includes('verify-live-app-foreign-key-catalog.mjs'));
 assert.ok(script.includes('live-app-foreign-key-catalog.json'));
-assert.ok(script.includes('read the live public/private FK graph using catalog metadata only'));
+assert.ok(script.includes('Re-read the live public/private FK graph using catalog metadata only'));
 assert.ok(script.includes('CATALOG_METADATA_SQL="$(cat "$REPO_ROOT/scripts/auth-migration/stage3-baseline-metadata.sql")"'));
 assert.ok(script.includes('--command "$CATALOG_METADATA_SQL"'));
 assert.ok(script.includes('Stage 3 production catalog metadata snapshot is empty'));
