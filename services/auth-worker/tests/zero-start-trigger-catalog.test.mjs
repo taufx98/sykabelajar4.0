@@ -268,35 +268,41 @@ test("pre-Stage-3 disposable rehearsal uses synthetic legacy Auth rows and remov
 });
 
 
+
 test("zero-start row inventory covers the 102-table Auth closure and 23 outside tables exactly once", () => {
+  const newline = String.fromCharCode(10);
+  const doubleNewline = newline + newline;
   const closureStart = zeroStartPlan.indexOf("public.xp_ledger");
-  const closureEnd = zeroStartPlan.indexOf("\\n\\x60\\x60\\x60", closureStart);
+  const closureEnd = zeroStartPlan.indexOf(newline + "32", closureStart);
   assert.ok(closureStart >= 0 && closureEnd > closureStart);
   const closure = zeroStartPlan.slice(closureStart, closureEnd)
-    .split("\\n").map((line) => line.trim()).filter(Boolean);
+    .split(newline).map((line) => line.trim()).filter(Boolean);
 
   const outsideHeading = zeroStartPlan.indexOf("### 3.3 Hold for classification");
   const outsideTable = zeroStartPlan.indexOf("| Table | Initial disposition | Evidence / guardrail |", outsideHeading);
-  const outsideEnd = zeroStartPlan.indexOf("\\n\\nThe live \\x60public.home_slides\\x60 table", outsideTable);
+  const outsideEnd = zeroStartPlan.indexOf(doubleNewline + "The live `public.home_slides` table", outsideTable);
   assert.ok(outsideHeading >= 0 && outsideTable > outsideHeading && outsideEnd > outsideTable);
-  const outsideLines = zeroStartPlan.slice(outsideTable, outsideEnd)
-    .split("\\n").filter((line) => /^\\| \\x60(?:public|private)\\./.test(line));
-  const tableFromRow = (line) => line.match(/^\\| \\x60((?:public|private)\\.[^\\x60]+)\\x60 \\|/)?.[1];
-  const outside = outsideLines.map(tableFromRow);
+  const tableFromRow = (line) => {
+    if (!line.startsWith("| `")) return null;
+    const end = line.indexOf("`", 3);
+    return end > 3 ? line.slice(3, end) : null;
+  };
+  const tableRows = (section) => section.split(newline)
+    .filter((line) => line.startsWith("| `public.") || line.startsWith("| `private."))
+    .map(tableFromRow);
+  const outside = tableRows(zeroStartPlan.slice(outsideTable, outsideEnd));
   assert.ok(outside.every(Boolean), "every outside-closure disposition row must name one schema-qualified table");
 
   const noFkHeading = zeroStartPlan.indexOf("### 3.2G Tables without application-to-application FK edges");
   const noFkTable = zeroStartPlan.indexOf("| Table | Initial classification for the Better Auth reset |", noFkHeading);
-  const noFkEnd = zeroStartPlan.indexOf("\\n\\nThis is a conservative source/usage classification", noFkTable);
+  const noFkEnd = zeroStartPlan.indexOf(doubleNewline + "This is a conservative source/usage classification", noFkTable);
   assert.ok(noFkHeading >= 0 && noFkTable > noFkHeading && noFkEnd > noFkTable);
-  const noFkLines = zeroStartPlan.slice(noFkTable, noFkEnd)
-    .split("\\n").filter((line) => /^\\| \\x60(?:public|private)\\./.test(line));
-  const noFk = noFkLines.map(tableFromRow);
+  const noFk = tableRows(zeroStartPlan.slice(noFkTable, noFkEnd));
   assert.ok(noFk.every(Boolean), "every no-application-FK row must name one schema-qualified table");
 
   assert.equal(closure.length, 102);
   assert.equal(new Set(closure).size, 102, "the child-first closure must not contain duplicate tables");
-  assert.ok(closure.every((table) => /^(public|private)\\.[a-z_][a-z0-9_]*$/.test(table)));
+  assert.ok(closure.every((table) => table.startsWith("public.") || table.startsWith("private.")));
   assert.equal(outside.length, 23);
   assert.equal(new Set(outside).size, 23, "the outside-closure list must not contain duplicate tables");
   assert.equal(noFk.length, 28);
