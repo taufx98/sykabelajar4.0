@@ -64,10 +64,10 @@ test("the SQL query reads only FK catalog metadata and is project-pinned by the 
   assert.match(sql, /pg_catalog\.pg_class/);
   assert.match(sql, /pg_catalog\.pg_namespace/);
   assert.match(sql, /pg_catalog\.pg_attribute/);
-  assert.match(sql, /:'project_ref'::text/);
+  assert.ok(sql.includes("'__PROJECT_REF__'::text"));
   assert.doesNotMatch(sql, /INSERT\s+INTO|UPDATE\s+|DELETE\s+FROM|TRUNCATE|DROP\s+/i);
   assert.ok(exporter.includes("live-app-foreign-key-catalog.sql"));
-  assert.ok(exporter.includes("--set=project_ref=\"$SUPABASE_PROJECT_REF\""));
+  assert.ok(exporter.includes('APP_FK_CATALOG_SQL="${APP_FK_CATALOG_SQL//__PROJECT_REF__/$SUPABASE_PROJECT_REF}"'));
   assert.ok(exporter.includes("verify-live-app-foreign-key-catalog.mjs"));
   assert.ok(exporter.includes("live-app-foreign-key-catalog.json"));
 });
