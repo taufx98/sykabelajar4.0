@@ -35,6 +35,10 @@ const dependentRowSelectorTemplates = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const transitiveRowSelectorClosureDraft = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json", import.meta.url),
+  "utf8",
+));
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
@@ -864,4 +868,103 @@ test("dependent row selector templates match all 147 application FK edges and re
   assert.ok(plan.edges.filter(edge => edge.on_delete === "SET NULL").every(edge => edge.selector_notes.set_null_does_not_delete_child));
   assert.ok(plan.edges.filter(edge => edge.on_delete === "RESTRICT" || edge.on_delete === "NO ACTION").every(edge => edge.selector_notes.no_action_or_restrict_requires_child_dependency_resolution));
   assert.ok(plan.edges.some(edge => edge.parent_selector_status === "BLOCKED_PARENT_PROTECTED_NO_TOUCH"));
+});
+
+
+test("transitive row selector closure covers the 100-table FK-reachable set and excludes protected roots", () => {
+  const plan = transitiveRowSelectorClosureDraft;
+  assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(plan.status, "DRAFT_TRANSITIVE_FK_SELECTOR_TEMPLATES_ONLY");
+  assert.equal(plan.counts.direct_auth_fk_source_table_count, 62);
+  assert.equal(plan.counts.direct_auth_selector_root_count, 60);
+  assert.equal(plan.counts.protected_direct_auth_tables_excluded, 2);
+  assert.equal(plan.counts.transitive_selector_closure_table_count, 100);
+  assert.equal(plan.tables.length, 100);
+  assert.equal(plan.counts.auth_linked_graph_inventory_table_count, 102);
+  assert.equal(plan.counts.internal_dependency_edge_count, 129);
+  assert.equal(plan.internal_dependency_edges.length, 129);
+  assert.equal(plan.counts.self_recursive_edge_count, 1);
+  assert.equal(plan.self_recursive_edges[0].constraint, "comments_parent_id_fkey");
+  assert.equal(plan.counts.closure_child_to_external_parent_edge_count, 15);
+  assert.equal(plan.counts.external_child_to_closure_parent_edge_count, 0);
+  assert.equal(plan.counts.external_to_external_edge_count, 2);
+  assert.equal(plan.counts.topologically_ordered_nonself_table_count, 100);
+  assert.deepEqual(plan.counts.dependency_depth_distribution, { "0": 60, "1": 28, "2": 9, "3": 1, "4": 2 });
+
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const directByTable = new Map(directAuthRowSelectors.tables.map((entry) => [entry.table, entry]));
+  const directRoots = new Set(directAuthRowSelectors.tables.filter((entry) => entry.predicate_template).map((entry) => entry.table));
+  const excluded = new Map(plan.protected_direct_auth_exclusions.map((entry) => [entry.table, entry]));
+  assert.deepEqual([...excluded.keys()].sort(), [
+    "public.payment_gateway_configs",
+    "public.payment_gateway_state",
+  ]);
+  for (const entry of plan.protected_direct_auth_exclusions) {
+    assert.equal(entry.predicate_template, null);
+    assert.equal(entry.disposition, "protected_no_touch");
+    assert.equal(entry.selector_execution_allowed, false);
+    assert.equal(entry.production_execution_allowed, false);
+    assert.equal(entry.application_fk_adjacency, "NONE_IN_PINNED_SNAPSHOT");
+  }
+
+  const catalogEdges = appForeignKeySnapshot.foreign_keys.map((edge) => ({
+    ...edge,
+    child: edge.source_schema + "." + edge.source_table,
+    parent: edge.target_schema + "." + edge.target_table,
+  }));
+  const closureNames = new Set(plan.tables.map((entry) => entry.table));
+  const expectedEdges = catalogEdges.filter((edge) =>
+    closureNames.has(edge.child) && closureNames.has(edge.parent) && !edge.self_reference
+  );
+  const actualEdges = new Map(plan.internal_dependency_edges.map((edge) => [edge.constraint, edge]));
+  assert.equal(actualEdges.size, expectedEdges.length);
+  assert.deepEqual([...actualEdges.keys()].sort(), expectedEdges.map((edge) => edge.name).sort());
+
+  const childrenByParent = new Map();
+  for (const edge of catalogEdges) {
+    if (edge.self_reference) continue;
+    if (!childrenByParent.has(edge.parent)) childrenByParent.set(edge.parent, []);
+    childrenByParent.get(edge.parent).push(edge.child);
+  }
+  const reachable = new Set(directRoots);
+  const queue = [...directRoots];
+  for (let i = 0; i < queue.length; i++) {
+    for (const child of childrenByParent.get(queue[i]) || []) {
+      if (!reachable.has(child)) {
+        reachable.add(child);
+        queue.push(child);
+      }
+    }
+  }
+  assert.deepEqual([...closureNames].sort(), [...reachable].sort());
+  assert.deepEqual([...directRoots].sort(), plan.tables.filter((entry) => entry.direct_auth_selector).map((entry) => entry.table).sort());
+
+  for (const entry of plan.tables) {
+    const manifest = manifestByTable.get(entry.table);
+    assert.ok(manifest, entry.table);
+    assert.equal(entry.disposition, manifest.disposition, entry.table);
+    assert.equal(entry.child_first_order, manifest.child_first_order, entry.table);
+    assert.equal(entry.selector_formula.executable, false, entry.table);
+    assert.equal(entry.selector_formula.exact_row_keys_resolved, false, entry.table);
+    assert.equal(entry.selector_execution_allowed, false, entry.table);
+    assert.equal(entry.production_execution_allowed, false, entry.table);
+    assert.equal(entry.selector_formula.combine, "OR", entry.table);
+
+    const direct = directByTable.get(entry.table);
+    assert.equal(entry.direct_auth_selector?.predicate_template ?? null, direct?.predicate_template ?? null, entry.table);
+    const expectedParents = expectedEdges.filter((edge) => edge.child === entry.table).map((edge) => edge.name).sort();
+    const actualParents = entry.parent_dependency_branches.map((edge) => edge.constraint).sort();
+    assert.deepEqual(actualParents, expectedParents, entry.table);
+    assert.deepEqual(entry.selector_formula.branches.filter((branch) => branch.kind === "selected_parent_fk").map((branch) => branch.constraint).sort(), expectedParents, entry.table);
+  }
+
+  assert.equal(plan.guardrails.row_data_read, false);
+  assert.equal(plan.guardrails.row_count_captured, false);
+  assert.equal(plan.guardrails.selector_predicates_executed, false);
+  assert.equal(plan.guardrails.delete_sql_generated, false);
+  assert.equal(plan.guardrails.sql_generation_allowed, false);
+  assert.equal(plan.guardrails.selector_execution_allowed, false);
+  assert.equal(plan.guardrails.production_execution_allowed, false);
+  assert.equal(plan.guardrails.zero_start_authorized, false);
+  assert.equal(plan.guardrails.row_level_manifest_complete, false);
 });
