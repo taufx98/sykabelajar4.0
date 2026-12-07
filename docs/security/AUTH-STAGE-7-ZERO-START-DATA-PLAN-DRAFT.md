@@ -513,7 +513,7 @@ The 102-table sequence therefore respects all 130 inter-table FK edges inside it
 
 These four constraints do not change the separate 69-FK `auth.users(id)` inventory. They are additional live profile edges and must not be silently omitted, validated, dropped or replaced during zero-start planning. The current repository search did not find migrations naming these exact constraints; their origin remains unresolved. Treat their live names, source/target columns, delete semantics and validation state as execution-window preflight metadata. All four are ordered before `public.profiles` in the existing child-first sequence.
 
-The sanitized catalog is pinned in `scripts/auth-migration/live-app-foreign-key-catalog.json`. The new CI contract checks the 147-edge count, closure/outer-set partition, all 102 table positions, the single comment self-FK and the exact four NOT VALID constraints. It is a drift detector, not DML or authorization to change a constraint. In addition, the protected `Auth Production Schema Baseline` now executes `scripts/auth-migration/live-app-foreign-key-catalog.sql` against the live project using catalog metadata only, then calls `scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs` before the schema dump/restore is used. It fails closed if the live FK catalog differs from the pinned snapshot or if the 102-table sequence no longer respects the graph. The first successful protected execution of this live gate was [run #47730176424](https://github.com/taufx98/sykabelajar4.0/actions/runs/47730176424) on 7 December 2026 (91/91 steps successful).
+The sanitized catalog is pinned in `scripts/auth-migration/live-app-foreign-key-catalog.json`. The new CI contract checks the 147-edge count, closure/outer-set partition, all 102 table positions, the single comment self-FK and the exact four NOT VALID constraints. It is a drift detector, not DML or authorization to change a constraint. In addition, the protected `Auth Production Schema Baseline` now executes `scripts/auth-migration/live-app-foreign-key-catalog.sql` against the live project using catalog metadata only, then calls `scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs` before the schema dump/restore is used. It fails closed if the live FK catalog differs from the pinned snapshot or if the 102-table sequence no longer respects the graph. The first successful protected execution of this live gate was [run #47730176424](https://github.com/taufx98/sykabelajar4.0/actions/runs/47730176424) on 7 December 2026 (91/91 steps successful). A later post-merge revalidation on commit `5a1407bbfd22cfaa31a9bac5b32e554e336f187d` is recorded in §3.2K; it repeated the full live-catalog preflight and disposable regression with all 91/91 steps successful.
 
 This read-only graph check makes no row-level keep/delete decisions and does not approve the Production operation. The exact row manifest and explicit Production approval remain DRAFT / NO-GO.
 
@@ -547,6 +547,28 @@ The four underlying DELETE triggers remain exactly those recorded in §3.2H: two
 The overlay's FK totals and trigger definitions are pinned to the 7 December FK catalog and the 6 December trigger catalog. Its contract test compares the exact table set, every incoming/outgoing edge, each trigger/function fingerprint, and every derived CASCADE-to-DELETE-trigger path. The post-merge baseline continues to run the same catalog/restore acceptance on an isolated disposable database; it never executes the proposed Production reset.
 
 **Hard boundary:** this overlay does not add row selectors, capture live execution-window row counts, decide audit/financial retention, classify unresolved configuration keys, generate DELETE SQL or approve any operation. Its status remains `DRAFT_METADATA_ONLY_OWNER_REVIEW_REQUIRED`; SQL generation and Production execution remain disabled. Recompute the live catalogs immediately before any future owner-approved operation. Do not infer that a passing static contract or disposable baseline is permission to execute the zero-start reset.
+
+### 3.2K Latest post-merge schema-only baseline — 7 December 2026
+
+The latest protected **Auth Production Schema Baseline** is [run #47777886254](https://github.com/taufx98/sykabelajar4.0/actions/runs/47777886254), on commit `5a1407bbfd22cfaa31a9bac5b32e554e336f187d` (PR #470 merge). It completed **91/91 steps successfully**, with zero failed and zero skipped steps.
+
+Key confirmations from that run:
+
+| Step | Result |
+|---|---|
+| Export live Production schema only | Passed; catalog/export path is read-only |
+| Live 147-edge application FK catalog and dependency order | Passed; pinned catalog accepted before restore |
+| Pre-Stage-3 organizer-membership reset rehearsal | Passed on the disposable restore; guard behavior and trigger restoration checked |
+| Stage 3 identity-root application and 69-FK expand/validate/cutover simulation | Passed on the disposable restore only |
+| Provisioning/referral/email/phone/organizer regressions and rollback-only behavior tests | Passed on the disposable restore |
+| 23-table RLS and 14 portal RPC boundary regressions | Passed |
+| Fail-closed 69-FK rollback and complete Stage 3 rollback simulations | Passed on the disposable restore |
+| Stage 5 Cloudinary/payment Edge integration | Passed with disposable-only fixtures |
+| Stop local Supabase and remove export/temp artifacts | Passed |
+
+The latest post-merge Auth Worker CI [#47777886198](https://github.com/taufx98/sykabelajar4.0/actions/runs/47777886198) and read-only Cloudflare staging preflight [#47777886384](https://github.com/taufx98/sykabelajar4.0/actions/runs/47777886384) also passed. The PR #470 Auth Schema PR Contracts run [#47777664013](https://github.com/taufx98/sykabelajar4.0/actions/runs/47777664013) passed before merge. These checks did not deploy or mutate staging or Production.
+
+This repeat baseline supersedes the earlier run as the **latest evidence record**, not as authorization. The 125-table row/key manifest remains incomplete, audit/financial retention and new-site data decisions remain open, and no exact destructive Production operation has been approved. There was no Production DDL/DML, Auth Admin deletion, D1/Worker mutation, secret/Pages/DNS change, email send, owner bootstrap, Admin grant or frontend cutover. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
 ## 4. User-linked and demo/test data to clear
 

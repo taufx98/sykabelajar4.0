@@ -583,6 +583,8 @@ test("zero-start impact overlay matches all 125 tables, 147 FK edges and 63 trig
   assert.equal(overlay.guardrails.explicit_owner_approval_required_for_each_row_action, true);
   assert.equal(overlay.guardrails.zero_start_is_not_authorized, true);
   assert.match(zeroStartPlan, /### 3\.2J Live FK and DELETE-trigger impact overlay — 7 December 2026/);
+  assert.match(zeroStartPlan, /### 3\.2K Latest post-merge schema-only baseline — 7 December 2026/);
+  assert.match(zeroStartPlan, /run #47777886254[\s\S]*?91\/91 steps successfully/);
   assert.match(zeroStartPlan, /AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT\.json/);
   assert.match(zeroStartPlan, /public\.organizers.*organizer_members/s);
   assert.match(zeroStartPlan, /public\.competitions.*question_options/s);
