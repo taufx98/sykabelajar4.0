@@ -273,7 +273,7 @@ test("zero-start row inventory covers the 102-table Auth closure and 23 outside 
   const newline = String.fromCharCode(10);
   const doubleNewline = newline + newline;
   const closureStart = zeroStartPlan.indexOf("public.xp_ledger");
-  const closureEnd = zeroStartPlan.indexOf(newline + "32", closureStart);
+  const closureEnd = zeroStartPlan.indexOf(newline + "```", closureStart);
   assert.ok(closureStart >= 0 && closureEnd > closureStart);
   const closure = zeroStartPlan.slice(closureStart, closureEnd)
     .split(newline).map((line) => line.trim()).filter(Boolean);
