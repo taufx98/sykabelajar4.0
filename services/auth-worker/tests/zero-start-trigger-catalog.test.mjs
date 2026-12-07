@@ -917,6 +917,10 @@ test("transitive row selector closure covers the 100-table FK-reachable set and 
   assert.equal(plan.internal_dependency_edges.length, 129);
   assert.equal(plan.counts.self_recursive_edge_count, 1);
   assert.equal(plan.self_recursive_edges[0].constraint, "comments_parent_id_fkey");
+  assert.equal(plan.self_recursive_edges[0].child_columns[0], "parent_id");
+  assert.equal(plan.self_recursive_edges[0].parent_columns[0], "id");
+  assert.equal(plan.self_recursive_edges[0].recursive_handling.recursive_step_template, "child_row.parent_id = recursive_parent.id");
+  assert.equal(plan.self_recursive_edges[0].recursive_handling.key_column, "id");
   assert.equal(plan.counts.closure_child_to_external_parent_edge_count, 15);
   assert.equal(plan.counts.external_child_to_closure_parent_edge_count, 0);
   assert.equal(plan.counts.external_to_external_edge_count, 2);
