@@ -44,6 +44,9 @@ jobs:
       - name: Verify exact restored FK catalog contract
         run: node scripts/auth-migration/verify-restored-auth-fk-catalog.test.mjs
 
+      - name: Verify live application FK drift preflight and child-first order
+        run: node --test scripts/auth-migration/verify-live-app-foreign-key-catalog.test.mjs
+
       - name: Verify Stage 3 Production metadata parity and 59-function ACL restore
         run: |
           node scripts/auth-migration/verify-stage3-baseline-metadata.test.mjs
