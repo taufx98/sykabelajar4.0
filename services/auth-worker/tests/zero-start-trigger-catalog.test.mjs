@@ -39,6 +39,38 @@ const transitiveRowSelectorClosureDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const sourceSeedReconciliationDraft = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json", import.meta.url),
+  "utf8",
+));
+const platformSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260828_platform_settings.sql", import.meta.url), "utf8"
+);
+const adBannerSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260828_ad_banners.sql", import.meta.url), "utf8"
+);
+const entitlementSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql", import.meta.url), "utf8"
+);
+const badgeSeedMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260908_badge_management.sql", import.meta.url), "utf8"
+);
+const chatSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260904_chat_spam_penalty_settings.sql", import.meta.url), "utf8"
+);
+const referralSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261101052650_referral_campaign_reward_settings.sql", import.meta.url), "utf8"
+);
+const referralUpdateMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261101053920_referral_campaign_realtime_invalidation.sql", import.meta.url), "utf8"
+);
+const referralPromoMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261101090004_referral_milestone_payouts_and_custom_promo.sql", import.meta.url), "utf8"
+);
+const paymentSettingsMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261029090000_unified_payment_gateway_settings.sql", import.meta.url), "utf8"
+);
+
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
@@ -964,6 +996,80 @@ test("transitive row selector closure covers the 100-table FK-reachable set and 
   assert.equal(plan.guardrails.delete_sql_generated, false);
   assert.equal(plan.guardrails.sql_generation_allowed, false);
   assert.equal(plan.guardrails.selector_execution_allowed, false);
+  assert.equal(plan.guardrails.production_execution_allowed, false);
+  assert.equal(plan.guardrails.zero_start_authorized, false);
+  assert.equal(plan.guardrails.row_level_manifest_complete, false);
+});
+
+test("source-seed reconciliation stays metadata-only and matches reviewed migration keys", () => {
+  const plan = sourceSeedReconciliationDraft;
+  assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(plan.status, "DRAFT_SOURCE_CODE_EVIDENCE_OWNER_REVIEW_REQUIRED");
+  assert.equal(plan.counts.source_managed_candidate_tables, 6);
+  assert.equal(plan.counts.protected_or_out_of_scope_tables, 3);
+  assert.equal(plan.counts.approved_preserve_tables, 0);
+  assert.equal(plan.counts.approved_recreate_tables, 0);
+
+  const platform = plan.source_managed_candidates.find(entry => entry.table === "public.platform_settings");
+  for (const key of ["admin_banks", "whatsapp_number", "chat_enabled", "chat_type"]) {
+    assert.match(platformSettingsMigration, new RegExp("'" + key + "'"));
+    assert.ok(platform.evidence.source_keys.includes(key));
+  }
+  assert.match(chatSettingsMigration, /insert into public\.platform_settings\s*\(key,value\)[\s\S]*?'chat_spam_policy'/i);
+  assert.equal(platform.evidence.additional_source_key, "chat_spam_policy");
+
+  const adBanner = plan.source_managed_candidates.find(entry => entry.table === "public.ad_banner_settings");
+  assert.match(adBannerSettingsMigration, /INSERT INTO ad_banner_settings\s*\(slide_duration_seconds,\s*price_per_lot_daily\)[\s\S]*?ON CONFLICT DO NOTHING/i);
+  assert.equal(adBanner.evidence.stable_natural_key_in_seed, false);
+
+  const entitlements = plan.source_managed_candidates.find(entry => entry.table === "public.plan_entitlements");
+  for (const key of entitlements.evidence.source_seed_keys) {
+    const escapedPlan = key.plan_code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedCapability = key.capability.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(entitlementSettingsMigration, new RegExp("SELECT '" + escapedPlan + "','" + escapedCapability + "',1", "i"));
+  }
+  assert.equal(entitlements.evidence.source_seed_keys.length, 3);
+
+  const daily = plan.source_managed_candidates.find(entry => entry.table === "public.daily_checkin_settings");
+  assert.match(entitlementSettingsMigration, /INSERT INTO public\.daily_checkin_settings\(id\) VALUES\(true\) ON CONFLICT\(id\) DO NOTHING/i);
+  assert.deepEqual(daily.evidence.singleton_key, { id: true });
+
+  const badges = plan.source_managed_candidates.find(entry => entry.table === "public.badges");
+  const badgeInsert = badgeSeedMigration.slice(badgeSeedMigration.toLowerCase().indexOf("insert into public.badges"));
+  for (const code of badges.evidence.source_managed_codes) {
+    assert.match(badgeInsert, new RegExp("\\('" + code + "'"));
+  }
+  assert.equal(badges.evidence.source_managed_codes.length, 6);
+
+  const referral = plan.source_managed_candidates.find(entry => entry.table === "private.referral_program_settings");
+  assert.match(referralSettingsMigration, /INSERT INTO private\.referral_program_settings\s*\(id\)\s*VALUES\s*\(true\)\s*ON CONFLICT\s*\(id\)\s*DO NOTHING/i);
+  assert.match(referralUpdateMigration, /INSERT INTO private\.referral_program_settings\s*\([\s\S]*?base_reward_amount[\s\S]*?updated_by/i);
+  assert.match(referralPromoMigration, /INSERT INTO private\.referral_program_settings\s*\([\s\S]*?milestone_tiers[\s\S]*?promo_is_enabled[\s\S]*?updated_by/i);
+  assert.equal(referral.evidence.later_mutable_update_migrations.length, 2);
+
+  const paymentState = plan.protected_or_out_of_scope.find(entry => entry.table === "public.payment_gateway_state");
+  const paymentConfigs = plan.protected_or_out_of_scope.find(entry => entry.table === "public.payment_gateway_configs");
+  const paymentMethods = plan.protected_or_out_of_scope.find(entry => entry.table === "public.organizer_payment_methods");
+  assert.match(paymentSettingsMigration, /insert into public\.payment_gateway_state\s*\(id,\s*active_provider,\s*automatic_payments_enabled\)/i);
+  assert.match(paymentSettingsMigration, /insert into public\.organizer_payment_methods\s*\(/i);
+  for (const entry of [paymentState, paymentConfigs, paymentMethods]) {
+    assert.equal(entry.execution_authorized, false);
+    assert.notEqual(entry.classification, "APPROVED_PRESERVE");
+  }
+
+  assert.deepEqual(plan.no_source_seed_identified_in_reviewed_search.sort(), [
+    "public.feature_flags",
+    "public.global_settings",
+    "public.notification_settings",
+    "public.organizer_payment_field_settings",
+    "public.plan_catalog",
+    "public.roles",
+  ].sort());
+  assert.equal(plan.guardrails.live_row_data_read, false);
+  assert.equal(plan.guardrails.payment_values_or_secret_config_read, false);
+  assert.equal(plan.guardrails.delete_sql_generated, false);
+  assert.equal(plan.guardrails.ddl_or_dml_executed, false);
+  assert.equal(plan.guardrails.row_action_authorized, false);
   assert.equal(plan.guardrails.production_execution_allowed, false);
   assert.equal(plan.guardrails.zero_start_authorized, false);
   assert.equal(plan.guardrails.row_level_manifest_complete, false);
