@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { summarizeForeignKeyGraph, verifyLiveCatalog } from "../../../scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs";
 
+const authUsersForeignKeySnapshot = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-auth-users-fk-catalog.json", import.meta.url),
+  "utf8",
+));
 const snapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
   "utf8",
@@ -21,6 +25,10 @@ const zeroStartDispositionDraft = JSON.parse(readFileSync(
 ));
 const zeroStartImpactOverlay = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT.json", import.meta.url),
+  "utf8",
+));
+const directAuthRowSelectors = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json", import.meta.url),
   "utf8",
 ));
 const organizerMembershipResetDraft = readFileSync(
@@ -692,4 +700,97 @@ test("zero-start impact overlay matches all 125 tables, 147 FK edges and 63 trig
   assert.equal(overlayByTable.get("public.question_banks").cascaded_delete_guard_paths.some((path) =>
     path.guarded_table === "public.questions" || path.guarded_table === "public.question_options"
   ), true, "question-bank deletion can reach active-exam guarded question rows");
+});
+
+
+test("direct Auth row selector draft maps all 69 auth.users FKs across 62 tables without row access", () => {
+  const selectors = directAuthRowSelectors;
+  assert.match(zeroStartPlan, /### 3\.2L Direct Auth-user row selector templates — 7 December 2026/);
+  assert.match(zeroStartPlan, /AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT\.json/);
+  assert.match(zeroStartPlan, /row_level_manifest_complete=false/);
+  assert.match(zeroStartPlan, /tracked Stage 7 checklist remains \*\*18\/27 \(66\.7%\)\*\*/);
+  assert.equal(selectors.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(selectors.status, "DRAFT_DIRECT_AUTH_SELECTOR_METADATA_ONLY");
+  assert.equal(selectors.counts.constraint_count, 69);
+  assert.equal(selectors.counts.table_count, 62);
+  assert.equal(selectors.guardrails.row_values_read, false);
+  assert.equal(selectors.guardrails.row_counts_read, false);
+  assert.equal(selectors.guardrails.predicate_queries_executed, false);
+  assert.equal(selectors.guardrails.delete_sql_generated, false);
+  assert.equal(selectors.guardrails.sql_generation_allowed, false);
+  assert.equal(selectors.guardrails.selector_execution_allowed, false);
+  assert.equal(selectors.guardrails.production_execution_allowed, false);
+  assert.equal(selectors.guardrails.zero_start_authorized, false);
+
+  const expectedEdges = authUsersForeignKeySnapshot.foreign_keys;
+  assert.equal(expectedEdges.length, 69);
+  const q = (schema, table) => schema + "." + table;
+  const expectedByTable = new Map();
+  for (const edge of expectedEdges) {
+    assert.equal(edge.target_schema, "auth");
+    assert.equal(edge.target_table, "users");
+    assert.deepEqual(edge.target_columns, ["id"]);
+    const table = q(edge.source_schema, edge.source_table);
+    if (!expectedByTable.has(table)) expectedByTable.set(table, []);
+    expectedByTable.get(table).push({
+      constraint: edge.name,
+      source_columns: edge.source_columns,
+      target_columns: edge.target_columns,
+      on_delete: edge.on_delete,
+      on_update: edge.on_update,
+      validated: edge.validated,
+      deferrable: edge.deferrable,
+      initially_deferred: edge.initially_deferred,
+      match_type: edge.match_type,
+    });
+  }
+
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const overlayByTable = new Map(zeroStartImpactOverlay.tables.map((entry) => [entry.table, entry]));
+  const actualByTable = new Map(selectors.tables.map((entry) => [entry.table, entry]));
+  assert.equal(actualByTable.size, 62);
+  assert.deepEqual([...actualByTable.keys()].sort(), [...expectedByTable.keys()].sort());
+
+  const expectedStatus = (entry) => {
+    if (entry.disposition === "protected_no_touch") return "PROTECTED_NO_TOUCH_NO_ROW_SELECTOR";
+    if (entry.disposition.includes("retention_review")) return "RETENTION_REVIEW_REQUIRED";
+    if (entry.disposition.startsWith("hold_")) return "HOLD_OWNER_REVIEW_REQUIRED";
+    if (entry.disposition.includes("recreate_source_seed") || entry.disposition.includes("source_seed")) return "SOURCE_SEED_RECREATE_REVIEW";
+    return "CANDIDATE_DIRECT_AUTH_LINK_ROWS";
+  };
+  for (const [table, edges] of expectedByTable) {
+    const actual = actualByTable.get(table);
+    const manifest = manifestByTable.get(table);
+    assert.ok(manifest, table + " must exist in the 125-table disposition manifest");
+    assert.deepEqual(actual.constraints, edges.sort((a, b) => a.constraint.localeCompare(b.constraint)), table);
+    assert.equal(actual.disposition, manifest.disposition, table);
+    assert.equal(actual.selection_status, expectedStatus(manifest), table);
+    assert.equal(actual.readiness.direct_auth_fk_predicate_derived, true, table);
+    assert.equal(actual.readiness.row_values_read, false, table);
+    assert.equal(actual.readiness.matching_row_count_captured, false, table);
+    assert.equal(actual.readiness.child_dependency_rows_covered, false, table);
+    assert.equal(actual.readiness.explicit_owner_approval_required, true, table);
+    assert.equal(actual.readiness.selector_execution_allowed, false, table);
+    assert.equal(actual.readiness.production_execution_allowed, false, table);
+
+    const cols = [...new Set(edges.flatMap((edge) => edge.source_columns))].sort();
+    assert.deepEqual(actual.predicate_columns, cols, table);
+    if (manifest.disposition === "protected_no_touch") {
+      assert.equal(actual.predicate_template, null, table + " must not expose a row predicate for protected no-touch data");
+    } else {
+      assert.ok(typeof actual.predicate_template === "string" && actual.predicate_template.length > 0, table);
+      for (const col of cols) assert.ok(actual.predicate_template.includes('source_row."' + col + '" IS NOT NULL'), table + " missing selector column " + col);
+    }
+    const expectedDeleteTriggers = (overlayByTable.get(table)?.delete_triggers || []).map((trigger) => trigger.name).sort();
+    assert.deepEqual(actual.trigger_delete_preconditions, expectedDeleteTriggers, table + " DELETE trigger preconditions");
+  }
+  assert.equal(actualByTable.get("public.attempts").predicate_template.includes('"participant_id" IS NOT NULL'), true);
+  assert.equal(actualByTable.get("public.attempts").predicate_template.includes('"preview_owner_id" IS NOT NULL'), true);
+  assert.equal(actualByTable.get("public.chat_blocks").predicate_template.includes('"blocked_id" IS NOT NULL'), true);
+  assert.equal(actualByTable.get("public.chat_blocks").predicate_template.includes('"blocker_id" IS NOT NULL'), true);
+  assert.equal(actualByTable.get("public.organizer_members").trigger_delete_preconditions.includes("trg_guard_organizer_member_governance"), true);
+  assert.equal(actualByTable.get("public.currency_adjustment_logs").selection_status, "RETENTION_REVIEW_REQUIRED");
+  assert.equal(actualByTable.get("public.audit_logs").selection_status, "RETENTION_REVIEW_REQUIRED");
+  assert.equal(actualByTable.get("public.payment_gateway_configs").predicate_template, null);
+  assert.equal(actualByTable.get("public.payment_gateway_state").predicate_template, null);
 });
