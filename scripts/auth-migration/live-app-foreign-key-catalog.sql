@@ -2,7 +2,7 @@
 -- This query reads PostgreSQL catalog metadata only; it never reads application rows.
 -- psql variable project_ref must be pinned to the verified Supabase DB2 project ref.
 SELECT jsonb_build_object(
-  'project_ref', :'project_ref'::text,
+  'project_ref', '__PROJECT_REF__'::text,
   'application_fk_count', count(*)::integer,
   'foreign_keys', COALESCE(
     jsonb_agg(
