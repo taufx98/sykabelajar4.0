@@ -517,6 +517,37 @@ The sanitized catalog is pinned in `scripts/auth-migration/live-app-foreign-key-
 
 This read-only graph check makes no row-level keep/delete decisions and does not approve the Production operation. The exact row manifest and explicit Production approval remain DRAFT / NO-GO.
 
+### 3.2J Live FK and DELETE-trigger impact overlay — 7 December 2026
+
+The read-only Production catalogs were combined into [AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT.json](AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT.json). This is a metadata-only impact map for all 125 tables in the table-disposition manifest. It pins the source manifest, all 147 application FK edges, and all 63 enabled non-internal application trigger definitions. For each table it records inbound FK delete effects, outgoing FK dependencies, trigger/function fingerprints, DELETE-trigger membership, and transitive CASCADE paths that can reach a DELETE trigger.
+
+| Catalog check | Pinned result |
+|---|---:|
+| Application tables covered | 125 (102 Auth-linked closure + 23 outside) |
+| Application FK edges | 147 |
+| FK `ON DELETE CASCADE` | 82 |
+| FK `ON DELETE SET NULL` | 44 |
+| FK `ON DELETE RESTRICT` | 17 |
+| FK `ON DELETE NO ACTION` | 4 |
+| Enabled non-internal application triggers | 63 across 36 tables |
+| DELETE-event triggers | 4 across 3 tables |
+| Root tables whose CASCADE can reach a DELETE guard | 4 |
+
+**Four root tables have transitive CASCADE paths into DELETE guards and must not be treated as ordinary table-clear candidates:**
+
+| Root | Cascaded path | Guard reached | Required handling |
+|---|---|---|---|
+| `public.organizers` | `organizer_members_organizer_id_fkey` | `public.organizer_members`: owner-governance BEFORE DELETE and role-sync AFTER DELETE | Apply only the exact rehearsed organizer-membership procedure after the execution-window trigger fingerprint/count preflight and a separate explicit owner approval. Preserve role-sync while it runs; clear `public.user_roles` after it cannot recreate legacy role rows. |
+| `public.questions` | `question_options_question_id_fkey` | `public.question_options`: active-linear-exam BEFORE DELETE guard | Prove zero active non-preview attempts and zero residual exam-question links before clearing this cluster. |
+| `public.competitions` | `questions_competition_id_fkey`, then `question_options_question_id_fkey` | `public.questions` and `public.question_options`: both active-linear-exam guards | Do not rely on a direct competition DELETE to bypass child guards. Clear the attempt/link dependencies first and recheck all exact FK actions. |
+| `public.question_banks` | `questions_question_bank_id_fkey`, then `question_options_question_id_fkey` | `public.questions` and `public.question_options`: both active-linear-exam guards | Same active-attempt/link preconditions; do not bulk-delete the bank while guarded questions/options remain. |
+
+The four underlying DELETE triggers remain exactly those recorded in §3.2H: two on `organizer_members`, one on `questions`, and one on `question_options`. The existing disposable organizer-owner runtime rehearsal remains the only tested temporary guard treatment. The question and option guards must remain enabled; no function replacement, replication-role bypass, global `TRUNCATE CASCADE`, or trigger disablement is authorized.
+
+The overlay's FK totals and trigger definitions are pinned to the 7 December FK catalog and the 6 December trigger catalog. Its contract test compares the exact table set, every incoming/outgoing edge, each trigger/function fingerprint, and every derived CASCADE-to-DELETE-trigger path. The post-merge baseline continues to run the same catalog/restore acceptance on an isolated disposable database; it never executes the proposed Production reset.
+
+**Hard boundary:** this overlay does not add row selectors, capture live execution-window row counts, decide audit/financial retention, classify unresolved configuration keys, generate DELETE SQL or approve any operation. Its status remains `DRAFT_METADATA_ONLY_OWNER_REVIEW_REQUIRED`; SQL generation and Production execution remain disabled. Recompute the live catalogs immediately before any future owner-approved operation. Do not infer that a passing static contract or disposable baseline is permission to execute the zero-start reset.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
