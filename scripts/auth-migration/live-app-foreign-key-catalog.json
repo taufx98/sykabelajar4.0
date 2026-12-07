@@ -1,0 +1,2948 @@
+{
+  "project_ref": "mvdczyitbkxkldjughor",
+  "snapshot_date": "2026-12-07",
+  "source": "read-only PostgreSQL catalog metadata; no application row values",
+  "application_fk_count": 147,
+  "foreign_keys": [
+    {
+      "name": "collective_chat_realtime_session_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_chat_realtime_sessions",
+      "target_table": "collective_participants",
+      "source_schema": "private",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_chat_realtime_sessions_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_chat_realtime_sessions",
+      "target_table": "competitions",
+      "source_schema": "private",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_access_codes_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_access_codes",
+      "target_table": "organizers",
+      "source_schema": "private",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_free_identity_claims_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_free_identity_claims",
+      "target_table": "organizers",
+      "source_schema": "private",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "ad_banner_requests_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "ad_banner_requests",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "ad_banner_requests_payment_method_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "ad_banner_requests",
+      "target_table": "organizer_payment_methods",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "payment_method_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "ad_banner_requests_payment_order_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "ad_banner_requests",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "payment_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "ad_banners_organizer_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "ad_banners",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "ad_banners_request_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "ad_banners",
+      "target_table": "ad_banner_requests",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "request_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "answers_attempt_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "answers",
+      "target_table": "attempts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "attempt_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "answers_question_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "answers",
+      "target_table": "questions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "question_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "attempts_canonical_participant_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "attempts",
+      "target_table": "participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "canonical_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "attempts_collective_participant_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "attempts",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "attempts_competition_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "attempts",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "attempts_participant_id_profiles_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": false,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "attempts",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "attempts_registration_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "attempts",
+      "target_table": "registrations",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "registration_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "awards_competition_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "awards",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "awards_user_id_profiles_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": false,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "awards",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "badge_audit_logs_badge_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "badge_audit_logs",
+      "target_table": "badges",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "badge_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "badge_audit_logs_target_user_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "badge_audit_logs",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "target_user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "certificate_assets_certificate_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "certificate_assets",
+      "target_table": "certificates",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "certificate_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "certificate_verifications_certificate_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "certificate_verifications",
+      "target_table": "certificates",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "certificate_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "certificates_canonical_participant_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "certificates",
+      "target_table": "participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "canonical_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "certificates_competition_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "certificates",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "certificates_user_id_profiles_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": false,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "certificates",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_collective_reads_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_collective_reads",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_collective_reads_group_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_collective_reads",
+      "target_table": "chat_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "group_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_invites_group_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_invites",
+      "target_table": "chat_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "group_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_members_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_members",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_members_group_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_members",
+      "target_table": "chat_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "group_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_messages_group_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_messages",
+      "target_table": "chat_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "group_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_messages_sender_collective_participant_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_messages",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "sender_collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_group_reads_group_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_group_reads",
+      "target_table": "chat_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "group_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_groups_competition_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_groups",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_media_message_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_media",
+      "target_table": "chat_messages",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "message_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_media_owner_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_media",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "owner_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_media_thread_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_media",
+      "target_table": "chat_threads",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "thread_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_messages_thread_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_messages",
+      "target_table": "chat_threads",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "thread_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_thread_hidden_thread_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_thread_hidden",
+      "target_table": "chat_threads",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "thread_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_thread_reads_thread_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_thread_reads",
+      "target_table": "chat_threads",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "thread_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_user_moderation_blocked_by_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_user_moderation",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "blocked_by"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "chat_user_moderation_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "chat_user_moderation",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_access_sessions_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_access_sessions",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_access_sessions_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_access_sessions",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_access_sessions_portal_session_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_access_sessions",
+      "target_table": "collective_portal_sessions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "portal_session_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_certificate_orders_collective_certificate_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_certificate_orders",
+      "target_table": "collective_certificates",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_certificate_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_certificate_orders_order_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_certificate_orders",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_certificates_canonical_participant_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_certificates",
+      "target_table": "participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "canonical_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_certificates_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_certificates",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_certificates_competition_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_certificates",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_chat_messages_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_chat_messages",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_chat_messages_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_chat_messages",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_chat_messages_sender_user_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_chat_messages",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "sender_user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_managed_by_user_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "managed_by_user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_registration_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "registrations",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "registration_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_roster_student_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "roster_students",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "roster_student_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_school_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "schools",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "school_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_participants_user_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_participants",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_portal_credentials_portal_identity_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_portal_credentials",
+      "target_table": "collective_portal_identities",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "portal_identity_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_portal_identities_roster_student_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_portal_identities",
+      "target_table": "roster_students",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "roster_student_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_portal_identities_school_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_portal_identities",
+      "target_table": "schools",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "school_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_portal_sessions_portal_identity_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_portal_sessions",
+      "target_table": "collective_portal_identities",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "portal_identity_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_registrations_competition_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_registrations",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_registrations_competition_level_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_registrations",
+      "target_table": "competition_levels",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_level_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_registrations_order_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_registrations",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "collective_registrations_payment_method_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "collective_registrations",
+      "target_table": "organizer_payment_methods",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "payment_method_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "comment_likes_comment_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "comment_likes",
+      "target_table": "comments",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "comment_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "comment_reports_comment_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "comment_reports",
+      "target_table": "comments",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "comment_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "comments_parent_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "comments",
+      "target_table": "comments",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": true,
+      "source_columns": [
+        "parent_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "comments_post_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "comments",
+      "target_table": "posts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "post_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "commerce_product_benefits_product_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "commerce_product_benefits",
+      "target_table": "commerce_products",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "product_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "commerce_product_reviews_product_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "commerce_product_reviews",
+      "target_table": "commerce_products",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "product_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "commerce_product_reviews_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "commerce_product_reviews",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "commerce_product_wishlist_product_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "commerce_product_wishlist",
+      "target_table": "commerce_products",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "product_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "commerce_product_wishlist_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "commerce_product_wishlist",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competition_levels_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competition_levels",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competition_rewards_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competition_rewards",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competition_rewards_competition_level_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competition_rewards",
+      "target_table": "competition_levels",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_level_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competition_status_history_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competition_status_history",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competitions_organizer_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competitions",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "competitions_question_bank_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "competitions",
+      "target_table": "question_banks",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "question_bank_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "currency_adjustment_logs_target_user_id_fkey",
+      "on_delete": "NO ACTION",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "currency_adjustment_logs",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "target_user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "daily_checkins_event_id_fkey",
+      "on_delete": "NO ACTION",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "daily_checkins",
+      "target_table": "daily_checkin_events",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "event_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "daily_task_claims_task_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "daily_task_claims",
+      "target_table": "daily_tasks",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "task_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "exam_attempt_events_attempt_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "exam_attempt_events",
+      "target_table": "attempts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "attempt_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "exam_attempt_questions_attempt_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "exam_attempt_questions",
+      "target_table": "attempts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "attempt_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "exam_attempt_runtime_attempt_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "exam_attempt_runtime",
+      "target_table": "attempts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "attempt_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "grading_items_attempt_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "grading_items",
+      "target_table": "attempts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "attempt_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "grading_items_question_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "grading_items",
+      "target_table": "questions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "question_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "notification_deliveries_notification_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "notification_deliveries",
+      "target_table": "notifications",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "notification_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "order_items_order_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "order_items",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "orders_address_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "orders",
+      "target_table": "addresses",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "address_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "orders_payment_method_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "orders",
+      "target_table": "organizer_payment_methods",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "payment_method_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "orders_voucher_id_fkey",
+      "on_delete": "NO ACTION",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "orders",
+      "target_table": "organizer_vouchers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "voucher_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_custom_plan_requests_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_custom_plan_requests",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_members_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_members",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_plans_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_plans",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_serials_certificate_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_serials",
+      "target_table": "certificates",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "certificate_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_serials_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_serials",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_serials_source_order_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_serials",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "source_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_voucher_claims_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_voucher_claims",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_voucher_claims_used_order_id_fkey",
+      "on_delete": "NO ACTION",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_voucher_claims",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "used_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "organizer_voucher_claims_voucher_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "organizer_voucher_claims",
+      "target_table": "organizer_vouchers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "voucher_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participant_access_credentials_collective_participant_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participant_access_credentials",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participants_collective_participant_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participants",
+      "target_table": "collective_participants",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "collective_participant_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participants_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participants",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participants_registration_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participants",
+      "target_table": "registrations",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "registration_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participants_school_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participants",
+      "target_table": "schools",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "school_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "participants_user_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "participants",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "payment_events_payment_intent_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "payment_events",
+      "target_table": "payment_intents",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "payment_intent_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "payment_intents_order_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "payment_intents",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "post_likes_post_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "post_likes",
+      "target_table": "posts",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "post_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "posts_competition_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "posts",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "profile_ui_settings_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "profile_ui_settings",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "profiles_school_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "profiles",
+      "target_table": "schools",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "school_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "question_banks_organizer_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "question_banks",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "question_options_question_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "question_options",
+      "target_table": "questions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "question_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "questions_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "questions",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "questions_question_bank_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "questions",
+      "target_table": "question_banks",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "question_bank_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "referral_events_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "referral_events",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "referral_events_registration_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "referral_events",
+      "target_table": "registrations",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "registration_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "registration_rules_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "registration_rules",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "registrations_competition_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "registrations",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "registrations_competition_level_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "registrations",
+      "target_table": "competition_levels",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_level_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "registrations_user_id_profiles_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": false,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "registrations",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "roster_students_roster_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "roster_students",
+      "target_table": "teacher_rosters",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "roster_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shipments_order_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shipments",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_promo_banner_events_banner_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_promo_banner_events",
+      "target_table": "shop_promo_banners",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "banner_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_user_vouchers_definition_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_user_vouchers",
+      "target_table": "shop_voucher_definitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "definition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_user_vouchers_reserved_order_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_user_vouchers",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "reserved_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_user_vouchers_source_order_item_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_user_vouchers",
+      "target_table": "order_items",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "source_order_item_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_user_vouchers_used_order_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_user_vouchers",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "used_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_user_vouchers_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_user_vouchers",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "shop_voucher_definitions_created_by_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "shop_voucher_definitions",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "created_by"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "teacher_rosters_school_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "teacher_rosters",
+      "target_table": "schools",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "school_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "teacher_rosters_teacher_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "teacher_rosters",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "teacher_user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "twibbon_templates_competition_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "twibbon_templates",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "twibbon_templates_organizer_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "twibbon_templates",
+      "target_table": "organizers",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "organizer_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_achievements_achievement_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_achievements",
+      "target_table": "achievements",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "achievement_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_achievements_competition_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_achievements",
+      "target_table": "competitions",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "competition_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_badges_badge_id_fkey",
+      "on_delete": "RESTRICT",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_badges",
+      "target_table": "badges",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "badge_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_badges_user_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_badges",
+      "target_table": "profiles",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "user_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_order_history_archives_order_id_fkey",
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_order_history_archives",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_product_entitlements_product_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_product_entitlements",
+      "target_table": "commerce_products",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "product_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "user_product_entitlements_source_order_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "user_product_entitlements",
+      "target_table": "orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "source_order_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    },
+    {
+      "name": "xp_ledger_season_id_fkey",
+      "on_delete": "SET NULL",
+      "on_update": "NO ACTION",
+      "validated": true,
+      "deferrable": false,
+      "match_type": "SIMPLE",
+      "source_table": "xp_ledger",
+      "target_table": "academic_seasons",
+      "source_schema": "public",
+      "target_schema": "public",
+      "self_reference": false,
+      "source_columns": [
+        "season_id"
+      ],
+      "target_columns": [
+        "id"
+      ],
+      "initially_deferred": false
+    }
+  ]
+}

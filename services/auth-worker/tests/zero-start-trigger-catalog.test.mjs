@@ -6,6 +6,10 @@ const snapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
   "utf8",
 ));
+const appForeignKeySnapshot = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-app-foreign-key-catalog.json", import.meta.url),
+  "utf8",
+));
 const zeroStartPlan = readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
   "utf8",
@@ -322,4 +326,98 @@ test("zero-start row inventory covers the 102-table Auth closure and 23 outside 
   assert.ok(outsideSet.has("public.roles"), "the legacy roles lookup must stay visible in the outside-closure review");
   assert.ok(closureSet.has("public.home_slides"), "home_slides remains in the Auth closure because of its created_by Auth FK");
   assert.ok(!outsideSet.has("public.home_slides"));
+});
+
+
+test("live application FK graph validates the exact child-first zero-start order", () => {
+  assert.equal(appForeignKeySnapshot.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(appForeignKeySnapshot.snapshot_date, "2026-12-07");
+  assert.equal(appForeignKeySnapshot.application_fk_count, 147);
+  assert.equal(appForeignKeySnapshot.foreign_keys.length, 147);
+
+  const newline = String.fromCharCode(10);
+  const closureStart = zeroStartPlan.indexOf("public.xp_ledger");
+  const closureEnd = zeroStartPlan.indexOf(newline + "```", closureStart);
+  assert.ok(closureStart >= 0 && closureEnd > closureStart);
+  const order = zeroStartPlan.slice(closureStart, closureEnd)
+    .split(newline).map((line) => line.trim()).filter(Boolean);
+  assert.equal(order.length, 102);
+  assert.equal(new Set(order).size, 102);
+  const position = new Map(order.map((table, index) => [table, index]));
+
+  const edges = appForeignKeySnapshot.foreign_keys;
+  const qualified = (schema, table) => schema + "." + table;
+  assert.ok(edges.every((edge) =>
+    ["public", "private"].includes(edge.source_schema) &&
+    ["public", "private"].includes(edge.target_schema) &&
+    Array.isArray(edge.source_columns) && edge.source_columns.length > 0 &&
+    Array.isArray(edge.target_columns) && edge.target_columns.length > 0
+  ));
+
+  const sourceIn = (edge) => position.has(qualified(edge.source_schema, edge.source_table));
+  const targetIn = (edge) => position.has(qualified(edge.target_schema, edge.target_table));
+  const inside = edges.filter((edge) => sourceIn(edge) && targetIn(edge));
+  const closureToOutside = edges.filter((edge) => sourceIn(edge) && !targetIn(edge));
+  const outsideToClosure = edges.filter((edge) => !sourceIn(edge) && targetIn(edge));
+  const outsideToOutside = edges.filter((edge) => !sourceIn(edge) && !targetIn(edge));
+
+  assert.equal(inside.length, 130);
+  assert.equal(closureToOutside.length, 15);
+  assert.equal(outsideToClosure.length, 0);
+  assert.equal(outsideToOutside.length, 2);
+  assert.equal(inside.length + closureToOutside.length + outsideToClosure.length + outsideToOutside.length, 147);
+
+  const selfReferences = inside.filter((edge) => edge.self_reference);
+  assert.equal(selfReferences.length, 1);
+  assert.deepEqual(selfReferences.map((edge) => ({
+    table: qualified(edge.source_schema, edge.source_table),
+    name: edge.name,
+    on_delete: edge.on_delete,
+  })), [{
+    table: "public.comments",
+    name: "comments_parent_id_fkey",
+    on_delete: "CASCADE",
+  }]);
+
+  const orderViolations = inside.filter((edge) => {
+    const source = qualified(edge.source_schema, edge.source_table);
+    const target = qualified(edge.target_schema, edge.target_table);
+    return source !== target && position.get(source) > position.get(target);
+  });
+  assert.deepEqual(orderViolations, [], "every non-self FK child must appear before its parent in the 102-table order");
+
+  const unvalidated = edges.filter((edge) => edge.validated === false)
+    .map((edge) => ({
+      source: qualified(edge.source_schema, edge.source_table),
+      target: qualified(edge.target_schema, edge.target_table),
+      name: edge.name,
+      on_delete: edge.on_delete,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(unvalidated, [
+    {
+      source: "public.attempts",
+      target: "public.profiles",
+      name: "attempts_participant_id_profiles_fkey",
+      on_delete: "CASCADE",
+    },
+    {
+      source: "public.awards",
+      target: "public.profiles",
+      name: "awards_user_id_profiles_fkey",
+      on_delete: "CASCADE",
+    },
+    {
+      source: "public.certificates",
+      target: "public.profiles",
+      name: "certificates_user_id_profiles_fkey",
+      on_delete: "CASCADE",
+    },
+    {
+      source: "public.registrations",
+      target: "public.profiles",
+      name: "registrations_user_id_profiles_fkey",
+      on_delete: "CASCADE",
+    },
+  ]);
 });

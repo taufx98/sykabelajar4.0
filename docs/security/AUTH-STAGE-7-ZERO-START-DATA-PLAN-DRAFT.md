@@ -485,6 +485,38 @@ The count and trigger definitions are planning metadata only. The exact trigger/
 
 This audit does not authorize DML, Production trigger disablement, function replacement, Auth Admin deletion, Stage 3 DDL or FK cutover. The owner-membership guard has now passed a dedicated pre-Stage-3 disposable runtime rehearsal, so the trigger-specific technical blocker is closed for the rehearsed procedure. The exact executable zero-start manifest, execution-window revalidation and explicit owner approval of the exact Production operation remain **DRAFT / NO-GO**; do not touch live `organizer_members` or affected Auth users until those gates are satisfied.
 
+
+### 3.2I Live application FK dependency-order verification — 7 December 2026
+
+A read-only DB2 catalog comparison rechecked every FK whose source and target are both in the `public` / `private` application schemas against the documented 102-table child-first order. It read only `pg_constraint`, relation and column metadata. No application row values, account identifiers, or configuration payloads were queried.
+
+| Check | Live result |
+|---|---:|
+| Application-to-application FK edges | 147 |
+| FK edges with both endpoints inside the 102-table Auth-linked closure | 130 |
+| FK edges from the closure to one of the 23 outside tables | 15 |
+| FK edges from an outside table into the Auth-linked closure | 0 |
+| FK edges wholly between outside tables | 2 |
+| Child-before-parent ordering violations in the documented 102-table order | **0** |
+| Self-reference inside the closure | 1: `public.comments.comments_parent_id_fkey` (`ON DELETE CASCADE`) |
+
+The 102-table sequence therefore respects all 130 inter-table FK edges inside its closure. The single comment self-FK remains a set-based delete unit after `comment_likes` and `comment_reports`. The 15 outbound edges to tables outside the closure must remain visible in the final row manifest: those target tables are not implicitly included in the 102-table delete sequence. The two outside-to-outside edges also remain covered by the 23-table disposition list.
+
+**Four live application FKs are currently NOT VALID and still part of the dependency graph:**
+
+| Source column | Constraint | Target | ON DELETE | Current state |
+|---|---|---|---|---|
+| `public.attempts.participant_id` | `attempts_participant_id_profiles_fkey` | `public.profiles(id)` | CASCADE | NOT VALID, NOT DEFERRABLE |
+| `public.awards.user_id` | `awards_user_id_profiles_fkey` | `public.profiles(id)` | CASCADE | NOT VALID, NOT DEFERRABLE |
+| `public.certificates.user_id` | `certificates_user_id_profiles_fkey` | `public.profiles(id)` | CASCADE | NOT VALID, NOT DEFERRABLE |
+| `public.registrations.user_id` | `registrations_user_id_profiles_fkey` | `public.profiles(id)` | CASCADE | NOT VALID, NOT DEFERRABLE |
+
+These four constraints do not change the separate 69-FK `auth.users(id)` inventory. They are additional live profile edges and must not be silently omitted, validated, dropped or replaced during zero-start planning. The current repository search did not find migrations naming these exact constraints; their origin remains unresolved. Treat their live names, source/target columns, delete semantics and validation state as execution-window preflight metadata. All four are ordered before `public.profiles` in the existing child-first sequence.
+
+The sanitized catalog is pinned in `scripts/auth-migration/live-app-foreign-key-catalog.json`. The new CI contract checks the 147-edge count, closure/outer-set partition, all 102 table positions, the single comment self-FK and the exact four NOT VALID constraints. It is a drift detector, not DML or authorization to change a constraint.
+
+This read-only graph check makes no row-level keep/delete decisions and does not approve the Production operation. The exact row manifest and explicit Production approval remain DRAFT / NO-GO.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
