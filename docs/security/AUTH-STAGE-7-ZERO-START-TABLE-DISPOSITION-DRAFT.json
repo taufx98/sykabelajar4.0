@@ -521,7 +521,11 @@
       "disposition": "clear_legacy_user_or_demo_data_candidate",
       "action": "candidate_clear_after_exact_manifest_and_execution_approval",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE.",
+      "preconditions": [
+        "Clear active/non-preview exam attempts and exam_attempt_questions links before deleting option rows.",
+        "The live before-delete active-exam guard must be rechecked at execution-window preflight."
+      ]
     },
     {
       "table": "public.questions",
@@ -533,7 +537,11 @@
       "disposition": "clear_legacy_user_or_demo_data_candidate",
       "action": "candidate_clear_after_exact_manifest_and_execution_approval",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE.",
+      "preconditions": [
+        "Clear active/non-preview exam attempts and exam_attempt_questions links before deleting question rows.",
+        "The live before-delete active-exam guard must be rechecked at execution-window preflight."
+      ]
     },
     {
       "table": "public.post_likes",
@@ -581,7 +589,10 @@
       "disposition": "clear_legacy_user_or_demo_data_candidate",
       "action": "candidate_clear_after_exact_manifest_and_execution_approval",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE.",
+      "preconditions": [
+        "Treat the comments self-FK as a set-based delete unit after public.comment_likes and public.comment_reports."
+      ]
     },
     {
       "table": "public.posts",
@@ -809,7 +820,11 @@
       "disposition": "clear_legacy_user_or_demo_data_candidate",
       "action": "candidate_clear_after_exact_manifest_and_execution_approval",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE.",
+      "preconditions": [
+        "Child-first dependencies must already be empty; all 69 live auth.users FK source columns must be zero before Stage 3 identity-root/FK cutover.",
+        "The organizer-membership trigger rehearsal requires no organizer profiles before the membership reset."
+      ]
     },
     {
       "table": "public.payment_events",
@@ -892,7 +907,11 @@
       "action": "use_exact_rehearsed_reset_draft_only_after_execution_approval",
       "row_scope": "fresh execution-window count and exact owner/member rows; never assume the 6 Dec count is still current",
       "reason": "The BEFORE DELETE owner guard was successfully rehearsed on the pre-Stage-3 disposable restore; the exact Production operation remains separately gated.",
-      "source": "docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"
+      "source": "docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql",
+      "preconditions": [
+        "Use the exact DRAFT SQL only after exact-operation approval and a fresh catalog/count preflight.",
+        "Current disposable rehearsal proved owner delete guard rejection, exact two synthetic membership reset, role-sync deactivation and restoration of all three trigger fingerprints."
+      ]
     },
     {
       "table": "public.user_roles",
@@ -904,7 +923,10 @@
       "disposition": "clear_legacy_user_or_demo_data_candidate",
       "action": "candidate_clear_after_exact_manifest_and_execution_approval",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE.",
+      "preconditions": [
+        "Delete only after public.organizer_members has been reset so the still-enabled role-sync trigger cannot recreate old organizer_member roles."
+      ]
     },
     {
       "table": "public.organizer_custom_plan_requests",
@@ -1513,5 +1535,6 @@
   ],
   "generated_by": "repository-only table-list and source-classification draft; no row-level query and no SQL generation",
   "row_level_manifest_complete": false,
-  "unresolved_rows": "A table-level disposition is not an exact row/key manifest. HOLD/PROTECTED rows are intentionally actionless; clear candidates still require row-scope, retention, trigger/FK and exact owner-operation review."
+  "unresolved_rows": "A table-level disposition is not an exact row/key manifest. HOLD/PROTECTED rows are intentionally actionless; clear candidates still require row-scope, retention, trigger/FK and exact owner-operation review.",
+  "final_manifest_note": "This file is a 125-table disposition draft, not an exact row/key manifest, not an executable SQL plan, and not authorization to clear any rows. Any table marked clear is a candidate only; its exact row scope, retention, triggers, FK side-effects, freeze conditions and owner approval remain required."
 }
