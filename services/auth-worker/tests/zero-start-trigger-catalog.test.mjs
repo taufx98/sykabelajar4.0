@@ -534,9 +534,10 @@ test("protected baseline live-FK drift verifier accepts the reviewed graph and r
   );
 
   const orderStart = zeroStartPlan.indexOf("public.xp_ledger");
-  const orderEnd = zeroStartPlan.indexOf("\\n\\x60\\x60\\x60", orderStart);
+  const newline = String.fromCharCode(10);
+  const orderEnd = zeroStartPlan.indexOf(newline + "```", orderStart);
   const order = zeroStartPlan.slice(orderStart, orderEnd)
-    .split("\\n").map((line) => line.trim()).filter(Boolean);
+    .split(newline).map((line) => line.trim()).filter(Boolean);
   const positions = new Map(order.map((table, index) => [table, index]));
   const edge = appForeignKeySnapshot.foreign_keys.find((item) => {
     const source = item.source_schema + "." + item.source_table;
