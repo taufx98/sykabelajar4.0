@@ -77,18 +77,6 @@
       "execution_authorized": false
     },
     {
-      "table": "public.ad_banner_settings",
-      "evidence": {
-        "migration": "supabase/migrations/20260828_ad_banners.sql",
-        "insert_shape": "INSERT with slide_duration_seconds and price_per_lot_daily; ON CONFLICT DO NOTHING",
-        "stable_natural_key_in_seed": false
-      },
-      "classification": "MUTABLE_CONFIGURATION_ROW_ID_REQUIRED",
-      "next_action": "HOLD; do not infer the current singleton row ID or recreate it until an explicit owner decision is recorded.",
-      "payload_policy": "Do not copy values or infer live settings from the migration insert.",
-      "execution_authorized": false
-    },
-    {
       "table": "public.plan_entitlements",
       "evidence": {
         "migration": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
@@ -184,6 +172,18 @@
   ],
   "protected_or_out_of_scope": [
     {
+      "table": "public.ad_banner_settings",
+      "evidence": {
+        "migration": "supabase/migrations/20260828_ad_banners.sql",
+        "source_seed_statement_present": true,
+        "source_sha": "6191f1f4122c4e7037762b9237d0de2933108de0"
+      },
+      "classification": "PROTECTED_NO_TOUCH",
+      "next_action": "Do not read, export, reseed or change advertising settings; this is outside Better Auth.",
+      "payload_policy": "No values or live row identifiers included.",
+      "execution_authorized": false
+    },
+    {
       "table": "public.payment_gateway_state",
       "evidence": {
         "migration": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
@@ -230,9 +230,9 @@
   ],
   "absence_limit": "No explicit INSERT seed was identified by the reviewed repository migration searches for the listed tables. This is not proof that rows are absent, nor proof that runtime/admin-managed values are disposable. Keep each table HOLD until application defaults, migrations, owner intent and exact row keys are reconciled.",
   "counts": {
-    "source_managed_candidate_tables": 6,
-    "source_managed_stable_key_sets": 3,
-    "protected_or_out_of_scope_tables": 3,
+    "source_managed_candidate_tables": 5,
+    "source_managed_stable_key_sets": 5,
+    "protected_or_out_of_scope_tables": 4,
     "tables_without_source_insert_found_in_reviewed_search": 6,
     "approved_preserve_tables": 0,
     "approved_recreate_tables": 0
