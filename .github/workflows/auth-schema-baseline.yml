@@ -105,6 +105,7 @@ on:
       - "docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"
       - "docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md"
       - "scripts/auth-migration/live-app-trigger-catalog.json"
+      - "scripts/auth-migration/live-app-foreign-key-catalog.json"
       - "scripts/auth-migration/stage7-organizer-membership-reset-fixture.sql"
       - "scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql"
       - "scripts/auth-migration/stage7-organizer-membership-reset-cleanup.sql"
