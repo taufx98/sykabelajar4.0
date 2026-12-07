@@ -594,6 +594,36 @@ No selector query or row count was executed. The artifact contains schema-qualif
 
 **Status remains DRAFT / NO-GO:** `row_level_manifest_complete=false`, `sql_generation_allowed=false`, `selector_execution_allowed=false` and `production_execution_allowed=false`. Explicit owner approval is still required for every row action. The tracked Stage 7 checklist remains **18/27 (66.7%)**.
 
+### 3.2M One-hop dependent child-row selector templates — 7 December 2026
+
+The new [AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json](AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json) adds one-hop child-row predicate templates for the complete **147-edge** application FK catalog over the 125-table manifest. For each FK, the template correlates the child's FK source column(s) with the parent's target column(s), then requires a placeholder `<PARENT_ROW_SELECTOR>` for the exact parent rows approved by the direct Auth selector or a reviewed transitive/owner selector.
+
+| Dependency map | Count |
+|---|---:|
+| All application FK edges | 147 |
+| Edges wholly inside the 102-table Auth-linked closure | 130 |
+| Edges from the closure to the 23 outside tables | 15 |
+| Edges from outside into the closure | 0 |
+| Edges wholly between outside tables | 2 |
+| Parent selector statuses: candidate child of selected parent | 127 |
+| Parent selector statuses: HOLD / retention / seed review | 17 |
+| Parent selector statuses: protected no-touch (blocked) | 3 |
+| Self-FK requiring recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+
+The template is intentionally **one hop only**. It does not automatically identify grandchildren. The comments self-FK requires a set-based/recursive child closure; do not assume one self-join captures all nested comments. The existing trigger overlay remains necessary for the organizer-membership and active-exam guards.
+
+The FK action still governs the effect of a future parent action:
+
+- `CASCADE`: the database deletes dependent child rows, and any child DELETE guards may fire.
+- `SET NULL`: the child row survives with its FK cleared; that does not mean the child data itself was cleared.
+- `NO ACTION` / `RESTRICT`: parent deletion remains blocked until the child reference is explicitly resolved.
+
+A parent disposition of protected-no-touch blocks the associated child selector. HOLD, retention-review and source-seed statuses remain gated. The template does not turn an FK relationship into permission to delete a parent catalog or protected setting.
+
+The artifact contains only the 147 FK names, qualified table names, source/target column names, delete/update actions, disposition flags and one-hop predicate templates. It contains no row values or counts and has executed no query. It does not generate a DELETE statement and cannot run by itself because `<PARENT_ROW_SELECTOR>` is a planning placeholder. The direct Auth selector file supplies exact predicates only for direct `auth.users` references; all other parent selectors require reviewed recursive/ownership treatment.
+
+**Completeness status is unchanged:** these templates improve dependency-row selection but do not finish the exact row/key manifest. Composite/recursive ownership, comments self-reference, content/catalog ownership, retention decisions, fresh execution-window counts and exact owner operation approval remain outstanding. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
