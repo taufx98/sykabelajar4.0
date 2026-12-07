@@ -649,6 +649,25 @@ The `comments_parent_id_fkey` self-reference is excluded from ordinary graph rec
 
 This is a **selector-graph completion only**, not a row-level zero-start manifest. It does not capture exact row keys, count rows, choose content/catalog owners, settle source-seed or audit/financial retention, or approve any parent/child row action. No row data was read, no selector predicate was executed, no DELETE SQL was generated, and no Production or staging DDL/DML was performed. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
+### 3.2O Source-seed key reconciliation — 7 December 2026
+
+The companion [AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json](AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json) records source-code evidence for selected configuration and catalog tables. It separates a key that exists in a migration from permission to preserve or recreate a live row.
+
+| Table group | Source evidence | Current classification |
+|---|---|---|
+| `public.platform_settings` | Four original keys (`admin_banks`, `whatsapp_number`, `chat_enabled`, `chat_type`) plus `chat_spam_policy` in a later migration | Mutable settings; HOLD exact keys/values. No migration payload is copied. |
+| `public.ad_banner_settings` | One insert shape, but no stable natural key in the seed | HOLD until the exact row identity and owner intent are resolved. |
+| `public.plan_entitlements` | Three source composite keys: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, `PREMIUM/twibbon_canvas` | Partial source-seed candidates only; all other live keys still need classification. |
+| `public.daily_checkin_settings` | Singleton key `id=true`; nullable legacy actor `updated_by` | Source-recreate candidate only; this feature remains outside the Auth workstream. |
+| `public.badges` | Six source keys under `code`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR`, `EVENT_SPECIAL` | Partial source-seed candidates; custom/extra rows remain HOLD. |
+| `private.referral_program_settings` | Singleton seed `id=true`, followed by owner/Admin-managed reward and promo updates | HOLD; the migration proves the singleton key, not the correct current business settings. |
+
+Payment state/configuration and payment methods are recorded only to preserve the boundary: `public.payment_gateway_state` and `public.payment_gateway_configs` remain protected no-touch; `public.organizer_payment_methods` remains payment-feature scope and is not an Auth keep/reseed decision. No secret-bearing configuration or live payment value was read or recorded.
+
+The reviewed migration search did not identify explicit source INSERT seeds for `public.global_settings`, `public.feature_flags`, `public.plan_catalog`, `public.roles`, `public.notification_settings` or `public.organizer_payment_field_settings`. This is **not proof that those tables are empty or disposable**: they remain HOLD pending a separate reconciliation against application defaults and owner intent.
+
+This pass is source-only. It does not query live row contents, select exact row IDs, capture counts, generate cleanup SQL, or authorize any delete/reseed action. There are **zero approved preserve tables and zero approved recreate tables** in this artifact. The 125-table row/key manifest is still incomplete; SQL generation, selector execution and Production execution remain disabled. Stage 7 stays **18/27 (66.7%)**, Production **NO-GO**.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
