@@ -119,8 +119,11 @@ unset CATALOG_METADATA_SQL
 # Re-read the live public/private FK graph using catalog metadata only.
 # Fail closed if Production FK metadata or the documented child-first order drift.
 APP_FK_CATALOG_SQL="$(cat "$REPO_ROOT/scripts/auth-migration/live-app-foreign-key-catalog.sql")"
+# The project ref was already regex-validated and matched against the remote DB host above.
+# Substitute it as a quoted SQL literal because psql does not interpolate variables in -c/--command.
+APP_FK_CATALOG_SQL="${APP_FK_CATALOG_SQL//__PROJECT_REF__/$SUPABASE_PROJECT_REF}"
+[[ "$APP_FK_CATALOG_SQL" != *"__PROJECT_REF__"* ]] || die 'The live application FK query has an unresolved project-ref placeholder.'
 psql -X --set=ON_ERROR_STOP=1 --tuples-only --no-align \
-  --set=project_ref="$SUPABASE_PROJECT_REF" \
   --command "$APP_FK_CATALOG_SQL" \
   > "$OUTPUT_DIR/live-app-foreign-key-catalog.json"
 unset APP_FK_CATALOG_SQL
