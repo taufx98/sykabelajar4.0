@@ -266,3 +266,60 @@ test("pre-Stage-3 disposable rehearsal uses synthetic legacy Auth rows and remov
     "the synthetic runtime rehearsal must execute before the disposable project is stopped",
   );
 });
+
+
+
+test("zero-start row inventory covers the 102-table Auth closure and 23 outside tables exactly once", () => {
+  const newline = String.fromCharCode(10);
+  const doubleNewline = newline + newline;
+  const closureStart = zeroStartPlan.indexOf("public.xp_ledger");
+  const closureEnd = zeroStartPlan.indexOf(newline + "```", closureStart);
+  assert.ok(closureStart >= 0 && closureEnd > closureStart);
+  const closure = zeroStartPlan.slice(closureStart, closureEnd)
+    .split(newline).map((line) => line.trim()).filter(Boolean);
+
+  const outsideHeading = zeroStartPlan.indexOf("### 3.3 Hold for classification");
+  const outsideTable = zeroStartPlan.indexOf("| Table | Initial disposition | Evidence / guardrail |", outsideHeading);
+  const outsideEnd = zeroStartPlan.indexOf(doubleNewline + "The live `public.home_slides` table", outsideTable);
+  assert.ok(outsideHeading >= 0 && outsideTable > outsideHeading && outsideEnd > outsideTable);
+  const tableFromRow = (line) => {
+    if (!line.startsWith("| `")) return null;
+    const end = line.indexOf("`", 3);
+    return end > 3 ? line.slice(3, end) : null;
+  };
+  const tableRows = (section) => section.split(newline)
+    .filter((line) => line.startsWith("| `public.") || line.startsWith("| `private."))
+    .map(tableFromRow);
+  const outside = tableRows(zeroStartPlan.slice(outsideTable, outsideEnd));
+  assert.ok(outside.every(Boolean), "every outside-closure disposition row must name one schema-qualified table");
+
+  const noFkHeading = zeroStartPlan.indexOf("### 3.2G Tables without application-to-application FK edges");
+  const noFkTable = zeroStartPlan.indexOf("| Table | Initial classification for the Better Auth reset |", noFkHeading);
+  const noFkEnd = zeroStartPlan.indexOf(doubleNewline + "This is a conservative source/usage classification", noFkTable);
+  assert.ok(noFkHeading >= 0 && noFkTable > noFkHeading && noFkEnd > noFkTable);
+  const noFk = tableRows(zeroStartPlan.slice(noFkTable, noFkEnd));
+  assert.ok(noFk.every(Boolean), "every no-application-FK row must name one schema-qualified table");
+
+  assert.equal(closure.length, 102);
+  assert.equal(new Set(closure).size, 102, "the child-first closure must not contain duplicate tables");
+  assert.ok(closure.every((table) => table.startsWith("public.") || table.startsWith("private.")));
+  assert.equal(outside.length, 23);
+  assert.equal(new Set(outside).size, 23, "the outside-closure list must not contain duplicate tables");
+  assert.equal(noFk.length, 28);
+  assert.equal(new Set(noFk).size, 28, "the no-application-FK inventory must not contain duplicate tables");
+
+  const closureSet = new Set(closure);
+  const outsideSet = new Set(outside);
+  assert.ok(outside.every((table) => !closureSet.has(table)), "outside-closure tables must not overlap the 102-table Auth closure");
+  const fullInventory = new Set([...closure, ...outside]);
+  assert.equal(fullInventory.size, 125, "the closure plus outside-closure list must cover 125 unique application tables");
+  for (const table of noFk) {
+    assert.ok(fullInventory.has(table), table + " must be represented in the 125-table inventory");
+  }
+
+  assert.ok(noFk.includes("public.user_roles"), "the no-app-FK subset must retain Auth-linked user_roles in the inventory");
+  assert.ok(noFk.includes("public.user_settings"), "the no-app-FK subset must retain Auth-linked user_settings in the inventory");
+  assert.ok(outsideSet.has("public.roles"), "the legacy roles lookup must stay visible in the outside-closure review");
+  assert.ok(closureSet.has("public.home_slides"), "home_slides remains in the Auth closure because of its created_by Auth FK");
+  assert.ok(!outsideSet.has("public.home_slides"));
+});
