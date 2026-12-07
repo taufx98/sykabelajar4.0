@@ -1,0 +1,2467 @@
+{
+  "format_version": 1,
+  "id": "sykabelajar-stage7-direct-auth-fk-selectors-2026-12-07",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "snapshot_generated_at": "2026-11-04T15:22:09.718866+00:00",
+  "snapshot_date": "2026-12-06",
+  "status": "DRAFT_DIRECT_AUTH_SELECTOR_METADATA_ONLY",
+  "scope": "Direct row-selection predicate templates for public/private rows that reference auth.users(id), derived only from the pinned PostgreSQL FK catalog. A matching non-NULL FK identifies a row with a direct legacy Auth reference; it does not identify all dependent rows in the 147-edge application graph.",
+  "sources": {
+    "auth_fk_catalog": {
+      "path": "scripts/auth-migration/live-auth-users-fk-catalog.json",
+      "git_blob_sha": "0593460ea50657a230de5a031aaf2be842dd79d5",
+      "constraint_count": 69
+    },
+    "table_disposition_manifest": {
+      "path": "docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json",
+      "git_blob_sha": "bc3108b610899a3c4f3641419561e52f27ee0f8b",
+      "table_count": 125
+    },
+    "fk_trigger_impact_overlay": {
+      "path": "docs/security/AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT.json",
+      "git_blob_sha": "01dc65a65ee2021a7613802faba96e3528609f84",
+      "table_count": 125
+    }
+  },
+  "counts": {
+    "constraint_count": 69,
+    "table_count": 62,
+    "selection_statuses": {
+      "CANDIDATE_DIRECT_AUTH_LINK_ROWS": 52,
+      "SOURCE_SEED_RECREATE_REVIEW": 3,
+      "RETENTION_REVIEW_REQUIRED": 4,
+      "HOLD_OWNER_REVIEW_REQUIRED": 1,
+      "PROTECTED_NO_TOUCH_NO_ROW_SELECTOR": 2
+    }
+  },
+  "semantics": {
+    "predicate": "For each Auth FK, all source columns in that FK must be IS NOT NULL; multiple constraints on a table are ORed. The FK target is auth.users(id).",
+    "alias": "source_row is a placeholder alias for a future read-only selector query; no query is executed by this artifact.",
+    "coverage_limit": "Only direct auth.users FK references are captured. Child rows, profile-owned parents without direct Auth FK, content/catalog rows, actor-free settings rows and all other indirect relationships require separate owner/source review against the full application FK graph.",
+    "row_match": "The predicate identifies direct reference presence, not an approved delete decision. FK action, table disposition, retention review, trigger guards and execution-window counts still govern later handling."
+  },
+  "guardrails": {
+    "row_values_read": false,
+    "row_counts_read": false,
+    "identifiers_or_emails_exported": false,
+    "credentials_or_settings_payloads_read": false,
+    "predicate_queries_executed": false,
+    "delete_sql_generated": false,
+    "sql_generation_allowed": false,
+    "selector_execution_allowed": false,
+    "production_execution_allowed": false,
+    "owner_approval_required_for_every_row_action": true,
+    "zero_start_authorized": false
+  },
+  "tables": [
+    {
+      "table": "private.collective_chat_realtime_sessions",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "collective_chat_realtime_sessions_auth_user_id_fkey",
+          "source_columns": [
+            "auth_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "auth_user_id"
+      ],
+      "predicate_template": "((source_row.\"auth_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "private.organizer_access_codes",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizer_access_codes_rotated_by_fkey",
+          "source_columns": [
+            "rotated_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "rotated_by"
+      ],
+      "predicate_template": "((source_row.\"rotated_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "private.referral_program_settings",
+      "disposition": "recreate_source_seed",
+      "selection_status": "SOURCE_SEED_RECREATE_REVIEW",
+      "constraints": [
+        {
+          "constraint": "referral_program_settings_updated_by_fkey",
+          "source_columns": [
+            "updated_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "updated_by"
+      ],
+      "predicate_template": "((source_row.\"updated_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "private.referral_tier_awards",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "referral_tier_awards_referrer_user_id_fkey",
+          "source_columns": [
+            "referrer_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "referrer_user_id"
+      ],
+      "predicate_template": "((source_row.\"referrer_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.ad_banner_requests",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "ad_banner_requests_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.ad_banners",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "ad_banners_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.addresses",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "addresses_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.attempts",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "attempts_participant_id_fkey",
+          "source_columns": [
+            "participant_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "attempts_preview_owner_id_fkey",
+          "source_columns": [
+            "preview_owner_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "participant_id",
+        "preview_owner_id"
+      ],
+      "predicate_template": "((source_row.\"participant_id\" IS NOT NULL) OR (source_row.\"preview_owner_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.audit_logs",
+      "disposition": "clear_after_retention_review_candidate",
+      "selection_status": "RETENTION_REVIEW_REQUIRED",
+      "constraints": [
+        {
+          "constraint": "audit_logs_actor_user_id_fkey",
+          "source_columns": [
+            "actor_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "actor_user_id"
+      ],
+      "predicate_template": "((source_row.\"actor_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.awards",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "awards_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.badge_audit_logs",
+      "disposition": "hold_audit_retention_review",
+      "selection_status": "RETENTION_REVIEW_REQUIRED",
+      "constraints": [
+        {
+          "constraint": "badge_audit_logs_actor_user_id_fkey",
+          "source_columns": [
+            "actor_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "actor_user_id"
+      ],
+      "predicate_template": "((source_row.\"actor_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.badges",
+      "disposition": "recreate_source_seed",
+      "selection_status": "SOURCE_SEED_RECREATE_REVIEW",
+      "constraints": [
+        {
+          "constraint": "badges_created_by_fkey",
+          "source_columns": [
+            "created_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "created_by"
+      ],
+      "predicate_template": "((source_row.\"created_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.certificates",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "certificates_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_blocks",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_blocks_blocked_id_fkey",
+          "source_columns": [
+            "blocked_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "chat_blocks_blocker_id_fkey",
+          "source_columns": [
+            "blocker_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "blocked_id",
+        "blocker_id"
+      ],
+      "predicate_template": "((source_row.\"blocked_id\" IS NOT NULL) OR (source_row.\"blocker_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_group_invites",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_group_invites_created_by_fkey",
+          "source_columns": [
+            "created_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "created_by"
+      ],
+      "predicate_template": "((source_row.\"created_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_group_members",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_group_members_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_group_messages",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_group_messages_sender_user_id_fkey",
+          "source_columns": [
+            "sender_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "sender_user_id"
+      ],
+      "predicate_template": "((source_row.\"sender_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_group_reads",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_group_reads_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_groups",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_groups_owner_user_id_fkey",
+          "source_columns": [
+            "owner_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "owner_user_id"
+      ],
+      "predicate_template": "((source_row.\"owner_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_messages",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_messages_sender_id_fkey",
+          "source_columns": [
+            "sender_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "sender_id"
+      ],
+      "predicate_template": "((source_row.\"sender_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_spam_controls",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_spam_controls_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_thread_hidden",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_thread_hidden_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_thread_reads",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_thread_reads_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.chat_threads",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "chat_threads_handled_by_fkey",
+          "source_columns": [
+            "handled_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "chat_threads_participant_id_fkey",
+          "source_columns": [
+            "participant_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "chat_threads_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "handled_by",
+        "participant_id",
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"handled_by\" IS NOT NULL) OR (source_row.\"participant_id\" IS NOT NULL) OR (source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.collective_certificate_orders",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "collective_certificate_orders_payer_user_id_fkey",
+          "source_columns": [
+            "payer_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "payer_user_id"
+      ],
+      "predicate_template": "((source_row.\"payer_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.collective_registrations",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "collective_registrations_teacher_user_id_fkey",
+          "source_columns": [
+            "teacher_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "RESTRICT",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "teacher_user_id"
+      ],
+      "predicate_template": "((source_row.\"teacher_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.comment_likes",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "comment_likes_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.comment_reports",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "comment_reports_reporter_user_id_fkey",
+          "source_columns": [
+            "reporter_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "reporter_user_id"
+      ],
+      "predicate_template": "((source_row.\"reporter_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.comments",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "comments_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.competition_status_history",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "competition_status_history_changed_by_fkey",
+          "source_columns": [
+            "changed_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "changed_by"
+      ],
+      "predicate_template": "((source_row.\"changed_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.currency_adjustment_logs",
+      "disposition": "hold_financial_audit_retention_review",
+      "selection_status": "RETENTION_REVIEW_REQUIRED",
+      "constraints": [
+        {
+          "constraint": "currency_adjustment_logs_admin_id_fkey",
+          "source_columns": [
+            "admin_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "admin_id"
+      ],
+      "predicate_template": "((source_row.\"admin_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.daily_checkin_settings",
+      "disposition": "recreate_source_seed",
+      "selection_status": "SOURCE_SEED_RECREATE_REVIEW",
+      "constraints": [
+        {
+          "constraint": "daily_checkin_settings_updated_by_fkey",
+          "source_columns": [
+            "updated_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "updated_by"
+      ],
+      "predicate_template": "((source_row.\"updated_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.daily_checkins",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "daily_checkins_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.daily_task_claims",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "daily_task_claims_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.edu_coin_ledger",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "edu_coin_ledger_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.grading_items",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "grading_items_grader_id_fkey",
+          "source_columns": [
+            "grader_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "grader_id"
+      ],
+      "predicate_template": "((source_row.\"grader_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.home_slides",
+      "disposition": "hold_new_site_content",
+      "selection_status": "HOLD_OWNER_REVIEW_REQUIRED",
+      "constraints": [
+        {
+          "constraint": "home_slides_created_by_fkey",
+          "source_columns": [
+            "created_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "created_by"
+      ],
+      "predicate_template": "((source_row.\"created_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.notification_preferences",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "notification_preferences_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.notifications",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "notifications_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.orders",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "orders_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.organizer_custom_plan_requests",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizer_custom_plan_requests_requester_user_id_fkey",
+          "source_columns": [
+            "requester_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "organizer_custom_plan_requests_reviewed_by_fkey",
+          "source_columns": [
+            "reviewed_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "requester_user_id",
+        "reviewed_by"
+      ],
+      "predicate_template": "((source_row.\"requester_user_id\" IS NOT NULL) OR (source_row.\"reviewed_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.organizer_members",
+      "disposition": "clear_after_owner_guard_reset_rehearsal_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizer_members_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [
+        "trg_guard_organizer_member_governance",
+        "trg_sync_organizer_member_user_role"
+      ],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.organizer_voucher_claims",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizer_voucher_claims_claimed_by_fkey",
+          "source_columns": [
+            "claimed_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "claimed_by"
+      ],
+      "predicate_template": "((source_row.\"claimed_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.organizer_vouchers",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizer_vouchers_created_by_fkey",
+          "source_columns": [
+            "created_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "created_by"
+      ],
+      "predicate_template": "((source_row.\"created_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.organizers",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "organizers_owner_user_id_fkey",
+          "source_columns": [
+            "owner_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "owner_user_id"
+      ],
+      "predicate_template": "((source_row.\"owner_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.payment_gateway_configs",
+      "disposition": "protected_no_touch",
+      "selection_status": "PROTECTED_NO_TOUCH_NO_ROW_SELECTOR",
+      "constraints": [
+        {
+          "constraint": "payment_gateway_configs_updated_by_fkey",
+          "source_columns": [
+            "updated_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "updated_by"
+      ],
+      "predicate_template": null,
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.payment_gateway_state",
+      "disposition": "protected_no_touch",
+      "selection_status": "PROTECTED_NO_TOUCH_NO_ROW_SELECTOR",
+      "constraints": [
+        {
+          "constraint": "payment_gateway_state_updated_by_fkey",
+          "source_columns": [
+            "updated_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "updated_by"
+      ],
+      "predicate_template": null,
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.post_likes",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "post_likes_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.posts",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "posts_author_user_id_fkey",
+          "source_columns": [
+            "author_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "author_user_id"
+      ],
+      "predicate_template": "((source_row.\"author_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.profiles",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "profiles_id_fkey",
+          "source_columns": [
+            "id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "id"
+      ],
+      "predicate_template": "((source_row.\"id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.question_banks",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "question_banks_owner_user_id_fkey",
+          "source_columns": [
+            "owner_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "owner_user_id"
+      ],
+      "predicate_template": "((source_row.\"owner_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.referral_codes",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "referral_codes_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.referral_events",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "referral_events_referred_user_id_fkey",
+          "source_columns": [
+            "referred_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "referral_events_referrer_user_id_fkey",
+          "source_columns": [
+            "referrer_user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "referred_user_id",
+        "referrer_user_id"
+      ],
+      "predicate_template": "((source_row.\"referred_user_id\" IS NOT NULL) OR (source_row.\"referrer_user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.registrations",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "registrations_approved_by_fkey",
+          "source_columns": [
+            "approved_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        },
+        {
+          "constraint": "registrations_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "approved_by",
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"approved_by\" IS NOT NULL) OR (source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.system_error_events",
+      "disposition": "clear_after_retention_review_candidate",
+      "selection_status": "RETENTION_REVIEW_REQUIRED",
+      "constraints": [
+        {
+          "constraint": "system_error_events_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "SET NULL",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_achievements",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_achievements_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_badges",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_badges_awarded_by_fkey",
+          "source_columns": [
+            "awarded_by"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "NO ACTION",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "awarded_by"
+      ],
+      "predicate_template": "((source_row.\"awarded_by\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_order_history_archives",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_order_history_archives_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_product_entitlements",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_product_entitlements_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_roles",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_roles_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.user_settings",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "user_settings_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    },
+    {
+      "table": "public.xp_ledger",
+      "disposition": "clear_legacy_user_or_demo_data_candidate",
+      "selection_status": "CANDIDATE_DIRECT_AUTH_LINK_ROWS",
+      "constraints": [
+        {
+          "constraint": "xp_ledger_user_id_fkey",
+          "source_columns": [
+            "user_id"
+          ],
+          "target_columns": [
+            "id"
+          ],
+          "on_delete": "CASCADE",
+          "on_update": "NO ACTION",
+          "validated": true,
+          "deferrable": false,
+          "initially_deferred": false,
+          "match_type": "SIMPLE"
+        }
+      ],
+      "predicate_columns": [
+        "user_id"
+      ],
+      "predicate_template": "((source_row.\"user_id\" IS NOT NULL))",
+      "trigger_delete_preconditions": [],
+      "readiness": {
+        "direct_auth_fk_predicate_derived": true,
+        "row_values_read": false,
+        "matching_row_count_captured": false,
+        "child_dependency_rows_covered": false,
+        "execution_window_recheck_required": true,
+        "explicit_owner_approval_required": true,
+        "selector_execution_allowed": false,
+        "production_execution_allowed": false
+      }
+    }
+  ]
+}
