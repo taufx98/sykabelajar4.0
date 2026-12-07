@@ -423,10 +423,10 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "clear_legacy_user_or_demo_data_candidate",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
-      "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "disposition": "clear_after_retention_review_candidate",
+      "action": "candidate_clear_after_retention_and_exact_manifest_approval",
+      "row_scope": "legacy/demo/test error rows only after retention review and exact execution-window selectors",
+      "reason": "Historical error records. The live Auth actor FK uses SET NULL; retention/dependency review is required before clearing rows."
     },
     {
       "table": "public.shop_user_vouchers",
@@ -734,10 +734,10 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "clear_legacy_user_or_demo_data_candidate",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
+      "disposition": "hold_financial_audit_retention_review",
+      "action": "no_change_until_retention_review",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Financial/admin adjustment audit history includes a NO ACTION Auth FK; review retention and exact row scope before it can be cleared."
     },
     {
       "table": "public.commerce_product_wishlist",
@@ -794,10 +794,10 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "clear_legacy_user_or_demo_data_candidate",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
+      "disposition": "hold_audit_retention_review",
+      "action": "no_change_until_retention_review",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "reason": "Badge audit history is retained on SET NULL side-effects; determine retention requirements before clearing legacy actor/subject records."
     },
     {
       "table": "public.profiles",
@@ -888,10 +888,11 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "clear_legacy_user_or_demo_data_candidate",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
-      "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "disposition": "clear_after_owner_guard_reset_rehearsal_candidate",
+      "action": "use_exact_rehearsed_reset_draft_only_after_execution_approval",
+      "row_scope": "fresh execution-window count and exact owner/member rows; never assume the 6 Dec count is still current",
+      "reason": "The BEFORE DELETE owner guard was successfully rehearsed on the pre-Stage-3 disposable restore; the exact Production operation remains separately gated.",
+      "source": "docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"
     },
     {
       "table": "public.user_roles",
@@ -1212,10 +1213,10 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "clear_legacy_user_or_demo_data_candidate",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
-      "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Member of the Auth-linked dependency closure for the fresh zero-start population. This is a candidate classification only, not an approved table-wide DELETE."
+      "disposition": "clear_after_retention_review_candidate",
+      "action": "candidate_clear_after_retention_and_exact_manifest_approval",
+      "row_scope": "legacy/demo/test audit rows only after retention review and exact execution-window selectors",
+      "reason": "Historical user/admin activity. The live FK uses SET NULL, but the zero-start plan requires retention review before removal."
     },
     {
       "table": "public.addresses",
@@ -1329,9 +1330,9 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": "**HOLD / mutable reward configuration**",
-      "disposition": "clear_legacy_override_candidates",
-      "action": "candidate_clear_after_exact_manifest_and_execution_approval",
-      "reason": "Clear old per-user/per-organizer demo overrides only after exact row and FK/trigger preflight."
+      "disposition": "hold_exact_override_classification",
+      "action": "no_change_until_exact_override_manifest_is_reviewed",
+      "reason": "The outside-closure source table marks these as mutable reward configuration; distinguish disposable user overrides from new-site operational values before any clear."
     },
     {
       "table": "public.daily_tasks",
@@ -1384,9 +1385,9 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": "**CLEAR old execution history**",
-      "disposition": "hold_operational_retention_review",
-      "action": "no_change_until_retention_review",
-      "reason": "Operational execution history; clear only after retention/dependency review."
+      "disposition": "clear_after_operational_review_candidate",
+      "action": "candidate_clear_after_operational_dependency_review",
+      "reason": "The source disposition allows clearing old execution history only after operational dependency review."
     },
     {
       "table": "public.notification_settings",
@@ -1505,9 +1506,12 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": "**CLEAR old diagnostic rows**",
-      "disposition": "hold_operational_retention_review",
-      "action": "no_change_until_retention_review",
-      "reason": "Operational logs; clear old records only after retention/dependency review."
+      "disposition": "clear_after_operational_retention_review_candidate",
+      "action": "candidate_clear_after_retention_review",
+      "reason": "The source disposition allows clearing old diagnostic rows after retention/dependency review."
     }
-  ]
+  ],
+  "generated_by": "repository-only table-list and source-classification draft; no row-level query and no SQL generation",
+  "row_level_manifest_complete": false,
+  "unresolved_rows": "A table-level disposition is not an exact row/key manifest. HOLD/PROTECTED rows are intentionally actionless; clear candidates still require row-scope, retention, trigger/FK and exact owner-operation review."
 }
