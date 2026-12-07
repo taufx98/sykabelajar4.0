@@ -40,10 +40,11 @@ test("the live catalog verifier rejects any changed FK metadata", () => {
 test("the graph validator detects a child placed after its parent", () => {
   const order = extractChildFirstOrder(plan);
   const position = new Map(order.map((table, index) => [table, index]));
-  const edge = snapshot.foreign_keys.find((item) =>
-    item.source_schema !== item.target_schema ||
-    item.source_table !== item.target_table
-  );
+  const edge = snapshot.foreign_keys.find((item) => {
+    const source = item.source_schema + "." + item.source_table;
+    const target = item.target_schema + "." + item.target_table;
+    return source !== target && position.has(source) && position.has(target);
+  });
   assert.ok(edge, "the app FK snapshot must contain a non-self edge");
   const source = edge.source_schema + "." + edge.source_table;
   const target = edge.target_schema + "." + edge.target_table;
