@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { summarizeForeignKeyGraph, verifyLiveCatalog } from "../../../scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs";
 
+const authUsersForeignKeySnapshot = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-auth-users-fk-catalog.json", import.meta.url),
+  "utf8",
+));
 const snapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
   "utf8",
