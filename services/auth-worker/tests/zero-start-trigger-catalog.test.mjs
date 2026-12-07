@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { summarizeForeignKeyGraph, verifyLiveCatalog } from "../../../scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs";
 
 const snapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-trigger-catalog.json", import.meta.url),
@@ -514,4 +515,41 @@ test("125-table disposition manifest is complete, owner-gated and non-executable
     assert.ok(byTable.get(table).disposition.includes("retention_review") || byTable.get(table).disposition.includes("audit_retention"));
   }
   assert.equal(byTable.get("public.daily_checkin_overrides").disposition, "hold_exact_override_classification");
+});
+
+
+test("protected baseline live-FK drift verifier accepts the reviewed graph and rejects drift", () => {
+  const verified = verifyLiveCatalog(appForeignKeySnapshot, appForeignKeySnapshot, zeroStartPlan);
+  assert.equal(verified.edge_count, 147);
+  assert.equal(verified.table_count, 102);
+  assert.equal(verified.order_violations.length, 0);
+  assert.equal(verified.unvalidated.length, 4);
+
+  const changed = structuredClone(appForeignKeySnapshot);
+  changed.foreign_keys[0].on_delete =
+    changed.foreign_keys[0].on_delete === "CASCADE" ? "NO ACTION" : "CASCADE";
+  assert.throws(
+    () => verifyLiveCatalog(changed, appForeignKeySnapshot, zeroStartPlan),
+    /LIVE_APPLICATION_FK_METADATA_DRIFT/,
+  );
+
+  const orderStart = zeroStartPlan.indexOf("public.xp_ledger");
+  const orderEnd = zeroStartPlan.indexOf("\\n\\x60\\x60\\x60", orderStart);
+  const order = zeroStartPlan.slice(orderStart, orderEnd)
+    .split("\\n").map((line) => line.trim()).filter(Boolean);
+  const positions = new Map(order.map((table, index) => [table, index]));
+  const edge = appForeignKeySnapshot.foreign_keys.find((item) => {
+    const source = item.source_schema + "." + item.source_table;
+    const target = item.target_schema + "." + item.target_table;
+    return source !== target && positions.has(source) && positions.has(target);
+  });
+  assert.ok(edge, "at least one FK edge must lie inside the child-first closure");
+  const source = edge.source_schema + "." + edge.source_table;
+  const target = edge.target_schema + "." + edge.target_table;
+  const sourceIndex = positions.get(source);
+  const targetIndex = positions.get(target);
+  assert.ok(sourceIndex < targetIndex);
+  [order[sourceIndex], order[targetIndex]] = [order[targetIndex], order[sourceIndex]];
+  assert.ok(summarizeForeignKeyGraph(appForeignKeySnapshot.foreign_keys, order)
+    .order_violations.length > 0);
 });
