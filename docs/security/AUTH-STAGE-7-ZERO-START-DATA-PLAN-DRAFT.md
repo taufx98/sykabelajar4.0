@@ -624,6 +624,31 @@ The artifact contains only the 147 FK names, qualified table names, source/targe
 
 **Completeness status is unchanged:** these templates improve dependency-row selection but do not finish the exact row/key manifest. Composite/recursive ownership, comments self-reference, content/catalog ownership, retention decisions, fresh execution-window counts and exact owner operation approval remain outstanding. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
+### 3.2N Transitive FK-derived selector closure — 7 December 2026
+
+The companion [AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json](AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json) now derives the complete **row-selection dependency closure** from the direct Auth selector templates. This resolves the earlier table-reachability gap without treating every Auth-FK table as an authorized selector root.
+
+| Selector graph check | Result |
+|---|---:|
+| Application tables in the graph-only Auth-linked inventory | 102 |
+| Direct Auth-FK source tables | 62 |
+| Direct Auth-FK tables with an actual non-NULL selector template | 60 |
+| Protected direct Auth-FK tables excluded from selector roots | 2 |
+| Tables reachable from the 60 selector roots through dependent child FKs | 100 |
+| Internal non-self FK dependency edges across the 100-table selection closure | 129 |
+| Self-reference requiring separate recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+| Child rows in the closure that reference an outside parent table | 15 |
+| Outside child rows referencing a closure parent | 0 |
+| FK edges wholly between outside tables | 2 |
+
+The two excluded direct-Auth tables are `public.payment_gateway_configs` and `public.payment_gateway_state`. Both have `protected_no_touch` disposition, deliberately have no row predicate in the direct selector artifact, and have no application-FK adjacency in the pinned 7 December catalog. They remain preserved; neither is used to seed selection or propagate a child selector.
+
+For each of the 100 reachable tables, the new artifact composes a **symbolic OR-of-branches selector plan** from (a) the table's direct `auth.users` FK predicate, when present, and (b) each internal FK path whose parent row is itself selected. The 129 internal edge definitions preserve ordered composite-key column pairs and FK actions. Every transitive branch contains a named `<PARENT_ROW_SELECTOR:qualified_table>` placeholder; the map therefore describes exact schema relationships but does not guess parent row keys or values. The 15 child-to-outside-parent references are recorded as review dependencies, not used to select or mutate their outside parent rows.
+
+The `comments_parent_id_fkey` self-reference is excluded from ordinary graph recursion and marked for a separate recursive child closure with a visited-key/cycle guard. The non-self dependency graph topologically orders all 100 reachable tables; the shortest Auth-root dependency depth is at most four edges (60 / 28 / 9 / 1 / 2 tables at depths 0–4).
+
+This is a **selector-graph completion only**, not a row-level zero-start manifest. It does not capture exact row keys, count rows, choose content/catalog owners, settle source-seed or audit/financial retention, or approve any parent/child row action. No row data was read, no selector predicate was executed, no DELETE SQL was generated, and no Production or staging DDL/DML was performed. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
