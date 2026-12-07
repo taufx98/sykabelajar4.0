@@ -116,6 +116,20 @@ psql -X --set=ON_ERROR_STOP=1 --tuples-only --no-align \
   > "$OUTPUT_DIR/production-catalog-metadata.json"
 unset CATALOG_METADATA_SQL
 
+# Re-read the live public/private FK graph using catalog metadata only.
+# Fail closed if Production FK metadata or the documented child-first order drift.
+APP_FK_CATALOG_SQL="$(cat "$REPO_ROOT/scripts/auth-migration/live-app-foreign-key-catalog.sql")"
+psql -X --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+  --set=project_ref="$SUPABASE_PROJECT_REF" \
+  --command "$APP_FK_CATALOG_SQL" \
+  > "$OUTPUT_DIR/live-app-foreign-key-catalog.json"
+unset APP_FK_CATALOG_SQL
+[[ -s "$OUTPUT_DIR/live-app-foreign-key-catalog.json" ]] || die 'The live application FK metadata snapshot is empty.'
+node "$REPO_ROOT/scripts/auth-migration/verify-live-app-foreign-key-catalog.mjs" \
+  "$OUTPUT_DIR/live-app-foreign-key-catalog.json" \
+  "$REPO_ROOT/scripts/auth-migration/live-app-foreign-key-catalog.json" \
+  "$REPO_ROOT/docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md"
+
 printf 'Output folder: %s\n' "$OUTPUT_DIR"
 printf 'Exporting schema-only custom database objects using Supabase CLI v3 remote mode...\n'
 # CLI v3 accepts the database URL as --remote; no CLI login, link, or project picker is required.
@@ -173,6 +187,7 @@ psql -X --set=ON_ERROR_STOP=1 --tuples-only --no-align --field-separator='|' \
 [[ -f "$OUTPUT_DIR/auth-storage-custom.sql" ]] || die 'The Auth/Storage DDL diff was not created.'
 [[ -s "$OUTPUT_DIR/role-metadata.txt" ]] || die 'The password-free role/default-ACL metadata file is empty.'
 [[ -s "$OUTPUT_DIR/production-catalog-metadata.json" ]] || die 'The Stage 3 production catalog metadata snapshot is empty.'
+[[ -s "$OUTPUT_DIR/live-app-foreign-key-catalog.json" ]] || die 'The live application FK metadata snapshot is empty.'
 
 # A schema-only dump must not contain pg_dump COPY data blocks.
 if grep -Eq '^[[:space:]]*COPY[[:space:]].*[[:space:]]FROM stdin;' "$OUTPUT_DIR/schema.sql"; then
@@ -192,9 +207,9 @@ EOF
 
 chmod 600 "$OUTPUT_DIR"/*
 if command -v sha256sum >/dev/null 2>&1; then
-  (cd "$OUTPUT_DIR" && sha256sum schema.sql auth-storage-custom.sql postgres-version.txt extensions.txt role-metadata.txt production-catalog-metadata.json manifest.txt > SHA256SUMS)
+  (cd "$OUTPUT_DIR" && sha256sum schema.sql auth-storage-custom.sql postgres-version.txt extensions.txt role-metadata.txt production-catalog-metadata.json live-app-foreign-key-catalog.json manifest.txt > SHA256SUMS)
 elif command -v shasum >/dev/null 2>&1; then
-  (cd "$OUTPUT_DIR" && shasum -a 256 schema.sql auth-storage-custom.sql postgres-version.txt extensions.txt role-metadata.txt production-catalog-metadata.json manifest.txt > SHA256SUMS)
+  (cd "$OUTPUT_DIR" && shasum -a 256 schema.sql auth-storage-custom.sql postgres-version.txt extensions.txt role-metadata.txt production-catalog-metadata.json live-app-foreign-key-catalog.json manifest.txt > SHA256SUMS)
 else
   die 'Neither sha256sum nor shasum is available to checksum the export.'
 fi
