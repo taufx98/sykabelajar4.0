@@ -1,0 +1,263 @@
+{
+  "format_version": 1,
+  "id": "AUTH_STAGE_7_SOURCE_SEED_RECONCILIATION_DRAFT",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "snapshot_date": "2026-12-07",
+  "status": "DRAFT_SOURCE_CODE_EVIDENCE_OWNER_REVIEW_REQUIRED",
+  "scope": {
+    "purpose": "Reconcile selected Stage 7 system/configuration row candidates against repository migration source.",
+    "method": "Static review of migration INSERT/seed statements and later mutable update paths only.",
+    "authority": "Source seed evidence does not authorize copying, retaining, recreating, deleting or editing any live Production row.",
+    "exact_live_row_identity": "Not inspected or resolved; live row IDs, contents and current settings remain outside this artifact."
+  },
+  "sources": [
+    {
+      "path": "supabase/migrations/20260828_platform_settings.sql",
+      "sha": "3bf6f361da5abdcd13402cd7422c758a20b721ed",
+      "purpose": "platform_settings source keys"
+    },
+    {
+      "path": "supabase/migrations/20260828_ad_banners.sql",
+      "sha": "6191f1f4122c4e7037762b9237d0de2933108de0",
+      "purpose": "ad_banner_settings singleton insert shape"
+    },
+    {
+      "path": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+      "sha": "112334d27ad979d685b6b30708e07aee32650736",
+      "purpose": "plan_entitlements keys and daily_checkin_settings singleton"
+    },
+    {
+      "path": "supabase/migrations/20260908_badge_management.sql",
+      "sha": "ea9fec15a38cd9f450fea7f13325b47f4b980396",
+      "purpose": "source-managed badge codes"
+    },
+    {
+      "path": "supabase/migrations/20260904_chat_spam_penalty_settings.sql",
+      "sha": "f82253dea8a69439fa7ed74254de75784ec0dd69",
+      "purpose": "chat_spam_policy source key"
+    },
+    {
+      "path": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+      "sha": "6afd0a6d15e522e71f805c738ddea19c47935e2e",
+      "purpose": "referral settings singleton seed and admin update"
+    },
+    {
+      "path": "supabase/migrations/20261101053920_referral_campaign_realtime_invalidation.sql",
+      "sha": "f8c89c797c5092fd3d836bbb6dbbf07ea3cc74b6",
+      "purpose": "referral settings mutable update path"
+    },
+    {
+      "path": "supabase/migrations/20261101090004_referral_milestone_payouts_and_custom_promo.sql",
+      "sha": "9945aa56dec073271b411d2c050bd08df0435c93",
+      "purpose": "referral settings mutable promotion update path"
+    },
+    {
+      "path": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
+      "sha": "f7799d4fb4d6b0b4bfe759e5e2380e306b9576db",
+      "purpose": "payment state/method seed presence only; no payload copied"
+    }
+  ],
+  "source_managed_candidates": [
+    {
+      "table": "public.platform_settings",
+      "evidence": {
+        "migration": "supabase/migrations/20260828_platform_settings.sql",
+        "source_keys": [
+          "admin_banks",
+          "whatsapp_number",
+          "chat_enabled",
+          "chat_type"
+        ],
+        "additional_source_key": "chat_spam_policy",
+        "additional_source_migration": "supabase/migrations/20260904_chat_spam_penalty_settings.sql"
+      },
+      "classification": "MUTABLE_PLATFORM_CONFIGURATION_OWNER_REVIEW",
+      "next_action": "HOLD; approve exact key retention/recreation separately, using repository defaults only where explicitly approved.",
+      "payload_policy": "Do not copy live values. Source migration contains mutable/sample-looking platform settings; this artifact stores only keys, not values.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.ad_banner_settings",
+      "evidence": {
+        "migration": "supabase/migrations/20260828_ad_banners.sql",
+        "insert_shape": "INSERT with slide_duration_seconds and price_per_lot_daily; ON CONFLICT DO NOTHING",
+        "stable_natural_key_in_seed": false
+      },
+      "classification": "MUTABLE_CONFIGURATION_ROW_ID_REQUIRED",
+      "next_action": "HOLD; do not infer the current singleton row ID or recreate it until an explicit owner decision is recorded.",
+      "payload_policy": "Do not copy values or infer live settings from the migration insert.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.plan_entitlements",
+      "evidence": {
+        "migration": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+        "source_seed_keys": [
+          {
+            "plan_code": "PREMIUM",
+            "capability": "essay_ai_assessment"
+          },
+          {
+            "plan_code": "PRO",
+            "capability": "twibbon_canvas"
+          },
+          {
+            "plan_code": "PREMIUM",
+            "capability": "twibbon_canvas"
+          }
+        ],
+        "live_table_rows_from_prior_readonly_snapshot": 32
+      },
+      "classification": "PARTIAL_SOURCE_SEED_ONLY",
+      "next_action": "HOLD all other rows; the three composite keys are source-managed candidates for recreation from migration, not approval to copy live payloads. Reconcile the remaining live keys individually before any keep/reseed plan.",
+      "payload_policy": "Do not infer that the three migration keys are the only valid rows; do not carry old row identifiers or mutable config payloads.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.daily_checkin_settings",
+      "evidence": {
+        "migration": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+        "singleton_key": {
+          "id": true
+        },
+        "insert_shape": "INSERT id=true ON CONFLICT(id) DO NOTHING",
+        "old_auth_actor_column": "updated_by"
+      },
+      "classification": "SOURCE_SINGLETON_RECREATE_CANDIDATE_OWNER_REVIEW",
+      "next_action": "HOLD; if approved, recreate only from reviewed source defaults with no legacy actor UUID. Daily-check-in behavior is outside this Auth migration and is not to be modified here.",
+      "payload_policy": "No live row values or actor identifiers inspected.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.badges",
+      "evidence": {
+        "migration": "supabase/migrations/20260908_badge_management.sql",
+        "stable_key": "code",
+        "source_managed_codes": [
+          "COMPETITION_MASTER",
+          "SEVEN_DAY_STREAK",
+          "PREMIUM_MEMBER",
+          "CERTIFIED_STUDENT",
+          "COMMUNITY_CONTRIBUTOR",
+          "EVENT_SPECIAL"
+        ],
+        "old_auth_actor_column": "created_by"
+      },
+      "classification": "PARTIAL_SOURCE_SEED_RECREATE_CANDIDATE_OWNER_REVIEW",
+      "next_action": "HOLD custom/extra badge rows; the six source keys may be recreated only after product-owner approval. Do not preserve live creator UUIDs or copy live badge payloads.",
+      "payload_policy": "Only stable source codes are included; descriptions, icons, rules and live row values are not copied.",
+      "execution_authorized": false
+    },
+    {
+      "table": "private.referral_program_settings",
+      "evidence": {
+        "initial_seed_migration": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+        "singleton_key": {
+          "id": true
+        },
+        "later_mutable_update_migrations": [
+          "supabase/migrations/20261101053920_referral_campaign_realtime_invalidation.sql",
+          "supabase/migrations/20261101090004_referral_milestone_payouts_and_custom_promo.sql"
+        ],
+        "later_admin_update_fields_present": [
+          "is_active",
+          "base_reward_amount",
+          "event_reward_amount",
+          "event_name",
+          "event_description",
+          "starts_at",
+          "ends_at",
+          "milestone_tiers",
+          "promo_is_enabled",
+          "promo_title",
+          "promo_description",
+          "promo_badge",
+          "promo_cta",
+          "updated_by"
+        ]
+      },
+      "classification": "MUTABLE_OWNER_MANAGED_CONFIGURATION_HOLD",
+      "next_action": "HOLD; the migration proves only a singleton row exists as a schema seed, not the correct current program settings. Resolve product-owner intent before retaining or recreating.",
+      "payload_policy": "No live reward/promotion values, actor IDs or payloads inspected or reproduced.",
+      "execution_authorized": false
+    }
+  ],
+  "protected_or_out_of_scope": [
+    {
+      "table": "public.payment_gateway_state",
+      "evidence": {
+        "migration": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
+        "seed_statement_present": true,
+        "stable_key": {
+          "id": true
+        }
+      },
+      "classification": "PROTECTED_NO_TOUCH",
+      "next_action": "Do not inspect, export, rewrite or recreate payment enablement/provider state as part of Better Auth.",
+      "payload_policy": "No payment state values or secret-bearing contents included.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.payment_gateway_configs",
+      "evidence": {
+        "migration": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
+        "table_is_secret_bearing": true
+      },
+      "classification": "PROTECTED_NO_TOUCH",
+      "next_action": "Do not read or modify secret_config or any payment-provider configuration value.",
+      "payload_policy": "No configuration values included.",
+      "execution_authorized": false
+    },
+    {
+      "table": "public.organizer_payment_methods",
+      "evidence": {
+        "migration": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
+        "global_gateway_seed_statement_present": true
+      },
+      "classification": "PAYMENT_FEATURE_OUT_OF_SCOPE_OWNER_HOLD",
+      "next_action": "Do not modify payment methods or treat this payment seed as an Auth/system keep decision.",
+      "payload_policy": "Seeded method details/values excluded.",
+      "execution_authorized": false
+    }
+  ],
+  "no_source_seed_identified_in_reviewed_search": [
+    "public.global_settings",
+    "public.feature_flags",
+    "public.plan_catalog",
+    "public.roles",
+    "public.notification_settings",
+    "public.organizer_payment_field_settings"
+  ],
+  "absence_limit": "No explicit INSERT seed was identified by the reviewed repository migration searches for the listed tables. This is not proof that rows are absent, nor proof that runtime/admin-managed values are disposable. Keep each table HOLD until application defaults, migrations, owner intent and exact row keys are reconciled.",
+  "counts": {
+    "source_managed_candidate_tables": 6,
+    "source_managed_stable_key_sets": 3,
+    "protected_or_out_of_scope_tables": 3,
+    "tables_without_source_insert_found_in_reviewed_search": 6,
+    "approved_preserve_tables": 0,
+    "approved_recreate_tables": 0
+  },
+  "guardrails": {
+    "live_row_data_read": false,
+    "live_row_counts_queried_in_this_pass": false,
+    "payment_values_or_secret_config_read": false,
+    "user_identifiers_or_actor_ids_exported": false,
+    "delete_sql_generated": false,
+    "ddl_or_dml_executed": false,
+    "row_action_authorized": false,
+    "sql_generation_allowed": false,
+    "selector_execution_allowed": false,
+    "production_execution_allowed": false,
+    "zero_start_authorized": false,
+    "row_level_manifest_complete": false,
+    "explicit_owner_approval_required_for_every_row_action": true
+  },
+  "unresolved": {
+    "exact_live_keys_and_row_ids": true,
+    "owner_approval_of_each_preserved_or_recreated_key": true,
+    "mutable_platform_and_referral_settings_disposition": true,
+    "partial_entitlement_and_badge_key_classification": true,
+    "tables_without_migration_seed_reconciliation": true,
+    "execution_window_live_preflight_and_counts": true
+  }
+}
