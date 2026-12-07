@@ -570,6 +570,30 @@ The latest post-merge Auth Worker CI [#47777886198](https://github.com/taufx98/s
 
 This repeat baseline supersedes the earlier run as the **latest evidence record**, not as authorization. The 125-table row/key manifest remains incomplete, audit/financial retention and new-site data decisions remain open, and no exact destructive Production operation has been approved. There was no Production DDL/DML, Auth Admin deletion, D1/Worker mutation, secret/Pages/DNS change, email send, owner bootstrap, Admin grant or frontend cutover. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
+### 3.2L Direct Auth-user row selector templates — 7 December 2026
+
+The new [AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json](AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json) converts the pinned 69-FK `auth.users(id)` catalog into metadata-only selector templates for all **62 source tables**. For a one-column FK, the template is `source_row."<column>" IS NOT NULL`; if a future catalog contains a composite FK, all source columns of that constraint are joined with AND, and distinct Auth FK constraints on one table are joined with OR. Every mapped constraint is verified as targeting `auth.users(id)`.
+
+| Selector disposition | Source tables |
+|---|---:|
+| Candidate direct Auth-linked rows, subject to table disposition and owner approval | 52 |
+| Recreate from source seed; do not copy live row payloads | 3 (`badges`, `daily_checkin_settings`, `private.referral_program_settings`) |
+| Retention review before any row action | 4 (`audit_logs`, `badge_audit_logs`, `currency_adjustment_logs`, `system_error_events`) |
+| Hold for new-site content review | 1 (`home_slides`) |
+| Protected no-touch; no row selector is emitted | 2 (`payment_gateway_configs`, `payment_gateway_state`) |
+| **Total** | **62** |
+
+This closes an important *selector-definition* gap for direct Auth references, but it does **not** complete the row-level zero-start manifest:
+
+- A non-NULL direct Auth FK identifies a row that points to an old Auth identity. It does not automatically approve deletion; the source table's disposition, retention requirement, seed action and trigger guard still apply.
+- The 147 internal application FK graph contains dependent rows that do not themselves reference `auth.users`. Those children/parents need their own FK-derived dependency treatment; this artifact expressly marks `child_dependency_rows_covered=false`.
+- Mixed settings, catalogs, content, operational logs and records without direct Auth FKs remain governed by their separate HOLD/retention/key classification.
+- Protected payment settings receive no selector template. No query reads `secret_config`, payment values or any other row payload.
+
+No selector query or row count was executed. The artifact contains schema-qualified table names, FK names/actions, source column names and predicate *templates* only; it contains no UUIDs, account identifiers, emails, row values, credentials or configuration payloads. The templates are not DELETE statements and are not enabled for execution. A fresh live FK catalog and execution-window count/preflight are still required immediately before any separately approved operation.
+
+**Status remains DRAFT / NO-GO:** `row_level_manifest_complete=false`, `sql_generation_allowed=false`, `selector_execution_allowed=false` and `production_execution_allowed=false`. Explicit owner approval is still required for every row action. The tracked Stage 7 checklist remains **18/27 (66.7%)**.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
