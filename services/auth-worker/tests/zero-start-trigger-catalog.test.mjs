@@ -14,6 +14,10 @@ const zeroStartPlan = readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
   "utf8",
 );
+const zeroStartDispositionDraft = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json", import.meta.url),
+  "utf8",
+));
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
@@ -420,4 +424,94 @@ test("live application FK graph validates the exact child-first zero-start order
       on_delete: "CASCADE",
     },
   ]);
+});
+
+
+test("125-table disposition manifest is complete, owner-gated and non-executable", () => {
+  const manifest = zeroStartDispositionDraft;
+  assert.equal(manifest.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(manifest.status, "DRAFT_OWNER_REVIEW_REQUIRED");
+  assert.equal(manifest.table_count, 125);
+  assert.equal(manifest.groups.auth_linked_closure, 102);
+  assert.equal(manifest.groups.outside_auth_closure, 23);
+  assert.equal(manifest.sql_generation_allowed, false);
+  assert.equal(manifest.production_execution_allowed, false);
+  assert.equal(manifest.requires_explicit_owner_approval_for_every_row_action, true);
+  assert.equal(manifest.row_level_manifest_complete, false);
+  assert.ok(!Object.hasOwn(manifest, "sql"));
+  assert.ok(!Object.hasOwn(manifest, "statements"));
+
+  const entries = manifest.entries;
+  assert.equal(entries.length, 125);
+  assert.equal(new Set(entries.map((entry) => entry.table)).size, 125);
+  assert.ok(entries.every((entry) =>
+    entry.owner_approval_required === true &&
+    entry.execution_allowed === false &&
+    typeof entry.disposition === "string" &&
+    typeof entry.action === "string"
+  ));
+
+  const closure = entries.filter((entry) => entry.dependency_group === "auth_linked_closure_102")
+    .sort((a, b) => a.child_first_order - b.child_first_order);
+  const outside = entries.filter((entry) => entry.dependency_group === "outside_auth_closure_23");
+  assert.equal(closure.length, 102);
+  assert.equal(outside.length, 23);
+  assert.deepEqual(closure.map((entry) => entry.child_first_order), Array.from({ length: 102 }, (_, i) => i + 1));
+  assert.ok(outside.every((entry) => entry.child_first_order === null));
+
+  const byTable = new Map(entries.map((entry) => [entry.table, entry]));
+  const protectedTables = entries.filter((entry) => entry.disposition === "protected_no_touch")
+    .map((entry) => entry.table).sort();
+  assert.deepEqual(protectedTables, [
+    "public.ad_banner_settings",
+    "public.organizer_payment_field_settings",
+    "public.organizer_payment_methods",
+    "public.payment_gateway_configs",
+    "public.payment_gateway_state",
+  ]);
+  for (const entry of entries.filter((item) => item.disposition.startsWith("hold_") || item.disposition === "protected_no_touch")) {
+    assert.match(entry.action, /^no_change/, entry.table + " must remain actionless while HOLD/PROTECTED");
+  }
+
+  const clearCandidates = entries.filter((entry) => entry.disposition.startsWith("clear_"));
+  assert.ok(clearCandidates.length > 0);
+  assert.ok(clearCandidates.every((entry) =>
+    entry.action.includes("candidate") || entry.action.includes("approval")
+  ), "clear entries must remain candidate-only and require exact approval");
+  assert.ok(clearCandidates.every((entry) => !Object.hasOwn(entry, "sql")));
+
+  const badges = byTable.get("public.badges");
+  assert.equal(badges.disposition, "recreate_source_seed");
+  assert.equal(badges.source, "supabase/migrations/20260908_badge_management.sql");
+  assert.deepEqual(badges.row_selector.code_in, [
+    "COMPETITION_MASTER", "SEVEN_DAY_STREAK", "PREMIUM_MEMBER",
+    "CERTIFIED_STUDENT", "COMMUNITY_CONTRIBUTOR", "EVENT_SPECIAL",
+  ]);
+
+  const daily = byTable.get("public.daily_checkin_settings");
+  assert.equal(daily.row_selector.id, true);
+  assert.equal(daily.action, "reseed_exact_source_defaults_after_approval");
+  const referral = byTable.get("private.referral_program_settings");
+  assert.equal(referral.row_selector.id, true);
+  assert.equal(referral.action, "reseed_exact_source_defaults_after_approval");
+
+  const notification = byTable.get("public.notification_settings");
+  assert.equal(notification.disposition, "recreate_schema_defaults_after_seed_is_added");
+  assert.ok(notification.action.includes("after_source_seed"));
+  const entitlements = byTable.get("public.plan_entitlements");
+  assert.equal(entitlements.disposition, "partial_source_seed_other_rows_hold");
+  assert.ok(entitlements.reason.includes("Other 29 rows remain HOLD"));
+
+  const organizerMembers = byTable.get("public.organizer_members");
+  assert.equal(organizerMembers.disposition, "clear_after_owner_guard_reset_rehearsal_candidate");
+  assert.ok(organizerMembers.source.endsWith("AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"));
+  assert.ok(organizerMembers.preconditions.some((item) => item.includes("exact-operation approval")));
+  assert.ok(byTable.get("public.profiles").preconditions.some((item) => item.includes("69 live auth.users FK")));
+  assert.ok(byTable.get("public.questions").preconditions.some((item) => item.includes("active/non-preview exam attempts")));
+  assert.ok(byTable.get("public.comments").preconditions.some((item) => item.includes("set-based delete unit")));
+
+  for (const table of ["public.audit_logs", "public.system_error_events", "public.currency_adjustment_logs", "public.badge_audit_logs"]) {
+    assert.ok(byTable.get(table).disposition.includes("retention_review") || byTable.get(table).disposition.includes("audit_retention"));
+  }
+  assert.equal(byTable.get("public.daily_checkin_overrides").disposition, "hold_exact_override_classification");
 });
