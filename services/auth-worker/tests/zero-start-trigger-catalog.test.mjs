@@ -1019,7 +1019,8 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.equal(platform.evidence.additional_source_key, "chat_spam_policy");
 
   const adBanner = plan.protected_or_out_of_scope.find(entry => entry.table === "public.ad_banner_settings");
-  assert.match(adBannerSettingsMigration, /INSERT INTO ad_banner_settings\\s*\\(slide_duration_seconds,\\s*price_per_lot_daily\\)[\\s\\S]*?ON CONFLICT DO NOTHING/i);
+  assert.ok(adBannerSettingsMigration.includes("INSERT INTO ad_banner_settings (slide_duration_seconds, price_per_lot_daily)"));
+  assert.ok(adBannerSettingsMigration.includes("ON CONFLICT DO NOTHING;"));
   assert.equal(adBanner.classification, "PROTECTED_NO_TOUCH");
   assert.equal(adBanner.execution_authorized, false);
 
