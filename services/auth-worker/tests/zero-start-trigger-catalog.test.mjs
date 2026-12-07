@@ -705,6 +705,10 @@ test("zero-start impact overlay matches all 125 tables, 147 FK edges and 63 trig
 
 test("direct Auth row selector draft maps all 69 auth.users FKs across 62 tables without row access", () => {
   const selectors = directAuthRowSelectors;
+  assert.match(zeroStartPlan, /### 3\.2L Direct Auth-user row selector templates — 7 December 2026/);
+  assert.match(zeroStartPlan, /AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT\.json/);
+  assert.match(zeroStartPlan, /row_level_manifest_complete=false/);
+  assert.match(zeroStartPlan, /tracked Stage 7 checklist remains \*\*18\/27 \(66\.7%\)\*\*/);
   assert.equal(selectors.project_ref, "mvdczyitbkxkldjughor");
   assert.equal(selectors.status, "DRAFT_DIRECT_AUTH_SELECTOR_METADATA_ONLY");
   assert.equal(selectors.counts.constraint_count, 69);
