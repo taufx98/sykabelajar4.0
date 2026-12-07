@@ -31,6 +31,10 @@ const directAuthRowSelectors = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const dependentRowSelectorTemplates = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json", import.meta.url),
+  "utf8",
+));
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
@@ -793,4 +797,67 @@ test("direct Auth row selector draft maps all 69 auth.users FKs across 62 tables
   assert.equal(actualByTable.get("public.audit_logs").selection_status, "RETENTION_REVIEW_REQUIRED");
   assert.equal(actualByTable.get("public.payment_gateway_configs").predicate_template, null);
   assert.equal(actualByTable.get("public.payment_gateway_state").predicate_template, null);
+});
+
+
+test("dependent row selector templates match all 147 application FK edges and remain non-executable", () => {
+  const plan = dependentRowSelectorTemplates;
+  assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(plan.status, "DRAFT_FK_DEPENDENCY_SELECTOR_TEMPLATES_ONLY");
+  assert.equal(plan.counts.edge_count, 147);
+  assert.equal(plan.edges.length, 147);
+  assert.equal(plan.counts.self_reference_count, 1);
+  assert.equal(plan.guardrails.row_data_read, false);
+  assert.equal(plan.guardrails.row_count_captured, false);
+  assert.equal(plan.guardrails.selector_executed, false);
+  assert.equal(plan.guardrails.delete_sql_generated, false);
+  assert.equal(plan.guardrails.selector_execution_allowed, false);
+  assert.equal(plan.guardrails.production_execution_allowed, false);
+  assert.equal(plan.guardrails.zero_start_authorized, false);
+
+  const q = (schema, table) => schema + "." + table;
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const directByTable = new Map(directAuthRowSelectors.tables.map((entry) => [entry.table, entry]));
+  const expected = new Map(appForeignKeySnapshot.foreign_keys.map((edge) => [edge.name, edge]));
+  const actual = new Map(plan.edges.map((edge) => [edge.constraint, edge]));
+  assert.equal(actual.size, 147);
+  assert.deepEqual([...actual.keys()].sort(), [...expected.keys()].sort());
+
+  for (const [name, source] of expected) {
+    const edge = actual.get(name);
+    const child = q(source.source_schema, source.source_table);
+    const parent = q(source.target_schema, source.target_table);
+    assert.equal(edge.child_table, child, name);
+    assert.equal(edge.parent_table, parent, name);
+    assert.deepEqual(edge.child_columns, source.source_columns, name);
+    assert.deepEqual(edge.parent_columns, source.target_columns, name);
+    assert.equal(edge.on_delete, source.on_delete, name);
+    assert.equal(edge.on_update, source.on_update, name);
+    assert.equal(edge.validated, source.validated, name);
+    assert.equal(edge.deferrable, source.deferrable, name);
+    assert.equal(edge.initially_deferred, source.initially_deferred, name);
+    assert.equal(edge.match_type, source.match_type, name);
+    assert.equal(edge.self_reference, source.self_reference, name);
+    assert.ok(manifestByTable.has(child), name + " child must be dispositioned");
+    assert.ok(manifestByTable.has(parent), name + " parent must be dispositioned");
+    assert.equal(edge.parent_disposition, manifestByTable.get(parent).disposition, name);
+    assert.equal(edge.parent_has_direct_auth_selector, !!(directByTable.get(parent)?.predicate_template), name);
+    assert.equal(edge.readiness.row_values_read, false, name);
+    assert.equal(edge.readiness.row_count_captured, false, name);
+    assert.equal(edge.readiness.predicate_executed, false, name);
+    assert.equal(edge.readiness.selector_execution_allowed, false, name);
+    assert.equal(edge.readiness.production_execution_allowed, false, name);
+    assert.ok(edge.child_row_selector_template.includes("FROM " + parent + " AS parent_row"), name);
+    assert.ok(edge.child_row_selector_template.includes("(<PARENT_ROW_SELECTOR>)"), name);
+    for (let i = 0; i < source.source_columns.length; i++) {
+      assert.ok(edge.child_row_selector_template.includes('source_row."' + source.source_columns[i] + '" = parent_row."' + source.target_columns[i] + '"'), name);
+    }
+  }
+  const self = plan.edges.find(edge => edge.self_reference);
+  assert.equal(self.constraint, "comments_parent_id_fkey");
+  assert.equal(self.selector_notes.self_reference_requires_recursive_closure, true);
+  assert.equal(plan.edges.find(edge => edge.constraint === "comments_parent_id_fkey").selector_notes.one_hop_only, true);
+  assert.ok(plan.edges.filter(edge => edge.on_delete === "SET NULL").every(edge => edge.selector_notes.set_null_does_not_delete_child));
+  assert.ok(plan.edges.filter(edge => edge.on_delete === "RESTRICT" || edge.on_delete === "NO ACTION").every(edge => edge.selector_notes.no_action_or_restrict_requires_child_dependency_resolution));
+  assert.ok(plan.edges.some(edge => edge.parent_selector_status === "BLOCKED_PARENT_PROTECTED_NO_TOUCH"));
 });
