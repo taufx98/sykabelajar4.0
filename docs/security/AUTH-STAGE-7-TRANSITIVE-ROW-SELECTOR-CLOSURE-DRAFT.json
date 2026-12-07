@@ -9895,9 +9895,11 @@
         "required": true,
         "strategy": "recursive child closure with a visited-key/cycle guard",
         "anchor_selector": "<SELECTED_COMMENT_ROW_SELECTOR:public.comments>",
-        "recursive_step_template": "child_row.comments_parent_id = recursive_parent.id",
+        "recursive_step_template": "child_row.parent_id = recursive_parent.id",
         "key_column": "id",
-        "no_executable_cte_generated": true
+        "no_executable_cte_generated": true,
+        "source_column": "parent_id",
+        "target_column": "id"
       }
     }
   ],
