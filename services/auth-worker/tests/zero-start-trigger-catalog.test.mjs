@@ -582,6 +582,12 @@ test("zero-start impact overlay matches all 125 tables, 147 FK edges and 63 trig
   assert.equal(overlay.guardrails.production_execution_allowed, false);
   assert.equal(overlay.guardrails.explicit_owner_approval_required_for_each_row_action, true);
   assert.equal(overlay.guardrails.zero_start_is_not_authorized, true);
+  assert.match(zeroStartPlan, /### 3\.2J Live FK and DELETE-trigger impact overlay — 7 December 2026/);
+  assert.match(zeroStartPlan, /AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT\.json/);
+  assert.match(zeroStartPlan, /public\.organizers.*organizer_members/s);
+  assert.match(zeroStartPlan, /public\.competitions.*question_options/s);
+  assert.match(zeroStartPlan, /public\.question_banks.*question_options/s);
+  assert.match(zeroStartPlan, /SQL generation and Production execution remain disabled/);
 
   const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
   const overlayByTable = new Map(overlay.tables.map((entry) => [entry.table, entry]));
