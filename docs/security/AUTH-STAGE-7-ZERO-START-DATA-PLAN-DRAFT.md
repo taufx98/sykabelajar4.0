@@ -656,13 +656,13 @@ The companion [AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json](AUTH-STAGE-7-
 | Table group | Source evidence | Current classification |
 |---|---|---|
 | `public.platform_settings` | Four original keys (`admin_banks`, `whatsapp_number`, `chat_enabled`, `chat_type`) plus `chat_spam_policy` in a later migration | Mutable settings; HOLD exact keys/values. No migration payload is copied. |
-| `public.ad_banner_settings` | One insert shape, but no stable natural key in the seed | HOLD until the exact row identity and owner intent are resolved. |
+| `public.ad_banner_settings` | A migration seed statement exists, but the table is marked protected in the 125-table manifest | **PROTECTED NO-TOUCH**; do not read, export, reseed or change advertising settings as part of Better Auth. |
 | `public.plan_entitlements` | Three source composite keys: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, `PREMIUM/twibbon_canvas` | Partial source-seed candidates only; all other live keys still need classification. |
 | `public.daily_checkin_settings` | Singleton key `id=true`; nullable legacy actor `updated_by` | Source-recreate candidate only; this feature remains outside the Auth workstream. |
 | `public.badges` | Six source keys under `code`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR`, `EVENT_SPECIAL` | Partial source-seed candidates; custom/extra rows remain HOLD. |
 | `private.referral_program_settings` | Singleton seed `id=true`, followed by owner/Admin-managed reward and promo updates | HOLD; the migration proves the singleton key, not the correct current business settings. |
 
-Payment state/configuration and payment methods are recorded only to preserve the boundary: `public.payment_gateway_state` and `public.payment_gateway_configs` remain protected no-touch; `public.organizer_payment_methods` remains payment-feature scope and is not an Auth keep/reseed decision. No secret-bearing configuration or live payment value was read or recorded.
+Advertising settings and payment state/configuration/payment methods are recorded only to preserve the boundary: `public.ad_banner_settings`, `public.payment_gateway_state`, and `public.payment_gateway_configs` remain protected no-touch; `public.organizer_payment_methods` and `public.organizer_payment_field_settings` remain payment-feature scope and are not Auth keep/reseed decisions. No secret-bearing configuration or live payment value was read or recorded.
 
 The reviewed migration search did not identify explicit source INSERT seeds for `public.global_settings`, `public.feature_flags`, `public.plan_catalog`, `public.roles`, `public.notification_settings` or `public.organizer_payment_field_settings`. This is **not proof that those tables are empty or disposable**: they remain HOLD pending a separate reconciliation against application defaults and owner intent.
 
