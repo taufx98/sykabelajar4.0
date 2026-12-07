@@ -1005,8 +1005,8 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   const plan = sourceSeedReconciliationDraft;
   assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
   assert.equal(plan.status, "DRAFT_SOURCE_CODE_EVIDENCE_OWNER_REVIEW_REQUIRED");
-  assert.equal(plan.counts.source_managed_candidate_tables, 6);
-  assert.equal(plan.counts.protected_or_out_of_scope_tables, 3);
+  assert.equal(plan.counts.source_managed_candidate_tables, 5);
+  assert.equal(plan.counts.protected_or_out_of_scope_tables, 4);
   assert.equal(plan.counts.approved_preserve_tables, 0);
   assert.equal(plan.counts.approved_recreate_tables, 0);
 
@@ -1018,9 +1018,10 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.match(chatSettingsMigration, /insert into public\.platform_settings\s*\(key,value\)[\s\S]*?'chat_spam_policy'/i);
   assert.equal(platform.evidence.additional_source_key, "chat_spam_policy");
 
-  const adBanner = plan.source_managed_candidates.find(entry => entry.table === "public.ad_banner_settings");
-  assert.match(adBannerSettingsMigration, /INSERT INTO ad_banner_settings\s*\(slide_duration_seconds,\s*price_per_lot_daily\)[\s\S]*?ON CONFLICT DO NOTHING/i);
-  assert.equal(adBanner.evidence.stable_natural_key_in_seed, false);
+  const adBanner = plan.protected_or_out_of_scope.find(entry => entry.table === "public.ad_banner_settings");
+  assert.match(adBannerSettingsMigration, /INSERT INTO ad_banner_settings\\s*\\(slide_duration_seconds,\\s*price_per_lot_daily\\)[\\s\\S]*?ON CONFLICT DO NOTHING/i);
+  assert.equal(adBanner.classification, "PROTECTED_NO_TOUCH");
+  assert.equal(adBanner.execution_authorized, false);
 
   const entitlements = plan.source_managed_candidates.find(entry => entry.table === "public.plan_entitlements");
   for (const key of entitlements.evidence.source_seed_keys) {
