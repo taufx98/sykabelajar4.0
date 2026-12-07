@@ -802,6 +802,10 @@ test("direct Auth row selector draft maps all 69 auth.users FKs across 62 tables
 
 test("dependent row selector templates match all 147 application FK edges and remain non-executable", () => {
   const plan = dependentRowSelectorTemplates;
+  assert.match(zeroStartPlan, /### 3\.2M One-hop dependent child-row selector templates — 7 December 2026/);
+  assert.match(zeroStartPlan, /AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT\.json/);
+  assert.match(zeroStartPlan, /\<PARENT_ROW_SELECTOR\>/);
+  assert.match(zeroStartPlan, /row_level_manifest_complete=false/);
   assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
   assert.equal(plan.status, "DRAFT_FK_DEPENDENCY_SELECTOR_TEMPLATES_ONLY");
   assert.equal(plan.counts.edge_count, 147);
