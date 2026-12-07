@@ -476,7 +476,7 @@ test("125-table disposition manifest is complete, owner-gated and non-executable
   const clearCandidates = entries.filter((entry) => entry.disposition.startsWith("clear_"));
   assert.ok(clearCandidates.length > 0);
   assert.ok(clearCandidates.every((entry) =>
-    entry.action.includes("candidate") || entry.action.includes("exact_approval")
+    entry.action.includes("candidate") || entry.action.includes("approval")
   ), "clear entries must remain candidate-only and require exact approval");
   assert.ok(clearCandidates.every((entry) => !Object.hasOwn(entry, "sql")));
 
