@@ -24,6 +24,7 @@ assert.ok(script.includes('The project ref was already regex-validated and match
 assert.ok(script.includes('unresolved project-ref placeholder'));
 assert.ok(script.includes('APP_FK_CATALOG_SQL="$(cat "$REPO_ROOT/scripts/auth-migration/live-app-foreign-key-catalog.sql")"'));
 assert.ok(script.includes('APP_FK_CATALOG_SQL="${APP_FK_CATALOG_SQL//__PROJECT_REF__/$SUPABASE_PROJECT_REF}"'));
+assert.ok(script.includes('[[ "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]'));
 assert.ok(script.includes('verify-live-app-foreign-key-catalog.mjs'));
 assert.ok(script.includes('live-app-foreign-key-catalog.json'));
 assert.ok(script.includes('Re-read the live public/private FK graph using catalog metadata only'));
