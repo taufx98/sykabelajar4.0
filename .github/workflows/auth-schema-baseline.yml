@@ -104,6 +104,7 @@ on:
       - "docs/security/AUTH-STAGE-7-SECURITY-DEFINER-REVIEW-TRANCHE-29-2026-11-29.md"
       - "docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql"
       - "docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md"
+      - "docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json"
       - "scripts/auth-migration/live-app-trigger-catalog.json"
       - "scripts/auth-migration/live-app-foreign-key-catalog.json"
       - "scripts/auth-migration/stage7-organizer-membership-reset-fixture.sql"
