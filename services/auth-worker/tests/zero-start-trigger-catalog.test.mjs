@@ -19,6 +19,10 @@ const zeroStartDispositionDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const zeroStartImpactOverlay = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-IMPACT-OVERLAY-DRAFT.json", import.meta.url),
+  "utf8",
+));
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
   "utf8",
@@ -553,4 +557,131 @@ test("protected baseline live-FK drift verifier accepts the reviewed graph and r
   [order[sourceIndex], order[targetIndex]] = [order[targetIndex], order[sourceIndex]];
   assert.ok(summarizeForeignKeyGraph(appForeignKeySnapshot.foreign_keys, order)
     .order_violations.length > 0);
+});
+
+
+test("zero-start impact overlay matches all 125 tables, 147 FK edges and 63 trigger definitions", () => {
+  const overlay = zeroStartImpactOverlay;
+  assert.equal(overlay.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(overlay.status, "DRAFT_METADATA_ONLY_OWNER_REVIEW_REQUIRED");
+  assert.equal(overlay.counts.table_count, 125);
+  assert.equal(overlay.counts.auth_linked_closure, 102);
+  assert.equal(overlay.counts.outside_auth_closure, 23);
+  assert.equal(overlay.counts.foreign_key_edge_count, 147);
+  assert.deepEqual(overlay.counts.on_delete_actions, {
+    CASCADE: 82, "SET NULL": 44, RESTRICT: 17, "NO ACTION": 4,
+  });
+  assert.equal(overlay.counts.trigger_count, 63);
+  assert.equal(overlay.counts.tables_with_triggers, 36);
+  assert.equal(overlay.counts.delete_trigger_count, 4);
+  assert.equal(overlay.counts.tables_with_delete_triggers, 3);
+  assert.equal(overlay.guardrails.row_data_exported, false);
+  assert.equal(overlay.guardrails.row_counts_captured, false);
+  assert.equal(overlay.guardrails.exact_row_selectors_complete, false);
+  assert.equal(overlay.guardrails.sql_generation_allowed, false);
+  assert.equal(overlay.guardrails.production_execution_allowed, false);
+  assert.equal(overlay.guardrails.explicit_owner_approval_required_for_each_row_action, true);
+  assert.equal(overlay.guardrails.zero_start_is_not_authorized, true);
+
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const overlayByTable = new Map(overlay.tables.map((entry) => [entry.table, entry]));
+  assert.equal(overlay.tables.length, 125);
+  assert.equal(overlayByTable.size, 125);
+  assert.deepEqual([...overlayByTable.keys()].sort(), [...manifestByTable.keys()].sort());
+
+  const q = (schema, table) => schema + "." + table;
+  const edgeSnapshot = appForeignKeySnapshot.foreign_keys;
+  const cascadeAdjacency = new Map();
+  for (const edge of edgeSnapshot.filter((item) => item.on_delete === "CASCADE" &&
+    q(item.source_schema, item.source_table) !== q(item.target_schema, item.target_table))) {
+    const parent = q(edge.target_schema, edge.target_table);
+    if (!cascadeAdjacency.has(parent)) cascadeAdjacency.set(parent, []);
+    cascadeAdjacency.get(parent).push(edge);
+  }
+  const deleteTriggersByTable = new Map();
+  for (const trigger of snapshot.triggers.filter((item) => item.fires_on_delete)) {
+    const table = q(trigger.schema_name, trigger.table_name);
+    if (!deleteTriggersByTable.has(table)) deleteTriggersByTable.set(table, []);
+    deleteTriggersByTable.get(table).push(trigger.trigger_name);
+  }
+  const cascadeGuardPaths = (root) => {
+    const paths = [];
+    const queue = [{ table: root, path: [], seen: new Set([root]) }];
+    while (queue.length) {
+      const current = queue.shift();
+      for (const edge of cascadeAdjacency.get(current.table) || []) {
+        const child = q(edge.source_schema, edge.source_table);
+        if (current.seen.has(child)) continue;
+        const path = [...current.path, edge.name];
+        if (deleteTriggersByTable.has(child)) {
+          paths.push({ guarded_table: child, constraint_path: path,
+            delete_triggers: [...deleteTriggersByTable.get(child)].sort() });
+        }
+        const seen = new Set(current.seen);
+        seen.add(child);
+        queue.push({ table: child, path, seen });
+      }
+    }
+    return paths.sort((a, b) => a.guarded_table.localeCompare(b.guarded_table) ||
+      a.constraint_path.join("/").localeCompare(b.constraint_path.join("/")));
+  };
+  const normalizeEdge = (edge, parentEffect) => ({
+    constraint: edge.name,
+    related_table: parentEffect ? q(edge.source_schema, edge.source_table) : q(edge.target_schema, edge.target_table),
+    on_delete: edge.on_delete,
+    on_update: edge.on_update,
+    validated: edge.validated,
+    deferrable: edge.deferrable,
+    initially_deferred: edge.initially_deferred,
+    match_type: edge.match_type,
+    source_columns: edge.source_columns,
+    target_columns: edge.target_columns,
+    self_reference: edge.self_reference,
+  });
+  const normalizeTrigger = (trigger) => ({
+    name: trigger.trigger_name,
+    trigger_type: trigger.trigger_type,
+    enabled_mode: trigger.enabled_mode,
+    fires_on_delete: trigger.fires_on_delete,
+    function_schema: trigger.function_schema,
+    function_name: trigger.function_name,
+    function_language: trigger.function_language,
+    function_security_definer: trigger.function_security_definer,
+    function_definition_md5: trigger.function_definition_md5,
+    trigger_definition: trigger.trigger_definition,
+  });
+
+  for (const [table, manifestEntry] of manifestByTable) {
+    const actual = overlayByTable.get(table);
+    assert.equal(actual.dependency_group, manifestEntry.dependency_group, table);
+    assert.equal(actual.child_first_order, manifestEntry.child_first_order, table);
+    assert.equal(actual.disposition, manifestEntry.disposition, table);
+    assert.equal(actual.readiness.exact_row_selector_complete, false, table);
+    assert.equal(actual.readiness.execution_window_count_captured, false, table);
+    assert.equal(actual.readiness.owner_approval_required, true, table);
+    assert.equal(actual.readiness.production_execution_allowed, false, table);
+
+    const expectedTriggers = snapshot.triggers.filter((item) => q(item.schema_name, item.table_name) === table)
+      .map(normalizeTrigger).sort((a, b) => a.name.localeCompare(b.name));
+    assert.deepEqual(actual.relation_triggers, expectedTriggers, table + " trigger catalog drift");
+    assert.deepEqual(actual.delete_triggers, expectedTriggers.filter((item) => item.fires_on_delete), table + " DELETE trigger set");
+
+    const expectedParentEffects = edgeSnapshot.filter((item) => q(item.target_schema, item.target_table) === table)
+      .map((item) => normalizeEdge(item, true)).sort((a, b) => a.constraint.localeCompare(b.constraint));
+    assert.deepEqual(actual.parent_delete_effects, expectedParentEffects, table + " incoming FK delete effects");
+    const expectedChildRefs = edgeSnapshot.filter((item) => q(item.source_schema, item.source_table) === table)
+      .map((item) => normalizeEdge(item, false)).sort((a, b) => a.constraint.localeCompare(b.constraint));
+    assert.deepEqual(actual.child_fk_dependencies, expectedChildRefs, table + " outgoing FK dependencies");
+    assert.deepEqual(actual.cascaded_delete_guard_paths, cascadeGuardPaths(table), table + " transitive CASCADE/DELETE trigger paths");
+  }
+
+  assert.equal(overlayByTable.get("public.organizers").cascaded_delete_guard_paths.some((path) =>
+    path.guarded_table === "public.organizer_members" && path.delete_triggers.includes("trg_guard_organizer_member_governance")
+  ), true, "deleting an organizer can cascade into its guarded memberships");
+  assert.equal(overlayByTable.get("public.competitions").cascaded_delete_guard_paths.some((path) =>
+    path.guarded_table === "public.questions" || path.guarded_table === "public.question_options"
+  ), true, "competition deletion can reach active-exam guarded question rows");
+  assert.equal(overlayByTable.get("public.question_banks").cascaded_delete_guard_paths.some((path) =>
+    path.guarded_table === "public.questions" || path.guarded_table === "public.question_options"
+  ), true, "question-bank deletion can reach active-exam guarded question rows");
 });
