@@ -686,6 +686,11 @@ The catalog includes schema-qualified table names, ordered PK columns, current t
 
 This closes the *schema-level row identity* gap. It does not mean that a deletion manifest exists: the PK values identifying the exact legacy/demo rows are not captured; parent-row selector placeholders and the 15 external-parent decisions remain unresolved. The row-level manifest remains incomplete, and selectors/SQL/Production execution remain disabled.
 
+### 3.2Q Private organizer access-code table RLS observation — 8 December 2026
+
+A read-only Supabase/PostgreSQL review flagged `private.organizer_access_codes` with RLS disabled. Separate privilege checks showed no schema `USAGE` or direct `SELECT`/`INSERT` for `anon`, `authenticated`, or `service_role`, and no RLS policies. Four authenticated SECURITY DEFINER RPCs owned by `postgres` are the current access path; `anon` cannot execute them. The structured evidence and exact function paths are in [AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json](AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json).
+
+This is classified as a **private function-only access boundary with RLS disabled**, not proven direct public exposure. It remains a defense-in-depth gap because future grants/schema exposure could change the boundary. No row, hash, or code value was read. No RLS, grant, policy, function, or other Production change was made. The candidate hardening statement is documented separately and requires an explicit Production DDL decision; do not add browser-role grants/policies.
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
