@@ -1,0 +1,734 @@
+{
+  "format_version": 1,
+  "id": "AUTH_STAGE_7_EXTERNAL_PARENT_FK_DECISION_LEDGER",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "snapshot_date": "2026-12-08",
+  "status": "DRAFT_EXTERNAL_PARENT_KEEP_HOLD_REVIEW_REQUIRED",
+  "scope": {
+    "purpose": "Enumerate FK edges from the 100-table Auth-linked row-selector closure to seven outside-closure parent tables.",
+    "semantics": "Selecting/deleting a child row does not authorize mutation of an external parent row. Parent delete action metadata describes only the effect if the parent were deleted, which is not authorized here.",
+    "data_boundary": "Schema/constraint/PK column names and column nullability only. No row values, counts, user identifiers, payment payloads or configuration values."
+  },
+  "sources": {
+    "selector_dag": "docs/security/AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json",
+    "disposition": "docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json",
+    "primary_key_catalog": "scripts/auth-migration/live-app-primary-key-catalog.json",
+    "foreign_key_catalog": "scripts/auth-migration/live-app-foreign-key-catalog.json",
+    "live_column_metadata": "Supabase verbose table metadata for public/private; columns/options only"
+  },
+  "counts": {
+    "external_parent_fk_edges": 15,
+    "distinct_external_parent_tables": 7,
+    "child_tables_referencing_external_parents": 15,
+    "on_delete_actions": {
+      "SET NULL": 10,
+      "RESTRICT": 1,
+      "CASCADE": 3,
+      "NO ACTION": 1
+    },
+    "child_fk_columns_nullable": 11,
+    "child_fk_columns_not_null": 4,
+    "unresolved_nullability_columns": 0,
+    "set_null_on_not_null_edges": 0,
+    "parent_rows_authorized_for_selection": 0,
+    "parent_mutations_authorized": 0
+  },
+  "grouped_parent_decisions": [
+    {
+      "parent_table": "public.academic_seasons",
+      "disposition": "hold_new_site_reference_data",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.xp_ledger",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "xp_ledger_season_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "season_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.xp_ledger"
+        }
+      ],
+      "delete_action_counts": {
+        "SET NULL": 1
+      }
+    },
+    {
+      "parent_table": "public.achievements",
+      "disposition": "hold_source_consumer_unresolved",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.user_achievements",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "user_achievements_achievement_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "achievement_id",
+              "nullable": false
+            }
+          ],
+          "on_delete": "RESTRICT",
+          "child_selector_node_id": "selector:public.user_achievements"
+        }
+      ],
+      "delete_action_counts": {
+        "RESTRICT": 1
+      }
+    },
+    {
+      "parent_table": "public.commerce_products",
+      "disposition": "hold_commerce_catalog",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.commerce_product_reviews",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "commerce_product_reviews_product_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "product_id",
+              "nullable": false
+            }
+          ],
+          "on_delete": "CASCADE",
+          "child_selector_node_id": "selector:public.commerce_product_reviews"
+        },
+        {
+          "table": "public.commerce_product_wishlist",
+          "pk_columns": [
+            "product_id",
+            "user_id"
+          ],
+          "constraint": "commerce_product_wishlist_product_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "product_id",
+              "nullable": false
+            }
+          ],
+          "on_delete": "CASCADE",
+          "child_selector_node_id": "selector:public.commerce_product_wishlist"
+        },
+        {
+          "table": "public.user_product_entitlements",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "user_product_entitlements_product_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "product_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.user_product_entitlements"
+        }
+      ],
+      "delete_action_counts": {
+        "CASCADE": 2,
+        "SET NULL": 1
+      }
+    },
+    {
+      "parent_table": "public.daily_checkin_events",
+      "disposition": "hold_admin_authored_event_configuration",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.daily_checkins",
+          "pk_columns": [
+            "user_id",
+            "checkin_date"
+          ],
+          "constraint": "daily_checkins_event_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "event_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "NO ACTION",
+          "child_selector_node_id": "selector:public.daily_checkins"
+        }
+      ],
+      "delete_action_counts": {
+        "NO ACTION": 1
+      }
+    },
+    {
+      "parent_table": "public.daily_tasks",
+      "disposition": "hold_admin_authored_catalog",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.daily_task_claims",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "daily_task_claims_task_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "task_id",
+              "nullable": false
+            }
+          ],
+          "on_delete": "CASCADE",
+          "child_selector_node_id": "selector:public.daily_task_claims"
+        }
+      ],
+      "delete_action_counts": {
+        "CASCADE": 1
+      }
+    },
+    {
+      "parent_table": "public.organizer_payment_methods",
+      "disposition": "protected_no_touch",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.ad_banner_requests",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "ad_banner_requests_payment_method_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "payment_method_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.ad_banner_requests"
+        },
+        {
+          "table": "public.collective_registrations",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "collective_registrations_payment_method_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "payment_method_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.collective_registrations"
+        },
+        {
+          "table": "public.orders",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "orders_payment_method_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "payment_method_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.orders"
+        }
+      ],
+      "delete_action_counts": {
+        "SET NULL": 3
+      }
+    },
+    {
+      "parent_table": "public.schools",
+      "disposition": "hold_new_site_reference_catalog",
+      "pk_columns": [
+        "id"
+      ],
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "child_dependencies": [
+        {
+          "table": "public.collective_participants",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "collective_participants_school_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "school_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.collective_participants"
+        },
+        {
+          "table": "public.collective_portal_identities",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "collective_portal_identities_school_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "school_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.collective_portal_identities"
+        },
+        {
+          "table": "public.participants",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "participants_school_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "school_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.participants"
+        },
+        {
+          "table": "public.profiles",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "profiles_school_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "school_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.profiles"
+        },
+        {
+          "table": "public.teacher_rosters",
+          "pk_columns": [
+            "id"
+          ],
+          "constraint": "teacher_rosters_school_id_fkey",
+          "child_fk_columns": [
+            {
+              "name": "school_id",
+              "nullable": true
+            }
+          ],
+          "on_delete": "SET NULL",
+          "child_selector_node_id": "selector:public.teacher_rosters"
+        }
+      ],
+      "delete_action_counts": {
+        "SET NULL": 5
+      }
+    }
+  ],
+  "edges": [
+    {
+      "constraint": "xp_ledger_season_id_fkey",
+      "child_table": "public.xp_ledger",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "season_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.xp_ledger",
+      "parent_table": "public.academic_seasons",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_data",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "user_achievements_achievement_id_fkey",
+      "child_table": "public.user_achievements",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "achievement_id",
+          "nullable": false
+        }
+      ],
+      "child_selector_node_id": "selector:public.user_achievements",
+      "parent_table": "public.achievements",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_source_consumer_unresolved",
+      "parent_action": "RESTRICT",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "commerce_product_reviews_product_id_fkey",
+      "child_table": "public.commerce_product_reviews",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "product_id",
+          "nullable": false
+        }
+      ],
+      "child_selector_node_id": "selector:public.commerce_product_reviews",
+      "parent_table": "public.commerce_products",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_commerce_catalog",
+      "parent_action": "CASCADE",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "commerce_product_wishlist_product_id_fkey",
+      "child_table": "public.commerce_product_wishlist",
+      "child_pk_columns": [
+        "product_id",
+        "user_id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "product_id",
+          "nullable": false
+        }
+      ],
+      "child_selector_node_id": "selector:public.commerce_product_wishlist",
+      "parent_table": "public.commerce_products",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_commerce_catalog",
+      "parent_action": "CASCADE",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "user_product_entitlements_product_id_fkey",
+      "child_table": "public.user_product_entitlements",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "product_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.user_product_entitlements",
+      "parent_table": "public.commerce_products",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_commerce_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "daily_checkins_event_id_fkey",
+      "child_table": "public.daily_checkins",
+      "child_pk_columns": [
+        "user_id",
+        "checkin_date"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "event_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.daily_checkins",
+      "parent_table": "public.daily_checkin_events",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_admin_authored_event_configuration",
+      "parent_action": "NO ACTION",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "daily_task_claims_task_id_fkey",
+      "child_table": "public.daily_task_claims",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "task_id",
+          "nullable": false
+        }
+      ],
+      "child_selector_node_id": "selector:public.daily_task_claims",
+      "parent_table": "public.daily_tasks",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_admin_authored_catalog",
+      "parent_action": "CASCADE",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "ad_banner_requests_payment_method_id_fkey",
+      "child_table": "public.ad_banner_requests",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "payment_method_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.ad_banner_requests",
+      "parent_table": "public.organizer_payment_methods",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "protected_no_touch",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "collective_registrations_payment_method_id_fkey",
+      "child_table": "public.collective_registrations",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "payment_method_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.collective_registrations",
+      "parent_table": "public.organizer_payment_methods",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "protected_no_touch",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "orders_payment_method_id_fkey",
+      "child_table": "public.orders",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "payment_method_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.orders",
+      "parent_table": "public.organizer_payment_methods",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "protected_no_touch",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "collective_participants_school_id_fkey",
+      "child_table": "public.collective_participants",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "school_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.collective_participants",
+      "parent_table": "public.schools",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "collective_portal_identities_school_id_fkey",
+      "child_table": "public.collective_portal_identities",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "school_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.collective_portal_identities",
+      "parent_table": "public.schools",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "participants_school_id_fkey",
+      "child_table": "public.participants",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "school_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.participants",
+      "parent_table": "public.schools",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "profiles_school_id_fkey",
+      "child_table": "public.profiles",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "school_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.profiles",
+      "parent_table": "public.schools",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    },
+    {
+      "constraint": "teacher_rosters_school_id_fkey",
+      "child_table": "public.teacher_rosters",
+      "child_pk_columns": [
+        "id"
+      ],
+      "child_fk_columns": [
+        {
+          "name": "school_id",
+          "nullable": true
+        }
+      ],
+      "child_selector_node_id": "selector:public.teacher_rosters",
+      "parent_table": "public.schools",
+      "parent_pk_columns": [
+        "id"
+      ],
+      "parent_disposition": "hold_new_site_reference_catalog",
+      "parent_action": "SET NULL",
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false,
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+    }
+  ],
+  "guardrails": {
+    "row_payloads_read": false,
+    "row_count_values_extracted": false,
+    "primary_key_values_read": false,
+    "payment_settings_or_secret_payloads_read": false,
+    "direct_parent_selector_added": false,
+    "parent_selector_execution_allowed": false,
+    "delete_sql_generated": false,
+    "ddl_or_dml_executed": false,
+    "parent_rows_authorized_for_selection": false,
+    "parent_mutation_authorized": false,
+    "production_execution_allowed": false,
+    "zero_start_authorized": false
+  },
+  "unresolved": {
+    "owner_keep_or_new_site_seed_confirmation": true,
+    "parent_exact_row_keys": true,
+    "disposition_specific_for_all_child_rows": true,
+    "final_child_cleanup_vs_parent_foreign_key_revalidation": true,
+    "execution_window_fk_preflight_and_counts": true
+  }
+}

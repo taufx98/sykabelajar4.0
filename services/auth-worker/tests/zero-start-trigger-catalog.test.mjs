@@ -43,6 +43,22 @@ const sourceSeedReconciliationDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const primaryKeyRowIdentityCatalog = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-app-primary-key-catalog.json", import.meta.url),
+  "utf8",
+));
+const selectorDagDraft = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json", import.meta.url),
+  "utf8",
+));
+const externalParentFkDecisionLedger = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json", import.meta.url),
+  "utf8",
+));
+const organizerAccessCodesRlsReview = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json", import.meta.url),
+  "utf8",
+));
 const platformSettingsMigration = readFileSync(
   new URL("../../../supabase/migrations/20260828_platform_settings.sql", import.meta.url), "utf8"
 );
@@ -1079,4 +1095,247 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.equal(plan.guardrails.production_execution_allowed, false);
   assert.equal(plan.guardrails.zero_start_authorized, false);
   assert.equal(plan.guardrails.row_level_manifest_complete, false);
+});
+
+test("live primary-key row identity catalog covers all 125 zero-start tables without capturing row keys", () => {
+  const plan = primaryKeyRowIdentityCatalog;
+  assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(plan.snapshot_date, "2026-12-08");
+  assert.equal(plan.counts.schema_inventory_table_count, 125);
+  assert.equal(plan.counts.manifest_table_count, 125);
+  assert.equal(plan.counts.matched_manifest_table_count, 125);
+  assert.equal(plan.counts.tables_with_single_column_primary_key, 112);
+  assert.equal(plan.counts.tables_with_composite_primary_key, 13);
+  assert.equal(plan.counts.tables_without_primary_key, 0);
+  assert.equal(plan.counts.missing_from_live_schema_inventory, 0);
+  assert.equal(plan.counts.duplicate_manifest_table_entries, 0);
+  assert.equal(plan.tables.length, 125);
+
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const directByTable = new Map(directAuthRowSelectors.tables.map((entry) => [entry.table, entry]));
+  const closureByTable = new Map(transitiveRowSelectorClosureDraft.tables.map((entry) => [entry.table, entry]));
+  const seen = new Set();
+
+  for (const entry of plan.tables) {
+    assert.ok(!seen.has(entry.table), entry.table);
+    seen.add(entry.table);
+    const manifest = manifestByTable.get(entry.table);
+    assert.ok(manifest, entry.table);
+    assert.equal(entry.disposition, manifest.disposition, entry.table);
+    assert.ok(Array.isArray(entry.primary_key_columns) && entry.primary_key_columns.length > 0, entry.table);
+    assert.equal(entry.primary_key_column_count, entry.primary_key_columns.length, entry.table);
+    assert.equal(entry.row_identity_metadata_available, true, entry.table);
+    assert.equal(entry.exact_row_key_values_captured, false, entry.table);
+    assert.equal(entry.selector_execution_allowed, false, entry.table);
+    assert.equal(entry.production_execution_allowed, false, entry.table);
+
+    const direct = directByTable.get(entry.table);
+    assert.deepEqual(entry.direct_auth_fk_selector.predicate_columns, direct?.predicate_columns ?? [], entry.table);
+    assert.equal(entry.direct_auth_fk_selector.predicate_template, direct?.predicate_template ?? null, entry.table);
+    assert.equal(entry.direct_auth_fk_selector.status, direct?.selection_status ?? "NO_DIRECT_AUTH_FK_SELECTOR", entry.table);
+
+    const closure = closureByTable.get(entry.table);
+    assert.deepEqual(entry.transitive_selector.parent_constraints, closure?.parent_dependency_branches?.map((x) => x.constraint) ?? [], entry.table);
+    assert.equal(entry.transitive_selector.dependency_depth, closure?.minimum_dependency_depth_from_direct_auth_selector ?? null, entry.table);
+  }
+  assert.equal(seen.size, 125);
+  assert.equal(plan.guardrails.row_payloads_read, false);
+  assert.equal(plan.guardrails.primary_key_values_read, false);
+  assert.equal(plan.guardrails.user_identifiers_or_emails_exported, false);
+  assert.equal(plan.guardrails.live_row_counts_extracted, false);
+  assert.equal(plan.guardrails.delete_sql_generated, false);
+  assert.equal(plan.guardrails.ddl_or_dml_executed, false);
+  assert.equal(plan.guardrails.exact_row_key_values_captured, false);
+  assert.equal(plan.guardrails.row_level_manifest_complete, false);
+  assert.equal(plan.guardrails.sql_generation_allowed, false);
+  assert.equal(plan.guardrails.selector_execution_allowed, false);
+  assert.equal(plan.guardrails.production_execution_allowed, false);
+  assert.equal(plan.guardrails.zero_start_authorized, false);
+});
+
+test("organizer access-code RLS review records private-schema isolation and function-only access", () => {
+  const review = organizerAccessCodesRlsReview;
+  assert.equal(review.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(review.snapshot_date, "2026-12-08");
+  assert.equal(review.table.qualified_name, "private.organizer_access_codes");
+  assert.equal(review.table.owner, "postgres");
+  assert.equal(review.table.rls_enabled, false);
+  assert.equal(review.table.force_row_level_security, false);
+  assert.deepEqual(review.table.policies, []);
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    assert.equal(review.direct_role_access_checks[role].private_schema_usage, false, role);
+    assert.equal(review.direct_role_access_checks[role].table_select, false, role);
+    assert.equal(review.direct_role_access_checks[role].table_insert, false, role);
+  }
+  assert.equal(review.privileged_function_paths.length, 4);
+  assert.deepEqual(review.privileged_function_paths.map(x => x.name).sort(), [
+    "admin_create_organizer",
+    "create_organizer",
+    "join_organizer",
+    "rotate_organizer_access_code",
+  ]);
+  for (const fn of review.privileged_function_paths) {
+    assert.equal(fn.security_definer, true, fn.name);
+    assert.equal(fn.owner, "postgres", fn.name);
+    assert.equal(fn.anon_execute, false, fn.name);
+    assert.equal(fn.authenticated_execute, true, fn.name);
+    assert.equal(fn.service_role_execute, true, fn.name);
+  }
+  assert.deepEqual(review.privileged_function_paths.find(x=>x.name==="rotate_organizer_access_code").search_path, []);
+  assert.equal(review.assessment.classification, "PRIVATE_FUNCTION_ONLY_ACCESS_RLS_DISABLED_DEFENSE_IN_DEPTH_GAP");
+  assert.equal(review.guardrails.row_data_read, false);
+  assert.equal(review.guardrails.access_code_hashes_read, false);
+  assert.equal(review.guardrails.ddl_executed, false);
+  assert.equal(review.guardrails.dml_executed, false);
+  assert.equal(review.guardrails.grants_modified, false);
+  assert.equal(review.guardrails.policies_modified, false);
+  assert.equal(review.guardrails.functions_modified, false);
+  assert.equal(review.guardrails.production_execution_allowed, false);
+});
+
+test("selector DAG composes all 100 table selector nodes without free-text parent placeholders", () => {
+  const dag = selectorDagDraft;
+  assert.equal(dag.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(dag.status, "DRAFT_SYMBOLIC_SELECTOR_DAG_OWNER_REVIEW_REQUIRED");
+  assert.equal(dag.counts.selector_nodes, 100);
+  assert.equal(dag.nodes.length, 100);
+  assert.equal(dag.counts.direct_auth_selector_nodes, 60);
+  assert.equal(dag.counts.transitive_only_nodes, 40);
+  assert.equal(dag.counts.internal_parent_selector_references, 129);
+  assert.equal(dag.counts.unresolved_parent_node_references, 0);
+  assert.equal(dag.counts.nodes_without_any_selector_branch, 0);
+  assert.equal(dag.counts.primary_key_columns_bound, 100);
+  assert.equal(dag.counts.external_parent_review_edges, 15);
+  assert.equal(dag.counts.recursive_self_edges, 1);
+
+  const nodeMap = new Map(dag.nodes.map(entry => [entry.node_id, entry]));
+  const pkMap = new Map(primaryKeyRowIdentityCatalog.tables.map(entry => [entry.table, entry]));
+  const directMap = new Map(directAuthRowSelectors.tables.map(entry => [entry.table, entry]));
+  const closureMap = new Map(transitiveRowSelectorClosureDraft.tables.map(entry => [entry.table, entry]));
+  const manifestMap = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
+  assert.equal(nodeMap.size, 100);
+
+  for (const node of dag.nodes) {
+    assert.equal(node.node_id, "selector:" + node.table);
+    assert.ok(manifestMap.has(node.table), node.table);
+    assert.ok(closureMap.has(node.table), node.table);
+    assert.deepEqual(node.row_identity.primary_key_columns, pkMap.get(node.table).primary_key_columns, node.table);
+    assert.equal(node.row_identity.values_captured, false, node.table);
+    assert.equal(node.action_gate, (() => {
+      const d = manifestMap.get(node.table).disposition;
+      if (d === "protected_no_touch") return "PROTECTED_NO_TOUCH";
+      if (d.startsWith("hold")) return "HOLD_OWNER_DECISION";
+      if (d.startsWith("recreate")) return "SOURCE_SEED_OWNER_REVIEW";
+      if (d.includes("retention")) return "RETENTION_APPROVAL_REQUIRED";
+      return "CANDIDATE_REQUIRES_EXPLICIT_OWNER_APPROVAL";
+    })(), node.table);
+    assert.equal(node.selector.combine, "OR", node.table);
+    assert.equal(node.selector.executable_sql_generated, false, node.table);
+    assert.equal(node.selector_execution_allowed, false, node.table);
+    assert.equal(node.production_execution_allowed, false, node.table);
+
+    const direct = directMap.get(node.table);
+    assert.equal(node.selector.direct_auth_branch?.predicate_template ?? null, direct?.predicate_template ?? null, node.table);
+    assert.deepEqual(node.selector.direct_auth_branch?.predicate_columns ?? [], direct?.predicate_columns ?? [], node.table);
+
+    const closure = closureMap.get(node.table);
+    const expectedParentConstraints = closure.parent_dependency_branches.map(edge => edge.constraint).sort();
+    const actualParentConstraints = node.selector.parent_dependency_branches.map(edge => edge.constraint).sort();
+    assert.deepEqual(actualParentConstraints, expectedParentConstraints, node.table);
+    for (const parent of node.selector.parent_dependency_branches) {
+      assert.ok(nodeMap.has(parent.parent_selector_node_id), node.table + " -> " + parent.parent_selector_node_id);
+      assert.deepEqual(parent.parent_primary_key_columns, pkMap.get(parent.parent_table).primary_key_columns, parent.constraint);
+      assert.equal(parent.parent_selection_approved, false, parent.constraint);
+      assert.equal(parent.join_pairs.length, parent.child_fk_columns.length, parent.constraint);
+      assert.equal(parent.join_pairs.length, parent.parent_fk_target_columns.length, parent.constraint);
+    }
+    assert.equal(node.external_parent_review.length, closure.external_parent_dependencies.length, node.table);
+  }
+
+  const expectedEdgeIds = new Set(transitiveRowSelectorClosureDraft.internal_dependency_edges.map(edge => edge.constraint));
+  const actualEdgeIds = new Set(dag.internal_parent_selector_edges.map(edge => edge.constraint));
+  assert.deepEqual([...actualEdgeIds].sort(), [...expectedEdgeIds].sort());
+  assert.equal(dag.external_parent_review_edges.length, 15);
+  assert.equal(dag.recursive_self_dependencies[0].constraint, "comments_parent_id_fkey");
+  assert.deepEqual(dag.recursive_self_dependencies[0].child_columns, ["parent_id"]);
+  assert.deepEqual(dag.recursive_self_dependencies[0].parent_columns, ["id"]);
+  assert.equal(dag.recursive_self_dependencies[0].recursive_step_template, "child_row.parent_id = recursive_parent.id");
+  assert.equal(dag.guardrails.row_payloads_read, false);
+  assert.equal(dag.guardrails.primary_key_values_read, false);
+  assert.equal(dag.guardrails.selector_predicates_executed, false);
+  assert.equal(dag.guardrails.delete_sql_generated, false);
+  assert.equal(dag.guardrails.ddl_or_dml_executed, false);
+  assert.equal(dag.guardrails.row_level_manifest_complete, false);
+  assert.equal(dag.guardrails.selector_execution_allowed, false);
+  assert.equal(dag.guardrails.production_execution_allowed, false);
+});
+
+test("external-parent FK ledger preserves all 15 out-of-closure links as non-executable HOLD edges", () => {
+  const ledger = externalParentFkDecisionLedger;
+  assert.equal(ledger.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(ledger.status, "DRAFT_EXTERNAL_PARENT_KEEP_HOLD_REVIEW_REQUIRED");
+  assert.equal(ledger.counts.external_parent_fk_edges, 15);
+  assert.equal(ledger.edges.length, 15);
+  assert.equal(ledger.counts.distinct_external_parent_tables, 7);
+  assert.equal(ledger.counts.child_tables_referencing_external_parents, 15);
+  assert.deepEqual(ledger.counts.on_delete_actions, {
+    "SET NULL": 10,
+    "RESTRICT": 1,
+    "CASCADE": 3,
+    "NO ACTION": 1,
+  });
+  assert.equal(ledger.counts.child_fk_columns_nullable, 11);
+  assert.equal(ledger.counts.child_fk_columns_not_null, 4);
+  assert.equal(ledger.counts.unresolved_nullability_columns, 0);
+  assert.equal(ledger.counts.set_null_on_not_null_edges, 0);
+  assert.equal(ledger.counts.parent_rows_authorized_for_selection, 0);
+  assert.equal(ledger.counts.parent_mutations_authorized, 0);
+
+  const dagEdges = new Map(selectorDagDraft.external_parent_review_edges.map(edge => [edge.constraint, edge]));
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
+  assert.equal(dagEdges.size, 15);
+  const seen = new Set();
+  const groupCounts = new Map();
+  for (const edge of ledger.edges) {
+    assert.ok(!seen.has(edge.constraint), edge.constraint);
+    seen.add(edge.constraint);
+    const dagEdge = dagEdges.get(edge.constraint);
+    assert.ok(dagEdge, edge.constraint);
+    assert.equal(edge.child_table, dagEdge.child_table, edge.constraint);
+    assert.equal(edge.parent_table, dagEdge.parent_table, edge.constraint);
+    assert.deepEqual(edge.child_fk_columns.map(x => x.name), dagEdge.child_columns, edge.constraint);
+    assert.deepEqual(edge.parent_pk_columns, dagEdge.parent_columns, edge.constraint);
+    assert.equal(edge.parent_action, dagEdge.on_delete, edge.constraint);
+    assert.equal(edge.parent_selection_allowed, false, edge.constraint);
+    assert.equal(edge.parent_mutation_allowed, false, edge.constraint);
+    assert.equal(edge.selection_note.includes("does not propagate child selection"), true, edge.constraint);
+    assert.ok(edge.child_fk_columns.every(column => typeof column.nullable === "boolean"), edge.constraint);
+    assert.equal(edge.child_table.startsWith("public.") || edge.child_table.startsWith("private."), true);
+    assert.equal(edge.parent_disposition, manifestByTable.get(edge.parent_table)?.disposition ?? "not_in_disposition_manifest");
+    groupCounts.set(edge.parent_table, (groupCounts.get(edge.parent_table) || 0) + 1);
+  }
+  assert.equal(seen.size, 15);
+  assert.deepEqual([...groupCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])), [
+    ["public.academic_seasons",1],
+    ["public.achievements",1],
+    ["public.commerce_products",3],
+    ["public.daily_checkin_events",1],
+    ["public.daily_tasks",1],
+    ["public.organizer_payment_methods",3],
+    ["public.schools",5],
+  ]);
+  for (const group of ledger.grouped_parent_decisions) {
+    assert.equal(group.parent_selection_allowed, false, group.parent_table);
+    assert.equal(group.owner_decision_required, true, group.parent_table);
+    assert.ok(group.child_dependencies.length > 0, group.parent_table);
+  }
+  assert.equal(ledger.guardrails.row_payloads_read, false);
+  assert.equal(ledger.guardrails.row_count_values_extracted, false);
+  assert.equal(ledger.guardrails.primary_key_values_read, false);
+  assert.equal(ledger.guardrails.direct_parent_selector_added, false);
+  assert.equal(ledger.guardrails.delete_sql_generated, false);
+  assert.equal(ledger.guardrails.ddl_or_dml_executed, false);
+  assert.equal(ledger.guardrails.parent_mutation_authorized, false);
+  assert.equal(ledger.guardrails.production_execution_allowed, false);
+  assert.equal(ledger.guardrails.zero_start_authorized, false);
 });

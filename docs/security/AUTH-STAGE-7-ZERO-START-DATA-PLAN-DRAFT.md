@@ -668,6 +668,69 @@ The reviewed migration search did not identify explicit source INSERT seeds for 
 
 This pass is source-only. It does not query live row contents, select exact row IDs, capture counts, generate cleanup SQL, or authorize any delete/reseed action. There are **zero approved preserve tables and zero approved recreate tables** in this artifact. The 125-table row/key manifest is still incomplete; SQL generation, selector execution and Production execution remain disabled. Stage 7 stays **18/27 (66.7%)**, Production **NO-GO**.
 
+### 3.2P Live primary-key row-identity catalog — 8 December 2026
+
+The companion `scripts/auth-migration/live-app-primary-key-catalog.json` pins the live PostgreSQL primary-key column names and order for every table in the 125-table zero-start disposition. The exact set reconciliation is complete:
+
+| Row identity check | Result |
+|---|---:|
+| Tables in live public/private schema inventory | 125 |
+| Tables in zero-start disposition manifest | 125 |
+| Tables matched with primary-key metadata | 125 / 125 |
+| Single-column primary keys | 112 |
+| Composite primary keys | 13 |
+| Tables with no primary key | 0 |
+| Missing/duplicate manifest table entries | 0 |
+
+The catalog includes schema-qualified table names, ordered PK columns, current table disposition, direct Auth-FK predicate columns and transitive parent-constraint references. It stores **no primary-key values, UUIDs, emails, account data, application row payloads, or row counts**. Row-count metadata returned alongside the schema listing was not extracted, stored or used.
+
+This closes the *schema-level row identity* gap. It does not mean that a deletion manifest exists: the PK values identifying the exact legacy/demo rows are not captured; parent-row selector placeholders and the 15 external-parent decisions remain unresolved. The row-level manifest remains incomplete, and selectors/SQL/Production execution remain disabled.
+
+### 3.2Q Private organizer access-code table RLS observation — 8 December 2026
+
+A read-only Supabase/PostgreSQL review flagged `private.organizer_access_codes` with RLS disabled. Separate privilege checks showed no schema `USAGE` or direct `SELECT`/`INSERT` for `anon`, `authenticated`, or `service_role`, and no RLS policies. Four authenticated SECURITY DEFINER RPCs owned by `postgres` are the current access path; `anon` cannot execute them. The structured evidence and exact function paths are in [AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json](AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json).
+
+This is classified as a **private function-only access boundary with RLS disabled**, not proven direct public exposure. It remains a defense-in-depth gap because future grants/schema exposure could change the boundary. No row, hash, or code value was read. No RLS, grant, policy, function, or other Production change was made. The candidate hardening statement is documented separately and requires an explicit Production DDL decision; do not add browser-role grants/policies.
+### 3.2R Composed selector-node DAG — 8 December 2026
+
+The companion [AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json](AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json) replaces all free-text parent-selector placeholders with stable references to other selector nodes. It composes the direct Auth predicates, 129 internal FK parent-selector links, and the ordered primary-key columns for each node.
+
+| Selector DAG check | Result |
+|---|---:|
+| Selector nodes | 100 |
+| Nodes with direct Auth FK predicate | 60 |
+| Transitive-only nodes | 40 |
+| Internal parent-selector references | 129 |
+| Unresolved parent-node references | 0 |
+| Nodes without a selector branch | 0 |
+| PK column sets bound | 100 / 100 |
+| External parent review edges | 15 |
+| Recursive comments self-edge | 1 |
+
+A selector node returns the table's primary-key columns and has an OR of (a) the direct Auth FK non-NULL predicate, when the table is a direct Auth root, and (b) each internal FK join to a referenced parent selector node. The graph preserves action/disposition gates; a selector node is **not** a deletion authorization. The `comments.parent_id -> comments.id` child closure remains a separate recursive runtime/rehearsal requirement.
+
+This removes unresolved *schema graph references* only. Exact row-key values, retention/seed owner decisions, 15 external-parent decisions, recursive comments runtime behavior and execution-window preflight remain outstanding. No selector was executed and no SQL was generated. The zero-start manifest remains `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled.
+
+### 3.2S External-parent FK decision ledger — 8 December 2026
+
+The companion [AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json](AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json) groups all 15 edges from the 100-node Auth-linked selector DAG to seven parent tables outside that DAG. Live column metadata confirms every nullable/NOT NULL status for those 15 source FK columns; no row values or counts were read.
+
+| Outside parent table | Existing disposition | Child FK edges | Parent `ON DELETE` effects |
+|---|---|---:|---|
+| `public.organizer_payment_methods` | PROTECTED NO-TOUCH | 3 | SET NULL × 3 |
+| `public.schools` | HOLD new-site reference catalog | 5 | SET NULL × 5 |
+| `public.commerce_products` | HOLD commerce catalog | 3 | CASCADE × 2; SET NULL × 1 |
+| `public.daily_checkin_events` | HOLD event configuration | 1 | NO ACTION × 1 |
+| `public.daily_tasks` | HOLD admin-authored catalog | 1 | CASCADE × 1 |
+| `public.achievements` | HOLD source-consumer review | 1 | RESTRICT × 1 |
+| `public.academic_seasons` | HOLD new-site reference data | 1 | SET NULL × 1 |
+
+Across the 15 edges: 10 SET NULL, 3 CASCADE, 1 NO ACTION and 1 RESTRICT. Eleven child FK columns are nullable; four are NOT NULL. All 10 SET NULL edges point to nullable columns; there is no schema-level SET NULL/nullability conflict in this snapshot.
+
+Important operation distinction: these are **effects of deleting the parent**, not instructions to delete the parent. No outside parent is a selector node or authorized for mutation. Keeping a parent preserves its referenced row. Child rows may independently appear in the Auth-linked cleanup candidate closure, but any exact child-row action remains gated by its own selector, table disposition, owner approval and execution-window preflight. In particular, parent CASCADE/NO ACTION/RESTRICT behavior must not be confused with permission to delete a parent catalog/configuration row.
+
+No parent row is selected, counted, copied, retained or modified by this ledger. All seven parent dispositions remain PROTECTED or HOLD. The zero-start manifest remains incomplete; no SQL or Production execution is authorized.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
