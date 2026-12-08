@@ -711,6 +711,26 @@ A selector node returns the table's primary-key columns and has an OR of (a) the
 
 This removes unresolved *schema graph references* only. Exact row-key values, retention/seed owner decisions, 15 external-parent decisions, recursive comments runtime behavior and execution-window preflight remain outstanding. No selector was executed and no SQL was generated. The zero-start manifest remains `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled.
 
+### 3.2S External-parent FK decision ledger — 8 December 2026
+
+The companion [AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json](AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json) groups all 15 edges from the 100-node Auth-linked selector DAG to seven parent tables outside that DAG. Live column metadata confirms every nullable/NOT NULL status for those 15 source FK columns; no row values or counts were read.
+
+| Outside parent table | Existing disposition | Child FK edges | Parent `ON DELETE` effects |
+|---|---|---:|---|
+| `public.organizer_payment_methods` | PROTECTED NO-TOUCH | 3 | SET NULL × 3 |
+| `public.schools` | HOLD new-site reference catalog | 5 | SET NULL × 5 |
+| `public.commerce_products` | HOLD commerce catalog | 3 | CASCADE × 2; SET NULL × 1 |
+| `public.daily_checkin_events` | HOLD event configuration | 1 | NO ACTION × 1 |
+| `public.daily_tasks` | HOLD admin-authored catalog | 1 | CASCADE × 1 |
+| `public.achievements` | HOLD source-consumer review | 1 | RESTRICT × 1 |
+| `public.academic_seasons` | HOLD new-site reference data | 1 | SET NULL × 1 |
+
+Across the 15 edges: 10 SET NULL, 3 CASCADE, 1 NO ACTION and 1 RESTRICT. Eleven child FK columns are nullable; four are NOT NULL. All 10 SET NULL edges point to nullable columns; there is no schema-level SET NULL/nullability conflict in this snapshot.
+
+Important operation distinction: these are **effects of deleting the parent**, not instructions to delete the parent. No outside parent is a selector node or authorized for mutation. Keeping a parent preserves its referenced row. Child rows may independently appear in the Auth-linked cleanup candidate closure, but any exact child-row action remains gated by its own selector, table disposition, owner approval and execution-window preflight. In particular, parent CASCADE/NO ACTION/RESTRICT behavior must not be confused with permission to delete a parent catalog/configuration row.
+
+No parent row is selected, counted, copied, retained or modified by this ledger. All seven parent dispositions remain PROTECTED or HOLD. The zero-start manifest remains incomplete; no SQL or Production execution is authorized.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
