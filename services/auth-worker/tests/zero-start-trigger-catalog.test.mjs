@@ -51,6 +51,10 @@ const selectorDagDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const externalParentFkDecisionLedger = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json", import.meta.url),
+  "utf8",
+));
 const organizerAccessCodesRlsReview = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json", import.meta.url),
   "utf8",
@@ -1264,4 +1268,74 @@ test("selector DAG composes all 100 table selector nodes without free-text paren
   assert.equal(dag.guardrails.row_level_manifest_complete, false);
   assert.equal(dag.guardrails.selector_execution_allowed, false);
   assert.equal(dag.guardrails.production_execution_allowed, false);
+});
+
+test("external-parent FK ledger preserves all 15 out-of-closure links as non-executable HOLD edges", () => {
+  const ledger = externalParentFkDecisionLedger;
+  assert.equal(ledger.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(ledger.status, "DRAFT_EXTERNAL_PARENT_KEEP_HOLD_REVIEW_REQUIRED");
+  assert.equal(ledger.counts.external_parent_fk_edges, 15);
+  assert.equal(ledger.edges.length, 15);
+  assert.equal(ledger.counts.distinct_external_parent_tables, 7);
+  assert.equal(ledger.counts.child_tables_referencing_external_parents, 15);
+  assert.deepEqual(ledger.counts.on_delete_actions, {
+    "SET NULL": 10,
+    "RESTRICT": 1,
+    "CASCADE": 3,
+    "NO ACTION": 1,
+  });
+  assert.equal(ledger.counts.child_fk_columns_nullable, 11);
+  assert.equal(ledger.counts.child_fk_columns_not_null, 4);
+  assert.equal(ledger.counts.unresolved_nullability_columns, 0);
+  assert.equal(ledger.counts.set_null_on_not_null_edges, 0);
+  assert.equal(ledger.counts.parent_rows_authorized_for_selection, 0);
+  assert.equal(ledger.counts.parent_mutations_authorized, 0);
+
+  const dagEdges = new Map(selectorDagDraft.external_parent_review_edges.map(edge => [edge.constraint, edge]));
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
+  assert.equal(dagEdges.size, 15);
+  const seen = new Set();
+  const groupCounts = new Map();
+  for (const edge of ledger.edges) {
+    assert.ok(!seen.has(edge.constraint), edge.constraint);
+    seen.add(edge.constraint);
+    const dagEdge = dagEdges.get(edge.constraint);
+    assert.ok(dagEdge, edge.constraint);
+    assert.equal(edge.child_table, dagEdge.child_table, edge.constraint);
+    assert.equal(edge.parent_table, dagEdge.parent_table, edge.constraint);
+    assert.deepEqual(edge.child_fk_columns.map(x => x.name), dagEdge.child_columns, edge.constraint);
+    assert.deepEqual(edge.parent_pk_columns, dagEdge.parent_columns, edge.constraint);
+    assert.equal(edge.parent_action, dagEdge.on_delete, edge.constraint);
+    assert.equal(edge.parent_selection_allowed, false, edge.constraint);
+    assert.equal(edge.parent_mutation_allowed, false, edge.constraint);
+    assert.equal(edge.selection_note.includes("does not propagate child selection"), true, edge.constraint);
+    assert.ok(edge.child_fk_columns.every(column => typeof column.nullable === "boolean"), edge.constraint);
+    assert.equal(edge.child_table.startsWith("public.") || edge.child_table.startsWith("private."), true);
+    assert.equal(edge.parent_disposition, manifestByTable.get(edge.parent_table)?.disposition ?? "not_in_disposition_manifest");
+    groupCounts.set(edge.parent_table, (groupCounts.get(edge.parent_table) || 0) + 1);
+  }
+  assert.equal(seen.size, 15);
+  assert.deepEqual([...groupCounts.entries()].sort((a,b)=>a[0].localeCompare(b[0])), [
+    ["public.academic_seasons",1],
+    ["public.achievements",1],
+    ["public.commerce_products",3],
+    ["public.daily_checkin_events",1],
+    ["public.daily_tasks",1],
+    ["public.organizer_payment_methods",3],
+    ["public.schools",5],
+  ]);
+  for (const group of ledger.grouped_parent_decisions) {
+    assert.equal(group.parent_selection_allowed, false, group.parent_table);
+    assert.equal(group.owner_decision_required, true, group.parent_table);
+    assert.ok(group.child_dependencies.length > 0, group.parent_table);
+  }
+  assert.equal(ledger.guardrails.row_payloads_read, false);
+  assert.equal(ledger.guardrails.row_count_values_extracted, false);
+  assert.equal(ledger.guardrails.primary_key_values_read, false);
+  assert.equal(ledger.guardrails.direct_parent_selector_added, false);
+  assert.equal(ledger.guardrails.delete_sql_generated, false);
+  assert.equal(ledger.guardrails.ddl_or_dml_executed, false);
+  assert.equal(ledger.guardrails.parent_mutation_authorized, false);
+  assert.equal(ledger.guardrails.production_execution_allowed, false);
+  assert.equal(ledger.guardrails.zero_start_authorized, false);
 });
