@@ -1184,7 +1184,7 @@
         "direct_auth_fk_predicate_derived": true,
         "row_values_read": false,
         "matching_row_count_captured": false,
-        "child_dependency_rows_covered": true,
+        "child_dependency_rows_covered": false,
         "execution_window_recheck_required": true,
         "explicit_owner_approval_required": true,
         "selector_execution_allowed": false,
