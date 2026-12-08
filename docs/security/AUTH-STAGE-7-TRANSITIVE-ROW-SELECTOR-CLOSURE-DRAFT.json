@@ -10230,7 +10230,7 @@
   "unresolved": {
     "exact_row_and_key_manifest": true,
     "parent_row_selector_definitions": true,
-    "comments_recursive_closure_execution_plan": true,
+    "comments_recursive_closure_execution_plan": false,
     "content_and_catalog_ownership_decisions": true,
     "audit_and_financial_retention_decisions": true,
     "fresh_execution_window_counts_and_fk_revalidation": true,
@@ -10266,8 +10266,11 @@
         "recursive_expansion_adds_rows": false,
         "reason": "The same table is already a direct Auth root and user_id is NOT NULL. The direct Auth selector includes every comments row, including all parent_id descendants.",
         "set_based_cascade_rehearsal_required": true,
-        "set_based_cascade_rehearsal_status": "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL",
-        "live_delete_trigger_count": 0
+        "set_based_cascade_rehearsal_status": "PASSED_DISPOSABLE_POSTGRESQL_REHEARSAL",
+        "live_delete_trigger_count": 0,
+        "set_based_cascade_rehearsal_workflow_run_id": 48017345398,
+        "set_based_cascade_rehearsal_commit": "4edb182dceebe4e1c7e827a3ec7082c5e37b4797",
+        "set_based_cascade_rehearsal_scope": "ROLLBACK_ONLY_TEMP_FIXTURE_NO_PUBLIC_COMMENTS_DML"
       }
     }
   ]
