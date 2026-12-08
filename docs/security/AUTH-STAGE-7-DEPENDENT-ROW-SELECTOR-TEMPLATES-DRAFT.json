@@ -2849,10 +2849,10 @@
       "initially_deferred": false,
       "self_reference": true,
       "parent_disposition": "clear_legacy_user_or_demo_data_candidate",
-      "parent_selector_status": "CANDIDATE_CHILD_OF_SELECTED_PARENT",
+      "parent_selector_status": "DIRECT_AUTH_ROOT_COVERS_ALL_ROWS",
       "parent_has_direct_auth_selector": true,
       "parent_selector_source": "direct_auth_fk_selector",
-      "child_row_selector_template": "EXISTS (SELECT 1 FROM public.comments AS parent_row WHERE source_row.\"parent_id\" = parent_row.\"id\" AND (<PARENT_ROW_SELECTOR>))",
+      "child_row_selector_template": null,
       "selector_notes": {
         "one_hop_only": true,
         "self_reference_requires_recursive_closure": false,
