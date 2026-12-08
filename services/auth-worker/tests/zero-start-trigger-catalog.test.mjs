@@ -1383,10 +1383,19 @@ test("comments self-FK is covered by the non-null direct Auth root and disposabl
   assert.equal(direct.self_fk_coverage.set_based_cascade_rehearsal_required, true);
 
   assert.equal(transitive.selection_coverage.recursive_selector_required, false);
-  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_status, "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL");
+  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_status, "PASSED_DISPOSABLE_POSTGRESQL_REHEARSAL");
+  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_workflow_run_id, 48017345398);
+  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_commit, "4edb182dceebe4e1c7e827a3ec7082c5e37b4797");
+  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_scope, "ROLLBACK_ONLY_TEMP_FIXTURE_NO_PUBLIC_COMMENTS_DML");
   assert.equal(dag.recursive_selector_required, false);
   assert.equal(dag.selection_strategy, "direct_auth_root_covers_every_comment_row");
   assert.equal(dag.set_based_cascade_rehearsal_required, true);
+  assert.equal(dag.set_based_cascade_rehearsal_status, "PASSED_DISPOSABLE_POSTGRESQL_REHEARSAL");
+  assert.equal(dag.set_based_cascade_rehearsal_workflow_run_id, 48017345398);
+  assert.equal(dag.set_based_cascade_rehearsal_commit, "4edb182dceebe4e1c7e827a3ec7082c5e37b4797");
+  assert.equal(dag.set_based_cascade_rehearsal_scope, "ROLLBACK_ONLY_TEMP_FIXTURE_NO_PUBLIC_COMMENTS_DML");
+  assert.equal(selectorDagDraft.unresolved.comments_recursive_runtime_and_cycle_rehearsal, false);
+  assert.equal(transitiveRowSelectorClosureDraft.unresolved.comments_recursive_closure_execution_plan, false);
 
   assert.match(commentsSelfFkRehearsalSql, /attname = 'user_id'[\s\S]*attnotnull/i);
   assert.match(commentsSelfFkRehearsalSql, /comments_user_id_fkey[\s\S]*auth\.users[\s\S]*confdeltype = 'c'/i);
