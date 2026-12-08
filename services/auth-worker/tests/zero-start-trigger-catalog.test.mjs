@@ -907,6 +907,16 @@ test("dependent row selector templates match all 147 application FK edges and re
     assert.equal(edge.readiness.predicate_executed, false, name);
     assert.equal(edge.readiness.selector_execution_allowed, false, name);
     assert.equal(edge.readiness.production_execution_allowed, false, name);
+    if (edge.self_reference) {
+      assert.equal(edge.parent_selector_status, "DIRECT_AUTH_ROOT_COVERS_ALL_ROWS", name);
+      assert.equal(edge.child_row_selector_template, null, name);
+      assert.equal(edge.selector_notes.recursive_selector_required, false, name);
+      assert.equal(edge.selector_notes.self_reference_selection_covered_by_direct_auth_root, true, name);
+      assert.equal(edge.selector_notes.direct_auth_source_column, "user_id", name);
+      assert.equal(edge.selector_notes.direct_auth_source_column_is_not_null, true, name);
+      assert.equal(edge.selector_notes.set_based_self_cascade_rehearsal_required, true, name);
+      continue;
+    }
     assert.ok(edge.child_row_selector_template.includes("FROM " + parent + " AS parent_row"), name);
     assert.ok(edge.child_row_selector_template.includes("(<PARENT_ROW_SELECTOR>)"), name);
     for (let i = 0; i < source.source_columns.length; i++) {
@@ -1380,14 +1390,14 @@ test("comments self-FK is covered by the non-null direct Auth root and disposabl
 
   assert.match(commentsSelfFkRehearsalSql, /attname = 'user_id'[\s\S]*attnotnull/i);
   assert.match(commentsSelfFkRehearsalSql, /comments_user_id_fkey[\s\S]*auth\.users[\s\S]*confdeltype = 'c'/i);
-  assert.match(commentsSelfFkRehearsalSql, /comments_parent_id_fkey[\\s\\S]*confdeltype = 'c'[\\s\\S]*attname = 'parent_id'/i);
+  assert.match(commentsSelfFkRehearsalSql, /comments_parent_id_fkey[\s\S]*confdeltype = 'c'[\s\S]*attname = 'parent_id'/i);
   assert.match(commentsSelfFkRehearsalSql, /tgtype::integer & 8/);
   assert.match(commentsSelfFkRehearsalSql, /CREATE TEMP TABLE stage7_comments_self_fk_fixture/);
   assert.match(commentsSelfFkRehearsalSql, /FOREIGN KEY \(parent_id\)[\s\S]*ON DELETE CASCADE/);
   assert.match(commentsSelfFkRehearsalSql, /WHERE source_row\.user_id IS NOT NULL/);
   assert.match(commentsSelfFkRehearsalSql, /DELETE FROM stage7_comments_self_fk_fixture[\s\S]*WHERE id = v_root_id/);
   assert.match(commentsSelfFkRehearsalSql, /ROLLBACK;/);
-  assert.doesNotMatch(commentsSelfFkRehearsalSql, /(?:INSERT\\s+INTO|UPDATE\\s+public\\.comments|DELETE\\s+FROM)\\s+public\\.comments/i);
+  assert.doesNotMatch(commentsSelfFkRehearsalSql, /(?:INSERT\s+INTO|UPDATE\s+public\.comments|DELETE\s+FROM)\s+public\.comments/i);
 
   assert.ok(baselineWorkflow.includes("scripts/auth-migration/stage7-comments-self-fk-selector-rehearsal.sql"));
   assert.ok(baselineWorkflow.includes("Run Stage 7 comments direct-selector self-FK rehearsal on the pre-Stage-3 disposable schema"));
