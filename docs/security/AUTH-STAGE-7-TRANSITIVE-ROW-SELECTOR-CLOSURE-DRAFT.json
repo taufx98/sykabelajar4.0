@@ -33,11 +33,11 @@
       "4": 2
     },
     "internal_dependency_edge_count": 129,
-    "self_recursive_edge_count": 1,
     "closure_child_to_external_parent_edge_count": 15,
     "external_child_to_closure_parent_edge_count": 0,
     "external_to_external_edge_count": 2,
-    "topologically_ordered_nonself_table_count": 100
+    "topologically_ordered_nonself_table_count": 100,
+    "self_reference_count": 1
   },
   "protected_direct_auth_exclusions": [
     {
@@ -9874,35 +9874,6 @@
       "initially_deferred": false
     }
   ],
-  "self_recursive_edges": [
-    {
-      "constraint": "comments_parent_id_fkey",
-      "child_table": "public.comments",
-      "parent_table": "public.comments",
-      "child_columns": [
-        "parent_id"
-      ],
-      "parent_columns": [
-        "id"
-      ],
-      "on_delete": "CASCADE",
-      "on_update": "NO ACTION",
-      "match_type": "SIMPLE",
-      "validated": true,
-      "deferrable": false,
-      "initially_deferred": false,
-      "recursive_handling": {
-        "required": true,
-        "strategy": "recursive child closure with a visited-key/cycle guard",
-        "anchor_selector": "<SELECTED_COMMENT_ROW_SELECTOR:public.comments>",
-        "recursive_step_template": "child_row.parent_id = recursive_parent.id",
-        "key_column": "id",
-        "no_executable_cte_generated": true,
-        "source_column": "parent_id",
-        "target_column": "id"
-      }
-    }
-  ],
   "closure_child_to_external_parent_edges": [
     {
       "constraint": "ad_banner_requests_payment_method_id_fkey",
@@ -10264,5 +10235,40 @@
     "audit_and_financial_retention_decisions": true,
     "fresh_execution_window_counts_and_fk_revalidation": true,
     "explicit_owner_approval_of_each_production_operation": true
-  }
+  },
+  "self_referencing_edges": [
+    {
+      "constraint": "comments_parent_id_fkey",
+      "child_table": "public.comments",
+      "parent_table": "public.comments",
+      "child_columns": [
+        "parent_id"
+      ],
+      "parent_columns": [
+        "id"
+      ],
+      "on_delete": "CASCADE",
+      "on_update": "NO ACTION",
+      "match_type": "SIMPLE",
+      "validated": true,
+      "deferrable": false,
+      "initially_deferred": false,
+      "selection_coverage": {
+        "direct_auth_source_column": "user_id",
+        "direct_auth_source_column_nullable": false,
+        "direct_auth_predicate": "((source_row.\"user_id\" IS NOT NULL))",
+        "every_table_row_satisfies_direct_auth_predicate": true,
+        "self_fk_child_column": "parent_id",
+        "self_fk_parent_column": "id",
+        "self_fk_child_column_nullable": true,
+        "on_delete": "CASCADE",
+        "recursive_selector_required": false,
+        "recursive_expansion_adds_rows": false,
+        "reason": "The same table is already a direct Auth root and user_id is NOT NULL. The direct Auth selector includes every comments row, including all parent_id descendants.",
+        "set_based_cascade_rehearsal_required": true,
+        "set_based_cascade_rehearsal_status": "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL",
+        "live_delete_trigger_count": 0
+      }
+    }
+  ]
 }
