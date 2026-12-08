@@ -47,6 +47,10 @@ const primaryKeyRowIdentityCatalog = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-primary-key-catalog.json", import.meta.url),
   "utf8",
 ));
+const organizerAccessCodesRlsReview = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json", import.meta.url),
+  "utf8",
+));
 const platformSettingsMigration = readFileSync(
   new URL("../../../supabase/migrations/20260828_platform_settings.sql", import.meta.url), "utf8"
 );
@@ -1139,4 +1143,44 @@ test("live primary-key row identity catalog covers all 125 zero-start tables wit
   assert.equal(plan.guardrails.selector_execution_allowed, false);
   assert.equal(plan.guardrails.production_execution_allowed, false);
   assert.equal(plan.guardrails.zero_start_authorized, false);
+});
+
+test("organizer access-code RLS review records private-schema isolation and function-only access", () => {
+  const review = organizerAccessCodesRlsReview;
+  assert.equal(review.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(review.snapshot_date, "2026-12-08");
+  assert.equal(review.table.qualified_name, "private.organizer_access_codes");
+  assert.equal(review.table.owner, "postgres");
+  assert.equal(review.table.rls_enabled, false);
+  assert.equal(review.table.force_row_level_security, false);
+  assert.deepEqual(review.table.policies, []);
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    assert.equal(review.direct_role_access_checks[role].private_schema_usage, false, role);
+    assert.equal(review.direct_role_access_checks[role].table_select, false, role);
+    assert.equal(review.direct_role_access_checks[role].table_insert, false, role);
+  }
+  assert.equal(review.privileged_function_paths.length, 4);
+  assert.deepEqual(review.privileged_function_paths.map(x => x.name).sort(), [
+    "admin_create_organizer",
+    "create_organizer",
+    "join_organizer",
+    "rotate_organizer_access_code",
+  ]);
+  for (const fn of review.privileged_function_paths) {
+    assert.equal(fn.security_definer, true, fn.name);
+    assert.equal(fn.owner, "postgres", fn.name);
+    assert.equal(fn.anon_execute, false, fn.name);
+    assert.equal(fn.authenticated_execute, true, fn.name);
+    assert.equal(fn.service_role_execute, true, fn.name);
+  }
+  assert.deepEqual(review.privileged_function_paths.find(x=>x.name==="rotate_organizer_access_code").search_path, []);
+  assert.equal(review.assessment.classification, "PRIVATE_FUNCTION_ONLY_ACCESS_RLS_DISABLED_DEFENSE_IN_DEPTH_GAP");
+  assert.equal(review.guardrails.row_data_read, false);
+  assert.equal(review.guardrails.access_code_hashes_read, false);
+  assert.equal(review.guardrails.ddl_executed, false);
+  assert.equal(review.guardrails.dml_executed, false);
+  assert.equal(review.guardrails.grants_modified, false);
+  assert.equal(review.guardrails.policies_modified, false);
+  assert.equal(review.guardrails.functions_modified, false);
+  assert.equal(review.guardrails.production_execution_allowed, false);
 });
