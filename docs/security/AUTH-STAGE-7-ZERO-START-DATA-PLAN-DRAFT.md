@@ -668,6 +668,24 @@ The reviewed migration search did not identify explicit source INSERT seeds for 
 
 This pass is source-only. It does not query live row contents, select exact row IDs, capture counts, generate cleanup SQL, or authorize any delete/reseed action. There are **zero approved preserve tables and zero approved recreate tables** in this artifact. The 125-table row/key manifest is still incomplete; SQL generation, selector execution and Production execution remain disabled. Stage 7 stays **18/27 (66.7%)**, Production **NO-GO**.
 
+### 3.2P Live primary-key row-identity catalog — 8 December 2026
+
+The companion `scripts/auth-migration/live-app-primary-key-catalog.json` pins the live PostgreSQL primary-key column names and order for every table in the 125-table zero-start disposition. The exact set reconciliation is complete:
+
+| Row identity check | Result |
+|---|---:|
+| Tables in live public/private schema inventory | 125 |
+| Tables in zero-start disposition manifest | 125 |
+| Tables matched with primary-key metadata | 125 / 125 |
+| Single-column primary keys | 112 |
+| Composite primary keys | 13 |
+| Tables with no primary key | 0 |
+| Missing/duplicate manifest table entries | 0 |
+
+The catalog includes schema-qualified table names, ordered PK columns, current table disposition, direct Auth-FK predicate columns and transitive parent-constraint references. It stores **no primary-key values, UUIDs, emails, account data, application row payloads, or row counts**. Row-count metadata returned alongside the schema listing was not extracted, stored or used.
+
+This closes the *schema-level row identity* gap. It does not mean that a deletion manifest exists: the PK values identifying the exact legacy/demo rows are not captured; parent-row selector placeholders and the 15 external-parent decisions remain unresolved. The row-level manifest remains incomplete, and selectors/SQL/Production execution remain disabled.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
