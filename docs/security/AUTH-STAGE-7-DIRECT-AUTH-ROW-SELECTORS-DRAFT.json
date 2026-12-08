@@ -1189,6 +1189,23 @@
         "explicit_owner_approval_required": true,
         "selector_execution_allowed": false,
         "production_execution_allowed": false
+      },
+      "self_fk_coverage": {
+        "source_evidence_date": "2026-12-08",
+        "direct_auth_source_column": "user_id",
+        "direct_auth_source_column_nullable": false,
+        "direct_auth_predicate": "((source_row.\"user_id\" IS NOT NULL))",
+        "every_table_row_satisfies_direct_auth_predicate": true,
+        "self_fk_child_column": "parent_id",
+        "self_fk_parent_column": "id",
+        "self_fk_child_column_nullable": true,
+        "self_fk_on_delete": "CASCADE",
+        "recursive_selector_required": false,
+        "reason": "public.comments.user_id is NOT NULL and is the direct Auth FK selector column. Every comment row therefore satisfies the direct Auth predicate; the parent_id self-FK adds no rows beyond the direct root selector.",
+        "set_based_cascade_rehearsal_required": true,
+        "set_based_cascade_rehearsal_status": "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL",
+        "live_delete_trigger_count": 0,
+        "row_values_read": false
       }
     },
     {

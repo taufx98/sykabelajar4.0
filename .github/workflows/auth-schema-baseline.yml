@@ -113,6 +113,7 @@ on:
       - "scripts/auth-migration/stage7-organizer-membership-reset-fixture.sql"
       - "scripts/auth-migration/stage7-organizer-membership-reset-postflight.sql"
       - "scripts/auth-migration/stage7-organizer-membership-reset-cleanup.sql"
+      - "scripts/auth-migration/stage7-comments-self-fk-selector-rehearsal.sql"
       - "services/auth-worker/tests/zero-start-trigger-catalog.test.mjs"
       - ".github/workflows/auth-schema-baseline.yml"
   workflow_dispatch:
@@ -712,6 +713,19 @@ jobs:
             '
           echo "- Stage 7 legacy owner-delete guard, two-member reset, role-sync, three-trigger postconditions and synthetic Auth/workspace cleanup passed before Stage 3 on the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Run Stage 7 comments direct-selector self-FK rehearsal on the pre-Stage-3 disposable schema
+        if: steps.credentials.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e PGPASSWORD=postgres \
+            -v "$GITHUB_WORKSPACE/scripts/auth-migration/stage7-comments-self-fk-selector-rehearsal.sql:/baseline/stage7-comments-self-fk-selector-rehearsal.sql:ro" \
+            postgres:17.6-alpine \
+            sh -ceu '
+              DB_URL="postgresql://postgres:postgres@127.0.0.1:55432/postgres"
+              psql "$DB_URL" -X -q --set=ON_ERROR_STOP=1 --file=/baseline/stage7-comments-self-fk-selector-rehearsal.sql
+            '
+          echo "- Stage 7 comments.user_id direct Auth predicate covers every row; comments.parent_id self-CASCADE rehearsal passed on a rollback-only TEMP fixture; no public.comments rows were mutated" >> "$GITHUB_STEP_SUMMARY"
       - name: Apply Better Auth Stage 3 identity-root draft to disposable restore only
         if: steps.credentials.outputs.available == 'true'
         run: |

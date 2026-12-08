@@ -608,9 +608,9 @@ The new [AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json](AUTH-STAGE-7-
 | Parent selector statuses: candidate child of selected parent | 127 |
 | Parent selector statuses: HOLD / retention / seed review | 17 |
 | Parent selector statuses: protected no-touch (blocked) | 3 |
-| Self-FK requiring recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+| Self-FK within direct Auth root | 1 (`public.comments.comments_parent_id_fkey`); no recursive selector expansion required because `comments.user_id` is NOT NULL |
 
-The template is intentionally **one hop only**. It does not automatically identify grandchildren. The comments self-FK requires a set-based/recursive child closure; do not assume one self-join captures all nested comments. The existing trigger overlay remains necessary for the organizer-membership and active-exam guards.
+The template is intentionally **one hop only**. It does not automatically identify grandchildren. For `public.comments`, a recursive selector is unnecessary: its direct Auth selector is `user_id IS NOT NULL`, and the live `user_id` column is itself NOT NULL, so every comment row (including every parent/child descendant) already satisfies the direct root predicate. The self-FK remains a same-table `ON DELETE CASCADE` effect and is covered by a rollback-only disposable PostgreSQL rehearsal; no real comment row is selected or modified. The existing trigger overlay remains necessary for the organizer-membership and active-exam guards.
 
 The FK action still governs the effect of a future parent action:
 
@@ -622,7 +622,7 @@ A parent disposition of protected-no-touch blocks the associated child selector.
 
 The artifact contains only the 147 FK names, qualified table names, source/target column names, delete/update actions, disposition flags and one-hop predicate templates. It contains no row values or counts and has executed no query. It does not generate a DELETE statement and cannot run by itself because `<PARENT_ROW_SELECTOR>` is a planning placeholder. The direct Auth selector file supplies exact predicates only for direct `auth.users` references; all other parent selectors require reviewed recursive/ownership treatment.
 
-**Completeness status is unchanged:** these templates improve dependency-row selection but do not finish the exact row/key manifest. Composite/recursive ownership, comments self-reference, content/catalog ownership, retention decisions, fresh execution-window counts and exact owner operation approval remain outstanding. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
+**Completeness status is unchanged:** these templates improve dependency-row selection but do not finish the exact row/key manifest. Composite-key row identity, comments self-CASCADE disposable rehearsal, content/catalog ownership, retention decisions, fresh execution-window counts and exact owner operation approval remain outstanding. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
 ### 3.2N Transitive FK-derived selector closure — 7 December 2026
 
@@ -636,7 +636,7 @@ The companion [AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json](AUTH-STA
 | Protected direct Auth-FK tables excluded from selector roots | 2 |
 | Tables reachable from the 60 selector roots through dependent child FKs | 100 |
 | Internal non-self FK dependency edges across the 100-table selection closure | 129 |
-| Self-reference requiring separate recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+| Self-reference covered by direct Auth root | 1 (`public.comments.comments_parent_id_fkey`); all rows are already selected by NOT NULL `user_id` |
 | Child rows in the closure that reference an outside parent table | 15 |
 | Outside child rows referencing a closure parent | 0 |
 | FK edges wholly between outside tables | 2 |
@@ -645,7 +645,7 @@ The two excluded direct-Auth tables are `public.payment_gateway_configs` and `pu
 
 For each of the 100 reachable tables, the new artifact composes a **symbolic OR-of-branches selector plan** from (a) the table's direct `auth.users` FK predicate, when present, and (b) each internal FK path whose parent row is itself selected. The 129 internal edge definitions preserve ordered composite-key column pairs and FK actions. Every transitive branch contains a named `<PARENT_ROW_SELECTOR:qualified_table>` placeholder; the map therefore describes exact schema relationships but does not guess parent row keys or values. The 15 child-to-outside-parent references are recorded as review dependencies, not used to select or mutate their outside parent rows.
 
-The `comments_parent_id_fkey` self-reference is excluded from ordinary graph recursion and marked for a separate recursive child closure with a visited-key/cycle guard. Its exact pinned column mapping is `public.comments.parent_id → public.comments.id`; the selector step is `child_row.parent_id = recursive_parent.id`, not the constraint name. The non-self dependency graph topologically orders all 100 reachable tables; the shortest Auth-root dependency depth is at most four edges (60 / 28 / 9 / 1 / 2 tables at depths 0–4).
+The `comments_parent_id_fkey` self-reference is excluded from selector expansion because the direct Auth root already covers every row: `public.comments.user_id` is NOT NULL and the direct predicate is `user_id IS NOT NULL`. The exact self-FK mapping remains `public.comments.parent_id → public.comments.id` with `ON DELETE CASCADE`. A rollback-only disposable TEMP-table rehearsal verifies that deleting a parent cascades to child/grandchild rows while the direct root predicate includes all rows; it does not execute DML against `public.comments`. No recursive CTE is required for this table. The non-self dependency graph topologically orders all 100 reachable tables; the shortest Auth-root dependency depth is at most four edges (60 / 28 / 9 / 1 / 2 tables at depths 0–4).
 
 This is a **selector-graph completion only**, not a row-level zero-start manifest. It does not capture exact row keys, count rows, choose content/catalog owners, settle source-seed or audit/financial retention, or approve any parent/child row action. No row data was read, no selector predicate was executed, no DELETE SQL was generated, and no Production or staging DDL/DML was performed. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
 
@@ -705,11 +705,11 @@ The companion [AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json](AUTH-STAGE-7-SELECTOR-DAG-D
 | Nodes without a selector branch | 0 |
 | PK column sets bound | 100 / 100 |
 | External parent review edges | 15 |
-| Recursive comments self-edge | 1 |
+| Comments self-referencing FK | 1; already covered by the direct Auth predicate |
 
-A selector node returns the table's primary-key columns and has an OR of (a) the direct Auth FK non-NULL predicate, when the table is a direct Auth root, and (b) each internal FK join to a referenced parent selector node. The graph preserves action/disposition gates; a selector node is **not** a deletion authorization. The `comments.parent_id -> comments.id` child closure remains a separate recursive runtime/rehearsal requirement.
+A selector node returns the table's primary-key columns and has an OR of (a) the direct Auth FK non-NULL predicate, when the table is a direct Auth root, and (b) each internal FK join to a referenced parent selector node. The graph preserves action/disposition gates; a selector node is **not** a deletion authorization. The `comments.parent_id -> comments.id` self-CASCADE is covered by a rollback-only disposable PostgreSQL rehearsal; recursive selector expansion is not required because `comments.user_id` is NOT NULL.
 
-This removes unresolved *schema graph references* only. Exact row-key values, retention/seed owner decisions, 15 external-parent decisions, recursive comments runtime behavior and execution-window preflight remain outstanding. No selector was executed and no SQL was generated. The zero-start manifest remains `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled.
+This removes unresolved *schema graph references* only. Exact row-key values, retention/seed owner decisions, 15 external-parent decisions, comments self-CASCADE disposable rehearsal and execution-window preflight remain outstanding. No selector was executed and no SQL was generated. The zero-start manifest remains `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled.
 
 ### 3.2S External-parent FK decision ledger — 8 December 2026
 

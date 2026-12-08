@@ -55,6 +55,10 @@ const externalParentFkDecisionLedger = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-EXTERNAL-PARENT-FK-DECISION-LEDGER-2026-12-08.json", import.meta.url),
   "utf8",
 ));
+const commentsSelfFkRehearsalSql = readFileSync(
+  new URL("../../../scripts/auth-migration/stage7-comments-self-fk-selector-rehearsal.sql", import.meta.url),
+  "utf8",
+);
 const organizerAccessCodesRlsReview = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ORGANIZER-ACCESS-CODES-RLS-REVIEW-2026-12-08.json", import.meta.url),
   "utf8",
@@ -903,6 +907,16 @@ test("dependent row selector templates match all 147 application FK edges and re
     assert.equal(edge.readiness.predicate_executed, false, name);
     assert.equal(edge.readiness.selector_execution_allowed, false, name);
     assert.equal(edge.readiness.production_execution_allowed, false, name);
+    if (edge.self_reference) {
+      assert.equal(edge.parent_selector_status, "DIRECT_AUTH_ROOT_COVERS_ALL_ROWS", name);
+      assert.equal(edge.child_row_selector_template, null, name);
+      assert.equal(edge.selector_notes.recursive_selector_required, false, name);
+      assert.equal(edge.selector_notes.self_reference_selection_covered_by_direct_auth_root, true, name);
+      assert.equal(edge.selector_notes.direct_auth_source_column, "user_id", name);
+      assert.equal(edge.selector_notes.direct_auth_source_column_is_not_null, true, name);
+      assert.equal(edge.selector_notes.set_based_self_cascade_rehearsal_required, true, name);
+      continue;
+    }
     assert.ok(edge.child_row_selector_template.includes("FROM " + parent + " AS parent_row"), name);
     assert.ok(edge.child_row_selector_template.includes("(<PARENT_ROW_SELECTOR>)"), name);
     for (let i = 0; i < source.source_columns.length; i++) {
@@ -911,7 +925,11 @@ test("dependent row selector templates match all 147 application FK edges and re
   }
   const self = plan.edges.find(edge => edge.self_reference);
   assert.equal(self.constraint, "comments_parent_id_fkey");
-  assert.equal(self.selector_notes.self_reference_requires_recursive_closure, true);
+  assert.equal(self.selector_notes.self_reference_requires_recursive_closure, false);
+  assert.equal(self.selector_notes.self_reference_selection_covered_by_direct_auth_root, true);
+  assert.equal(self.selector_notes.direct_auth_source_column, "user_id");
+  assert.equal(self.selector_notes.direct_auth_source_column_is_not_null, true);
+  assert.equal(self.selector_notes.set_based_self_cascade_rehearsal_required, true);
   assert.equal(plan.edges.find(edge => edge.constraint === "comments_parent_id_fkey").selector_notes.one_hop_only, true);
   assert.ok(plan.edges.filter(edge => edge.on_delete === "SET NULL").every(edge => edge.selector_notes.set_null_does_not_delete_child));
   assert.ok(plan.edges.filter(edge => edge.on_delete === "RESTRICT" || edge.on_delete === "NO ACTION").every(edge => edge.selector_notes.no_action_or_restrict_requires_child_dependency_resolution));
@@ -931,12 +949,15 @@ test("transitive row selector closure covers the 100-table FK-reachable set and 
   assert.equal(plan.counts.auth_linked_graph_inventory_table_count, 102);
   assert.equal(plan.counts.internal_dependency_edge_count, 129);
   assert.equal(plan.internal_dependency_edges.length, 129);
-  assert.equal(plan.counts.self_recursive_edge_count, 1);
-  assert.equal(plan.self_recursive_edges[0].constraint, "comments_parent_id_fkey");
-  assert.equal(plan.self_recursive_edges[0].child_columns[0], "parent_id");
-  assert.equal(plan.self_recursive_edges[0].parent_columns[0], "id");
-  assert.equal(plan.self_recursive_edges[0].recursive_handling.recursive_step_template, "child_row.parent_id = recursive_parent.id");
-  assert.equal(plan.self_recursive_edges[0].recursive_handling.key_column, "id");
+  assert.equal(plan.counts.self_reference_count, 1);
+  assert.equal(plan.self_referencing_edges[0].constraint, "comments_parent_id_fkey");
+  assert.equal(plan.self_referencing_edges[0].child_columns[0], "parent_id");
+  assert.equal(plan.self_referencing_edges[0].parent_columns[0], "id");
+  assert.equal(plan.self_referencing_edges[0].selection_coverage.recursive_selector_required, false);
+  assert.equal(plan.self_referencing_edges[0].selection_coverage.direct_auth_source_column, "user_id");
+  assert.equal(plan.self_referencing_edges[0].selection_coverage.direct_auth_source_column_nullable, false);
+  assert.equal(plan.self_referencing_edges[0].selection_coverage.every_table_row_satisfies_direct_auth_predicate, true);
+  assert.equal(plan.self_referencing_edges[0].selection_coverage.set_based_cascade_rehearsal_required, true);
   assert.equal(plan.counts.closure_child_to_external_parent_edge_count, 15);
   assert.equal(plan.counts.external_child_to_closure_parent_edge_count, 0);
   assert.equal(plan.counts.external_to_external_edge_count, 2);
@@ -1206,7 +1227,7 @@ test("selector DAG composes all 100 table selector nodes without free-text paren
   assert.equal(dag.counts.nodes_without_any_selector_branch, 0);
   assert.equal(dag.counts.primary_key_columns_bound, 100);
   assert.equal(dag.counts.external_parent_review_edges, 15);
-  assert.equal(dag.counts.recursive_self_edges, 1);
+  assert.equal(dag.counts.self_referencing_fk_edges, 1);
 
   const nodeMap = new Map(dag.nodes.map(entry => [entry.node_id, entry]));
   const pkMap = new Map(primaryKeyRowIdentityCatalog.tables.map(entry => [entry.table, entry]));
@@ -1256,10 +1277,14 @@ test("selector DAG composes all 100 table selector nodes without free-text paren
   const actualEdgeIds = new Set(dag.internal_parent_selector_edges.map(edge => edge.constraint));
   assert.deepEqual([...actualEdgeIds].sort(), [...expectedEdgeIds].sort());
   assert.equal(dag.external_parent_review_edges.length, 15);
-  assert.equal(dag.recursive_self_dependencies[0].constraint, "comments_parent_id_fkey");
-  assert.deepEqual(dag.recursive_self_dependencies[0].child_columns, ["parent_id"]);
-  assert.deepEqual(dag.recursive_self_dependencies[0].parent_columns, ["id"]);
-  assert.equal(dag.recursive_self_dependencies[0].recursive_step_template, "child_row.parent_id = recursive_parent.id");
+  assert.equal(dag.self_referencing_dependencies[0].constraint, "comments_parent_id_fkey");
+  assert.deepEqual(dag.self_referencing_dependencies[0].child_columns, ["parent_id"]);
+  assert.deepEqual(dag.self_referencing_dependencies[0].parent_columns, ["id"]);
+  assert.equal(dag.self_referencing_dependencies[0].recursive_selector_required, false);
+  assert.equal(dag.self_referencing_dependencies[0].direct_auth_source_column, "user_id");
+  assert.equal(dag.self_referencing_dependencies[0].direct_auth_source_column_nullable, false);
+  assert.equal(dag.self_referencing_dependencies[0].every_table_row_satisfies_direct_auth_predicate, true);
+  assert.equal(dag.self_referencing_dependencies[0].set_based_cascade_rehearsal_required, true);
   assert.equal(dag.guardrails.row_payloads_read, false);
   assert.equal(dag.guardrails.primary_key_values_read, false);
   assert.equal(dag.guardrails.selector_predicates_executed, false);
@@ -1338,4 +1363,43 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
   assert.equal(ledger.guardrails.parent_mutation_authorized, false);
   assert.equal(ledger.guardrails.production_execution_allowed, false);
   assert.equal(ledger.guardrails.zero_start_authorized, false);
+});
+
+test("comments self-FK is covered by the non-null direct Auth root and disposable cascade rehearsal", () => {
+  const direct = directAuthRowSelectors.tables.find(entry => entry.table === "public.comments");
+  const transitive = transitiveRowSelectorClosureDraft.self_referencing_edges.find(entry => entry.constraint === "comments_parent_id_fkey");
+  const dag = selectorDagDraft.self_referencing_dependencies.find(entry => entry.constraint === "comments_parent_id_fkey");
+
+  assert.ok(direct);
+  assert.deepEqual(direct.predicate_columns, ["user_id"]);
+  assert.equal(direct.predicate_template, '((source_row."user_id" IS NOT NULL))');
+  assert.equal(direct.readiness.child_dependency_rows_covered, false);
+  assert.equal(direct.self_fk_coverage.direct_auth_source_column_nullable, false);
+  assert.equal(direct.self_fk_coverage.every_table_row_satisfies_direct_auth_predicate, true);
+  assert.equal(direct.self_fk_coverage.self_fk_child_column, "parent_id");
+  assert.equal(direct.self_fk_coverage.self_fk_parent_column, "id");
+  assert.equal(direct.self_fk_coverage.self_fk_on_delete, "CASCADE");
+  assert.equal(direct.self_fk_coverage.recursive_selector_required, false);
+  assert.equal(direct.self_fk_coverage.set_based_cascade_rehearsal_required, true);
+
+  assert.equal(transitive.selection_coverage.recursive_selector_required, false);
+  assert.equal(transitive.selection_coverage.set_based_cascade_rehearsal_status, "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL");
+  assert.equal(dag.recursive_selector_required, false);
+  assert.equal(dag.selection_strategy, "direct_auth_root_covers_every_comment_row");
+  assert.equal(dag.set_based_cascade_rehearsal_required, true);
+
+  assert.match(commentsSelfFkRehearsalSql, /attname = 'user_id'[\s\S]*attnotnull/i);
+  assert.match(commentsSelfFkRehearsalSql, /comments_user_id_fkey[\s\S]*auth\.users[\s\S]*confdeltype = 'c'/i);
+  assert.match(commentsSelfFkRehearsalSql, /comments_parent_id_fkey[\s\S]*confdeltype = 'c'[\s\S]*attname = 'parent_id'/i);
+  assert.match(commentsSelfFkRehearsalSql, /tgtype::integer & 8/);
+  assert.match(commentsSelfFkRehearsalSql, /CREATE TEMP TABLE stage7_comments_self_fk_fixture/);
+  assert.match(commentsSelfFkRehearsalSql, /FOREIGN KEY \(parent_id\)[\s\S]*ON DELETE CASCADE/);
+  assert.match(commentsSelfFkRehearsalSql, /WHERE source_row\.user_id IS NOT NULL/);
+  assert.match(commentsSelfFkRehearsalSql, /DELETE FROM stage7_comments_self_fk_fixture[\s\S]*WHERE id = v_root_id/);
+  assert.match(commentsSelfFkRehearsalSql, /ROLLBACK;/);
+  assert.doesNotMatch(commentsSelfFkRehearsalSql, /(?:INSERT\s+INTO|UPDATE\s+public\.comments|DELETE\s+FROM)\s+public\.comments/i);
+
+  assert.ok(baselineWorkflow.includes("scripts/auth-migration/stage7-comments-self-fk-selector-rehearsal.sql"));
+  assert.ok(baselineWorkflow.includes("Run Stage 7 comments direct-selector self-FK rehearsal on the pre-Stage-3 disposable schema"));
+  assert.ok(baselineWorkflow.includes("--file=/baseline/stage7-comments-self-fk-selector-rehearsal.sql"));
 });
