@@ -33,7 +33,7 @@
     "action_semantics": "Selector membership does not approve DELETE, SET NULL, reseed or retention action. Apply owner disposition and FK ON DELETE semantics separately.",
     "protected_roots": "Protected direct Auth roots have no direct predicate and are excluded from the closure.",
     "external_parent_edges": "15 links to outside tables are held for review and never propagate selection to the external parent.",
-    "recursive_comments": "The comments self-FK is a separate recursive closure; the node references the correct parent_id -> id column mapping."
+    "recursive_comments": "The comments self-FK is a self-CASCADE effect inside a direct Auth root; user_id is NOT NULL, so recursive selector expansion is unnecessary."
   },
   "nodes": [
     {
@@ -9635,7 +9635,7 @@
     "exact_row_key_values": false,
     "parent_schema_selector_placeholders": false,
     "parent_row_selector_gates": true,
-    "comments_recursive_runtime_and_cycle_rehearsal": true,
+    "comments_recursive_runtime_and_cycle_rehearsal": false,
     "external_parent_keep_clear_or_detach_decisions": true,
     "disposition_and_retention_owner_signoff": true,
     "execution_window_preflight_and_exact_counts": true,
@@ -9662,10 +9662,13 @@
       "selection_strategy": "direct_auth_root_covers_every_comment_row",
       "reason": "The comments table is itself a direct Auth selector root. Its user_id column is NOT NULL, so every row satisfies the direct Auth predicate; the self-FK cannot add rows outside that predicate.",
       "set_based_cascade_rehearsal_required": true,
-      "set_based_cascade_rehearsal_status": "PENDING_DISPOSABLE_POSTGRESQL_REHEARSAL",
+      "set_based_cascade_rehearsal_status": "PASSED_DISPOSABLE_POSTGRESQL_REHEARSAL",
       "live_delete_trigger_count": 0,
       "executable_sql_generated": false,
-      "owner_approval_required": true
+      "owner_approval_required": true,
+      "set_based_cascade_rehearsal_workflow_run_id": 48017345398,
+      "set_based_cascade_rehearsal_commit": "4edb182dceebe4e1c7e827a3ec7082c5e37b4797",
+      "set_based_cascade_rehearsal_scope": "ROLLBACK_ONLY_TEMP_FIXTURE_NO_PUBLIC_COMMENTS_DML"
     }
   ]
 }
