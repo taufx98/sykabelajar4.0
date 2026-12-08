@@ -43,6 +43,10 @@ const sourceSeedReconciliationDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json", import.meta.url),
   "utf8",
 ));
+const primaryKeyRowIdentityCatalog = JSON.parse(readFileSync(
+  new URL("../../../scripts/auth-migration/live-app-primary-key-catalog.json", import.meta.url),
+  "utf8",
+));
 const platformSettingsMigration = readFileSync(
   new URL("../../../supabase/migrations/20260828_platform_settings.sql", import.meta.url), "utf8"
 );
@@ -1079,4 +1083,60 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.equal(plan.guardrails.production_execution_allowed, false);
   assert.equal(plan.guardrails.zero_start_authorized, false);
   assert.equal(plan.guardrails.row_level_manifest_complete, false);
+});
+
+test("live primary-key row identity catalog covers all 125 zero-start tables without capturing row keys", () => {
+  const plan = primaryKeyRowIdentityCatalog;
+  assert.equal(plan.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(plan.snapshot_date, "2026-12-08");
+  assert.equal(plan.counts.schema_inventory_table_count, 125);
+  assert.equal(plan.counts.manifest_table_count, 125);
+  assert.equal(plan.counts.matched_manifest_table_count, 125);
+  assert.equal(plan.counts.tables_with_single_column_primary_key, 112);
+  assert.equal(plan.counts.tables_with_composite_primary_key, 13);
+  assert.equal(plan.counts.tables_without_primary_key, 0);
+  assert.equal(plan.counts.missing_from_live_schema_inventory, 0);
+  assert.equal(plan.counts.duplicate_manifest_table_entries, 0);
+  assert.equal(plan.tables.length, 125);
+
+  const manifestByTable = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const directByTable = new Map(directAuthRowSelectors.tables.map((entry) => [entry.table, entry]));
+  const closureByTable = new Map(transitiveRowSelectorClosureDraft.tables.map((entry) => [entry.table, entry]));
+  const seen = new Set();
+
+  for (const entry of plan.tables) {
+    assert.ok(!seen.has(entry.table), entry.table);
+    seen.add(entry.table);
+    const manifest = manifestByTable.get(entry.table);
+    assert.ok(manifest, entry.table);
+    assert.equal(entry.disposition, manifest.disposition, entry.table);
+    assert.ok(Array.isArray(entry.primary_key_columns) && entry.primary_key_columns.length > 0, entry.table);
+    assert.equal(entry.primary_key_column_count, entry.primary_key_columns.length, entry.table);
+    assert.equal(entry.row_identity_metadata_available, true, entry.table);
+    assert.equal(entry.exact_row_key_values_captured, false, entry.table);
+    assert.equal(entry.selector_execution_allowed, false, entry.table);
+    assert.equal(entry.production_execution_allowed, false, entry.table);
+
+    const direct = directByTable.get(entry.table);
+    assert.deepEqual(entry.direct_auth_fk_selector.predicate_columns, direct?.predicate_columns ?? [], entry.table);
+    assert.equal(entry.direct_auth_fk_selector.predicate_template, direct?.predicate_template ?? null, entry.table);
+    assert.equal(entry.direct_auth_fk_selector.status, direct?.selection_status ?? "NO_DIRECT_AUTH_FK_SELECTOR", entry.table);
+
+    const closure = closureByTable.get(entry.table);
+    assert.deepEqual(entry.transitive_selector.parent_constraints, closure?.parent_dependency_branches?.map((x) => x.constraint) ?? [], entry.table);
+    assert.equal(entry.transitive_selector.dependency_depth, closure?.minimum_dependency_depth_from_direct_auth_selector ?? null, entry.table);
+  }
+  assert.equal(seen.size, 125);
+  assert.equal(plan.guardrails.row_payloads_read, false);
+  assert.equal(plan.guardrails.primary_key_values_read, false);
+  assert.equal(plan.guardrails.user_identifiers_or_emails_exported, false);
+  assert.equal(plan.guardrails.live_row_counts_extracted, false);
+  assert.equal(plan.guardrails.delete_sql_generated, false);
+  assert.equal(plan.guardrails.ddl_or_dml_executed, false);
+  assert.equal(plan.guardrails.exact_row_key_values_captured, false);
+  assert.equal(plan.guardrails.row_level_manifest_complete, false);
+  assert.equal(plan.guardrails.sql_generation_allowed, false);
+  assert.equal(plan.guardrails.selector_execution_allowed, false);
+  assert.equal(plan.guardrails.production_execution_allowed, false);
+  assert.equal(plan.guardrails.zero_start_authorized, false);
 });
