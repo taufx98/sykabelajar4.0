@@ -1,0 +1,114 @@
+{
+  "format_version": 1,
+  "id": "AUTH_STAGE_7_ORGANIZER_ACCESS_CODES_RLS_READONLY_REVIEW",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "snapshot_date": "2026-12-08",
+  "status": "READ_ONLY_SECURITY_OBSERVATION_OWNER_REVIEW_REQUIRED",
+  "table": {
+    "qualified_name": "private.organizer_access_codes",
+    "owner": "postgres",
+    "rls_enabled": false,
+    "force_row_level_security": false,
+    "acl": "default owner ACL",
+    "policies": []
+  },
+  "direct_role_access_checks": {
+    "anon": {
+      "private_schema_usage": false,
+      "table_select": false,
+      "table_insert": false
+    },
+    "authenticated": {
+      "private_schema_usage": false,
+      "table_select": false,
+      "table_insert": false
+    },
+    "service_role": {
+      "private_schema_usage": false,
+      "table_select": false,
+      "table_insert": false
+    }
+  },
+  "privileged_function_paths": [
+    {
+      "schema": "public",
+      "name": "admin_create_organizer",
+      "arguments": "p_owner_user_id uuid, p_name text, p_slug text",
+      "security_definer": true,
+      "owner": "postgres",
+      "search_path": [
+        "public",
+        "private"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "access_note": "Checks private.current_user_is_admin() before inserting an organizer, owner membership and hashed access code."
+    },
+    {
+      "schema": "public",
+      "name": "create_organizer",
+      "arguments": "p_name text, p_slug text",
+      "security_definer": true,
+      "owner": "postgres",
+      "search_path": [
+        "public",
+        "private"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "access_note": "Requires auth.uid(), organizer_member role, verified email and phone, and unique free-identity claim before creating and storing a bcrypt-hashed code."
+    },
+    {
+      "schema": "public",
+      "name": "join_organizer",
+      "arguments": "p_slug text, p_access_code text",
+      "security_definer": true,
+      "owner": "postgres",
+      "search_path": [
+        "public",
+        "private"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "access_note": "Requires auth.uid() and a matching submitted access code against the stored hash before creating/updating membership."
+    },
+    {
+      "schema": "public",
+      "name": "rotate_organizer_access_code",
+      "arguments": "p_organizer_id uuid",
+      "security_definer": true,
+      "owner": "postgres",
+      "search_path": [],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "access_note": "Requires auth.uid() and admin/organizer-management authorization. All non-builtin objects in the function body are schema-qualified."
+    }
+  ],
+  "assessment": {
+    "supabase_rls_advisor_flag": "RLS disabled on private.organizer_access_codes.",
+    "direct_exposure_via_checked_roles": "Not observed: the three checked API roles have no USAGE on private and no direct SELECT/INSERT privileges on the table.",
+    "current_access_boundary": "Access is through four authenticated SECURITY DEFINER RPCs owned by postgres; anon cannot execute these functions.",
+    "residual_risk": "RLS is disabled, so future grants or schema exposure could bypass row-policy protection. The private schema and current ACL checks mitigate direct access today but do not replace RLS defense-in-depth.",
+    "classification": "PRIVATE_FUNCTION_ONLY_ACCESS_RLS_DISABLED_DEFENSE_IN_DEPTH_GAP",
+    "recommended_decision": "Review whether to enable RLS without FORCE ROW LEVEL SECURITY after confirming all legitimate access remains through the reviewed SECURITY DEFINER functions. Do not add direct browser-role policies or grants.",
+    "execution_status": "No Production change made; owner/security decision required before DDL."
+  },
+  "guardrails": {
+    "row_data_read": false,
+    "access_code_hashes_read": false,
+    "access_code_values_read": false,
+    "credentials_read": false,
+    "table_rows_modified": false,
+    "ddl_executed": false,
+    "dml_executed": false,
+    "grants_modified": false,
+    "policies_modified": false,
+    "functions_modified": false,
+    "worker_deployed": false,
+    "production_execution_allowed": false
+  }
+}
