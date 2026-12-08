@@ -594,6 +594,80 @@ No selector query or row count was executed. The artifact contains schema-qualif
 
 **Status remains DRAFT / NO-GO:** `row_level_manifest_complete=false`, `sql_generation_allowed=false`, `selector_execution_allowed=false` and `production_execution_allowed=false`. Explicit owner approval is still required for every row action. The tracked Stage 7 checklist remains **18/27 (66.7%)**.
 
+### 3.2M One-hop dependent child-row selector templates — 7 December 2026
+
+The new [AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json](AUTH-STAGE-7-DEPENDENT-ROW-SELECTOR-TEMPLATES-DRAFT.json) adds one-hop child-row predicate templates for the complete **147-edge** application FK catalog over the 125-table manifest. For each FK, the template correlates the child's FK source column(s) with the parent's target column(s), then requires a placeholder `<PARENT_ROW_SELECTOR>` for the exact parent rows approved by the direct Auth selector or a reviewed transitive/owner selector.
+
+| Dependency map | Count |
+|---|---:|
+| All application FK edges | 147 |
+| Edges wholly inside the 102-table Auth-linked closure | 130 |
+| Edges from the closure to the 23 outside tables | 15 |
+| Edges from outside into the closure | 0 |
+| Edges wholly between outside tables | 2 |
+| Parent selector statuses: candidate child of selected parent | 127 |
+| Parent selector statuses: HOLD / retention / seed review | 17 |
+| Parent selector statuses: protected no-touch (blocked) | 3 |
+| Self-FK requiring recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+
+The template is intentionally **one hop only**. It does not automatically identify grandchildren. The comments self-FK requires a set-based/recursive child closure; do not assume one self-join captures all nested comments. The existing trigger overlay remains necessary for the organizer-membership and active-exam guards.
+
+The FK action still governs the effect of a future parent action:
+
+- `CASCADE`: the database deletes dependent child rows, and any child DELETE guards may fire.
+- `SET NULL`: the child row survives with its FK cleared; that does not mean the child data itself was cleared.
+- `NO ACTION` / `RESTRICT`: parent deletion remains blocked until the child reference is explicitly resolved.
+
+A parent disposition of protected-no-touch blocks the associated child selector. HOLD, retention-review and source-seed statuses remain gated. The template does not turn an FK relationship into permission to delete a parent catalog or protected setting.
+
+The artifact contains only the 147 FK names, qualified table names, source/target column names, delete/update actions, disposition flags and one-hop predicate templates. It contains no row values or counts and has executed no query. It does not generate a DELETE statement and cannot run by itself because `<PARENT_ROW_SELECTOR>` is a planning placeholder. The direct Auth selector file supplies exact predicates only for direct `auth.users` references; all other parent selectors require reviewed recursive/ownership treatment.
+
+**Completeness status is unchanged:** these templates improve dependency-row selection but do not finish the exact row/key manifest. Composite/recursive ownership, comments self-reference, content/catalog ownership, retention decisions, fresh execution-window counts and exact owner operation approval remain outstanding. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
+
+### 3.2N Transitive FK-derived selector closure — 7 December 2026
+
+The companion [AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json](AUTH-STAGE-7-TRANSITIVE-ROW-SELECTOR-CLOSURE-DRAFT.json) now derives the complete **row-selection dependency closure** from the direct Auth selector templates. This resolves the earlier table-reachability gap without treating every Auth-FK table as an authorized selector root.
+
+| Selector graph check | Result |
+|---|---:|
+| Application tables in the graph-only Auth-linked inventory | 102 |
+| Direct Auth-FK source tables | 62 |
+| Direct Auth-FK tables with an actual non-NULL selector template | 60 |
+| Protected direct Auth-FK tables excluded from selector roots | 2 |
+| Tables reachable from the 60 selector roots through dependent child FKs | 100 |
+| Internal non-self FK dependency edges across the 100-table selection closure | 129 |
+| Self-reference requiring separate recursive handling | 1 (`public.comments.comments_parent_id_fkey`) |
+| Child rows in the closure that reference an outside parent table | 15 |
+| Outside child rows referencing a closure parent | 0 |
+| FK edges wholly between outside tables | 2 |
+
+The two excluded direct-Auth tables are `public.payment_gateway_configs` and `public.payment_gateway_state`. Both have `protected_no_touch` disposition, deliberately have no row predicate in the direct selector artifact, and have no application-FK adjacency in the pinned 7 December catalog. They remain preserved; neither is used to seed selection or propagate a child selector.
+
+For each of the 100 reachable tables, the new artifact composes a **symbolic OR-of-branches selector plan** from (a) the table's direct `auth.users` FK predicate, when present, and (b) each internal FK path whose parent row is itself selected. The 129 internal edge definitions preserve ordered composite-key column pairs and FK actions. Every transitive branch contains a named `<PARENT_ROW_SELECTOR:qualified_table>` placeholder; the map therefore describes exact schema relationships but does not guess parent row keys or values. The 15 child-to-outside-parent references are recorded as review dependencies, not used to select or mutate their outside parent rows.
+
+The `comments_parent_id_fkey` self-reference is excluded from ordinary graph recursion and marked for a separate recursive child closure with a visited-key/cycle guard. Its exact pinned column mapping is `public.comments.parent_id → public.comments.id`; the selector step is `child_row.parent_id = recursive_parent.id`, not the constraint name. The non-self dependency graph topologically orders all 100 reachable tables; the shortest Auth-root dependency depth is at most four edges (60 / 28 / 9 / 1 / 2 tables at depths 0–4).
+
+This is a **selector-graph completion only**, not a row-level zero-start manifest. It does not capture exact row keys, count rows, choose content/catalog owners, settle source-seed or audit/financial retention, or approve any parent/child row action. No row data was read, no selector predicate was executed, no DELETE SQL was generated, and no Production or staging DDL/DML was performed. `row_level_manifest_complete=false`; SQL generation, selector execution and Production execution remain disabled. Stage 7 remains **18/27 (66.7%)** and Production remains **NO-GO**.
+
+### 3.2O Source-seed key reconciliation — 7 December 2026
+
+The companion [AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json](AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json) records source-code evidence for selected configuration and catalog tables. It separates a key that exists in a migration from permission to preserve or recreate a live row.
+
+| Table group | Source evidence | Current classification |
+|---|---|---|
+| `public.platform_settings` | Four original keys (`admin_banks`, `whatsapp_number`, `chat_enabled`, `chat_type`) plus `chat_spam_policy` in a later migration | Mutable settings; HOLD exact keys/values. No migration payload is copied. |
+| `public.ad_banner_settings` | A migration seed statement exists, but the table is marked protected in the 125-table manifest | **PROTECTED NO-TOUCH**; do not read, export, reseed or change advertising settings as part of Better Auth. |
+| `public.plan_entitlements` | Three source composite keys: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, `PREMIUM/twibbon_canvas` | Partial source-seed candidates only; all other live keys still need classification. |
+| `public.daily_checkin_settings` | Singleton key `id=true`; nullable legacy actor `updated_by` | Source-recreate candidate only; this feature remains outside the Auth workstream. |
+| `public.badges` | Six source keys under `code`: `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR`, `EVENT_SPECIAL` | Partial source-seed candidates; custom/extra rows remain HOLD. |
+| `private.referral_program_settings` | Singleton seed `id=true`, followed by owner/Admin-managed reward and promo updates | HOLD; the migration proves the singleton key, not the correct current business settings. |
+
+Advertising settings and payment state/configuration/payment methods are recorded only to preserve the boundary: `public.ad_banner_settings`, `public.payment_gateway_state`, and `public.payment_gateway_configs` remain protected no-touch; `public.organizer_payment_methods` and `public.organizer_payment_field_settings` remain payment-feature scope and are not Auth keep/reseed decisions. No secret-bearing configuration or live payment value was read or recorded.
+
+The reviewed migration search did not identify explicit source INSERT seeds for `public.global_settings`, `public.feature_flags`, `public.plan_catalog`, `public.roles`, `public.notification_settings` or `public.organizer_payment_field_settings`. This is **not proof that those tables are empty or disposable**: they remain HOLD pending a separate reconciliation against application defaults and owner intent.
+
+This pass is source-only. It does not query live row contents, select exact row IDs, capture counts, generate cleanup SQL, or authorize any delete/reseed action. There are **zero approved preserve tables and zero approved recreate tables** in this artifact. The 125-table row/key manifest is still incomplete; SQL generation, selector execution and Production execution remain disabled. Stage 7 stays **18/27 (66.7%)**, Production **NO-GO**.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):
