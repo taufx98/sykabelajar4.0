@@ -1607,3 +1607,48 @@ test("audit-table source review requires positive synthetic provenance and keeps
   assert.match(review.tables["public.badge_audit_logs"].observed_consumers.join(" "), /AWARDED_SHOP_PURCHASE/i);
   assert.match(review.tables["public.currency_adjustment_logs"].observed_consumers.join(" "), /before\/after balances/i);
 });
+
+
+test("owner-approved source seeds expose insert-if-absent conflicts without treating old values as approved", () => {
+  const conflicts = sourceSeedReconciliationDraft.seed_conflict_semantics;
+  assert.equal(conflicts.status, "STATIC_SEED_SOURCE_REVIEW_COMPLETE_EXISTING_KEY_CONFLICTS_REQUIRE_SEPARATE_APPROVAL");
+  assert.equal(conflicts.rule.includes("matching existing key is a hard stop"), true);
+
+  const review = JSON.parse(readFileSync(
+    new URL("../../../docs/security/AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json", import.meta.url),
+    "utf8",
+  ));
+  assert.equal(review.global_rules.on_conflict_do_nothing_is_not_reconciliation, true);
+  assert.equal(review.global_rules.where_not_exists_is_not_reconciliation, true);
+  assert.equal(review.global_rules.existing_key_conflict_is_a_hard_stop, true);
+  assert.equal(review.global_rules.sql_generated, false);
+  assert.equal(review.global_rules.production_execution_allowed, false);
+  assert.equal(review.exact_live_conflicts.queried, false);
+
+  const entitlement = review.source_seed_targets["public.plan_entitlements"];
+  assert.equal(entitlement.migration_insert_payload.limit_value, 1);
+  assert.deepEqual(entitlement.migration_insert_payload.config, { enabled: true });
+  assert.match(entitlement.existing_key_behavior, /remain unchanged/i);
+  assert.equal(entitlement.execution_allowed, false);
+  assert.match(entitlement.insert_semantics, /WHERE NOT EXISTS/i);
+  assert.equal(entitlement.migration_source_exact_default_for_selected_keys.length, 3);
+
+  const badge = review.source_seed_targets["public.badges"];
+  assert.match(badge.insert_semantics, /DO NOTHING/i);
+  assert.equal(badge.approved_source_definitions.length, 6);
+  assert.match(badge.existing_key_behavior, /remain unchanged/i);
+  assert.match(badge.dependency_notes.join(" "), /ON DELETE RESTRICT/i);
+  assert.equal(badge.execution_allowed, false);
+
+  const referral = review.source_seed_targets["private.referral_program_settings"];
+  assert.match(referral.insert_semantics, /DO NOTHING/i);
+  assert.deepEqual(referral.owner_enumerated_defaults, { is_active: true, base_reward_amount: 5, updated_by: null });
+  assert.match(referral.existing_key_behavior, /remain unchanged/i);
+  assert.match(referral.approval_boundary, /milestone_tiers/i);
+  assert.equal(referral.execution_allowed, false);
+
+  assert.match(entitlementSettingsMigration, /WHERE NOT EXISTS\s*\(SELECT 1 FROM public\.plan_entitlements/i);
+  assert.match(badgeSeedMigration, /ON CONFLICT\s*\(code\)\s*DO NOTHING/i);
+  assert.match(referralSettingsMigration, /ON CONFLICT\s*\(id\)\s*DO NOTHING/i);
+  assert.match(referralPromoMigration, /ADD COLUMN IF NOT EXISTS milestone_tiers jsonb NOT NULL DEFAULT/i);
+});

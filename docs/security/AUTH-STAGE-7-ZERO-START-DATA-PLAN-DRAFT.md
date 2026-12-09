@@ -859,3 +859,20 @@ This is a repository-only static review of the source migrations, the current UI
 The current direct Auth selectors are identity-closure predicates, not row-level test classifiers. For `currency_adjustment_logs`, `admin_id IS NOT NULL` is especially broad because the column is declared NOT NULL. All three direct selectors remain `RETENTION_REVIEW_REQUIRED`; exact row keys, positive test provenance, retention evidence, child coverage and execution-window counts are still absent. The separately excluded `public.audit_logs` remains under its existing review and was not changed by this owner decision.
 
 **Gate result:** source/consumer review is complete; legal/financial/incident retention authority, positive per-row demo/test provenance and exact execution-window selectors are not. No row is approved for deletion at this point. No SQL was generated, no selector was run, and no Production or staging resource changed.
+
+
+### 3.2P — Source-seed collision semantics and exact migration payloads (9 December 2026)
+
+A static review of the selected seed migrations is recorded in [AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json](AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json). This review did not read Production/staging key presence, row values, counts, secrets or payment settings. It adds a technical gate; it does not authorize seed writes.
+
+**Important:** the existing migration statements are *insert-if-absent*, not reconciliation/upsert logic. If a key already exists, the statement does not refresh it to the source default. Therefore, a matching key must never be assumed to contain the approved default, and a rerun of the old migration cannot guarantee a fresh-source state.
+
+| Table | Exact source behavior | Consequence for zero-start |
+|---|---|---|
+| `public.plan_entitlements` | The three owner-selected pairs are inserted with `limit_value=1` and `config={"enabled":true}` only where the same `plan_code, capability` pair does not exist. | If any of the three pairs already exists, stop. Do not preserve its current values as the new seed and do not alter the other 29 HOLD pairs. Any exact-key replacement needs a separate operation approval. |
+| `public.badges` | Six migration definitions are inserted by stable `code` with `ON CONFLICT (code) DO NOTHING`. Source definitions include name, slug, description, emoji, category, rarity, status, award_type and rule_config. | A code collision leaves every existing definition field unchanged. Stop on collision; before any separately approved replace/reseed, resolve `user_badges.badge_id ON DELETE RESTRICT` and `badge_audit_logs.badge_id ON DELETE SET NULL` plus retention. |
+| `private.referral_program_settings` | The singleton `id=true` is inserted with `ON CONFLICT (id) DO NOTHING`. | An existing row is left intact, including any mutable event/reward/milestone/promo fields and `updated_by`. Stop on conflict; replacement requires a separately approved source-default operation. |
+
+For the referral singleton, the owner decision explicitly enumerates `is_active=true`, `base_reward_amount=5`, and `updated_by=NULL`. The migration also defines schema defaults for other columns; in particular, the later migration defines `milestone_tiers` and default promo text/flags. An `INSERT (id) VALUES (true)` automatically applies those schema defaults when creating a new row. Those additional generated defaults are documented in the evidence artifact but are not silently expanded into a Production operation; their acceptance must be confirmed before any such operation. Do not copy the current live singleton values.
+
+**Gate:** exact live key presence/conflicts were not queried, so all three seed targets remain non-executable. No SQL was generated. For an approved future operation, first produce an exact conflict manifest without selecting any secret-bearing or out-of-scope payment settings, then obtain operation-specific approval before replacing any existing key. Keep the other 29 entitlement pairs, custom badges and all excluded platform/payment/chat configuration on their current HOLD/PROTECTED boundaries.

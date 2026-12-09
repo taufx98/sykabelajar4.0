@@ -136,7 +136,33 @@
             "capability": "twibbon_canvas"
           }
         ],
-        "live_table_rows_from_prior_readonly_snapshot": 32
+        "live_table_rows_from_prior_readonly_snapshot": 32,
+        "source_seed_payload": [
+          {
+            "plan_code": "PREMIUM",
+            "capability": "essay_ai_assessment",
+            "limit_value": 1,
+            "config": {
+              "enabled": true
+            }
+          },
+          {
+            "plan_code": "PRO",
+            "capability": "twibbon_canvas",
+            "limit_value": 1,
+            "config": {
+              "enabled": true
+            }
+          },
+          {
+            "plan_code": "PREMIUM",
+            "capability": "twibbon_canvas",
+            "limit_value": 1,
+            "config": {
+              "enabled": true
+            }
+          }
+        ]
       },
       "classification": "PARTIAL_SOURCE_SEED_ONLY",
       "next_action": "HOLD all other rows; the three composite keys are source-managed candidates for recreation from migration, not approval to copy live payloads. Reconcile the remaining live keys individually before any keep/reseed plan.",
@@ -161,6 +187,11 @@
           }
         ],
         "remaining_rows": "The other 29 previously inventoried pairs remain HOLD until separately source-mapped; do not copy legacy limits or JSON configuration.",
+        "execution_allowed": false
+      },
+      "seed_conflict_semantics": {
+        "existing_key_behavior": "If the composite key already exists, the INSERT skips it. Existing limit_value and config remain unchanged; no upsert or reset occurs.",
+        "conflict_action": "Stop on an existing approved composite key. Do not treat the existing row as the approved seed and do not silently keep its mutable values. A separately approved exact-key replacement must explicitly use the migration payload and preserve the other 29 HOLD pairs.",
         "execution_allowed": false
       }
     },
@@ -192,7 +223,105 @@
           "COMMUNITY_CONTRIBUTOR",
           "EVENT_SPECIAL"
         ],
-        "old_auth_actor_column": "created_by"
+        "old_auth_actor_column": "created_by",
+        "source_seed_definitions": [
+          {
+            "code": "COMPETITION_MASTER",
+            "name": "Competition Master",
+            "slug": "competition-master",
+            "description": "Menang minimal 5 kompetisi.",
+            "icon_emoji": "🏆",
+            "category": "Kompetisi",
+            "rarity": "Epic",
+            "status": "ACTIVE",
+            "award_type": "AUTOMATIC",
+            "rule_config": {
+              "conditions": [
+                {
+                  "field": "competition_wins",
+                  "operator": ">=",
+                  "value": 5
+                }
+              ]
+            }
+          },
+          {
+            "code": "SEVEN_DAY_STREAK",
+            "name": "7 Day Streak",
+            "slug": "7-day-streak",
+            "description": "Check-in harian selama minimal 7 hari berturut-turut.",
+            "icon_emoji": "🔥",
+            "category": "Aktivitas",
+            "rarity": "Uncommon",
+            "status": "ACTIVE",
+            "award_type": "AUTOMATIC",
+            "rule_config": {
+              "conditions": [
+                {
+                  "field": "daily_checkin_streak",
+                  "operator": ">=",
+                  "value": 7
+                }
+              ]
+            }
+          },
+          {
+            "code": "PREMIUM_MEMBER",
+            "name": "Premium Member",
+            "slug": "premium-member",
+            "description": "Badge khusus untuk anggota Premium.",
+            "icon_emoji": "💎",
+            "category": "Membership",
+            "rarity": "Rare",
+            "status": "ACTIVE",
+            "award_type": "MANUAL",
+            "rule_config": {
+              "conditions": []
+            }
+          },
+          {
+            "code": "CERTIFIED_STUDENT",
+            "name": "Certified Student",
+            "slug": "certified-student",
+            "description": "Menyelesaikan pembelajaran atau program yang ditentukan.",
+            "icon_emoji": "🎓",
+            "category": "Pembelajaran",
+            "rarity": "Rare",
+            "status": "DRAFT",
+            "award_type": "MANUAL",
+            "rule_config": {
+              "conditions": []
+            }
+          },
+          {
+            "code": "COMMUNITY_CONTRIBUTOR",
+            "name": "Community Contributor",
+            "slug": "community-contributor",
+            "description": "Kontribusi aktif yang diakui komunitas.",
+            "icon_emoji": "👥",
+            "category": "Komunitas",
+            "rarity": "Uncommon",
+            "status": "DRAFT",
+            "award_type": "MANUAL",
+            "rule_config": {
+              "conditions": []
+            }
+          },
+          {
+            "code": "EVENT_SPECIAL",
+            "name": "Event Special",
+            "slug": "event-special",
+            "description": "Badge khusus untuk event tertentu.",
+            "icon_emoji": "⭐",
+            "category": "Khusus",
+            "rarity": "Legendary",
+            "status": "DRAFT",
+            "award_type": "EVENT",
+            "rule_config": {
+              "conditions": []
+            }
+          }
+        ]
       },
       "classification": "PARTIAL_SOURCE_SEED_RECREATE_CANDIDATE_OWNER_REVIEW",
       "next_action": "HOLD custom/extra badge rows; the six source keys may be recreated only after product-owner approval. Do not preserve live creator UUIDs or copy live badge payloads.",
@@ -211,6 +340,11 @@
           "EVENT_SPECIAL"
         ],
         "exclusions": "Do not copy live descriptions/rules/status, custom badges, creator UUIDs or user_badges assignments.",
+        "execution_allowed": false
+      },
+      "seed_conflict_semantics": {
+        "existing_key_behavior": "An existing code collision is skipped and its name, slug, description, icon, category, rarity, status, award_type and rule_config remain unchanged.",
+        "conflict_action": "Stop on an existing code collision. Do not claim the current row matches the source just because its code matches. A separately approved replace/reseed operation must reconcile user_badges and badge_audit_logs retention/FK effects first.",
         "execution_allowed": false
       }
     },
@@ -240,7 +374,8 @@
           "promo_badge",
           "promo_cta",
           "updated_by"
-        ]
+        ],
+        "insert_semantics": "INSERT (id) VALUES (true) ON CONFLICT (id) DO NOTHING."
       },
       "classification": "MUTABLE_OWNER_MANAGED_CONFIGURATION_HOLD",
       "next_action": "HOLD; the migration proves only a singleton row exists as a schema seed, not the correct current program settings. Resolve product-owner intent before retaining or recreating.",
@@ -259,6 +394,12 @@
           "updated_by": null
         },
         "exclusions": "Do not carry forward mutable legacy reward amounts, event dates/names, milestone tiers, promo content or updated_by actor UUID.",
+        "execution_allowed": false,
+        "additional_schema_defaults_review_required": true
+      },
+      "seed_conflict_semantics": {
+        "existing_key_behavior": "An existing id=true singleton is skipped and all current mutable reward/event/milestone/promo fields and updated_by remain unchanged.",
+        "conflict_action": "Stop if id=true exists. Do not reuse the row payload. Any replacement must be a separately approved operation that explicitly specifies which source-defined schema defaults are accepted; do not carry existing mutable values or updated_by.",
         "execution_allowed": false
       }
     }
@@ -546,5 +687,11 @@
       "parent_mutation_allowed": false
     }
   ],
-  "owner_decision_record": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json"
+  "owner_decision_record": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json",
+  "seed_conflict_semantics": {
+    "artifact": "docs/security/AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json",
+    "review_date": "2026-12-09",
+    "status": "STATIC_SEED_SOURCE_REVIEW_COMPLETE_EXISTING_KEY_CONFLICTS_REQUIRE_SEPARATE_APPROVAL",
+    "rule": "The repository migrations insert source defaults only when a key is absent. A matching existing key is a hard stop, not proof that its current values are approved. Never migrate or silently retain its payload."
+  }
 }
