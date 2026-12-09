@@ -731,6 +731,25 @@ Important operation distinction: these are **effects of deleting the parent**, n
 
 No parent row is selected, counted, copied, retained or modified by this ledger. All seven parent dispositions remain PROTECTED or HOLD. The zero-start manifest remains incomplete; no SQL or Production execution is authorized.
 
+### 3.2N — Owner zero-start classification decision (9 December 2026)
+
+The owner has now confirmed three classification choices. The machine-readable record is [AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json](AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json). This records intent only; it does not complete the exact row-level manifest and is not permission to run SQL or mutate Production.
+
+**Audit — clear conditionally.** Clear only legacy/demo/test rows from `public.currency_adjustment_logs`, `public.badge_audit_logs` and `public.system_error_events`, and only after each table's financial/audit/incident retention requirements and FK/trigger dependencies are checked. Do not delete legitimate financial adjustments or retained incidents merely because they are old. `public.audit_logs` was not part of this decision and remains on its existing retention-review path. Table schemas and audit mechanisms stay intact; no table-wide TRUNCATE/DELETE is permitted.
+
+**Configuration and source seeds — recommended treatment accepted.**
+
+| Table | Owner classification | Exact scope |
+|---|---|---|
+| `public.platform_settings` | Preserve schema; rebuild only exact settings required by the new site after key review | No legacy values are approved for copying. No exact key/value pair is approved here; payment/chat settings remain outside Better Auth. |
+| `public.plan_entitlements` | Recreate source defaults only | Three pairs only: `PREMIUM/essay_ai_assessment`, `PRO/twibbon_canvas`, `PREMIUM/twibbon_canvas`. The other 29 previously inventoried pairs remain HOLD. |
+| `public.badges` | Recreate six source-managed definitions | `COMPETITION_MASTER`, `SEVEN_DAY_STREAK`, `PREMIUM_MEMBER`, `CERTIFIED_STUDENT`, `COMMUNITY_CONTRIBUTOR`, `EVENT_SPECIAL`; do not copy old descriptions, custom rows or creator UUIDs. |
+| `private.referral_program_settings` | Recreate the source singleton from migration defaults only | `id=true`, `is_active=true`, `base_reward_amount=5`, `updated_by=NULL`; no old reward/event/milestone/promo values. |
+
+**Catalog and content — recreate for the new site, from scratch.** The owner selected new-site recreation for `public.schools`, `public.academic_seasons`, `public.commerce_products` and `public.daily_tasks`. No legacy row IDs or content payloads are to be reused. The exact school list, season dates, product definitions/prices and task schedules/rewards have not been supplied, so no content seed or data operation is generated here. Commerce products and Admin-authored daily tasks remain separate content workstreams, outside the Better Auth implementation.
+
+The selected owner decisions are reflected in the table disposition manifest, source-seed reconciliation and external-parent ledger. Existing HOLD/PROTECTED dispositions remain where exact retention, key, content, FK or row-level work is still required. All 125 table entries remain `execution_allowed=false`; SQL generation, selector execution and Production execution remain disabled. This does not alter the official Stage 7 count of 18/27 (66.7%): the remaining checklist item still requires exact row identities, retention/source manifests, execution-window preflight and separate approval of each exact Production operation.
+
 ## 4. User-linked and demo/test data to clear
 
 After the preservation allowlist is approved, the reset target is all remaining legacy/demo/user-linked application data in `public` and `private`, including (not limited to):

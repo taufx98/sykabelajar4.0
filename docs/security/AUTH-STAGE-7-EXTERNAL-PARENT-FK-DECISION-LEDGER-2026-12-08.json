@@ -7,7 +7,8 @@
   "scope": {
     "purpose": "Enumerate FK edges from the 100-table Auth-linked row-selector closure to seven outside-closure parent tables.",
     "semantics": "Selecting/deleting a child row does not authorize mutation of an external parent row. ON DELETE actions describe the effect only if the referenced parent row is deleted. Deleting a referencing child row has no effect on its parent and does not require a parent mutation. Parent deletion remains unauthorized here.",
-    "data_boundary": "Schema/constraint/PK column names and column nullability only. No row values, counts, user identifiers, payment payloads or configuration values."
+    "data_boundary": "Schema/constraint/PK column names and column nullability only. No row values, counts, user identifiers, payment payloads or configuration values.",
+    "owner_decision_boundary": "Four external reference/content parents now have an owner direction to recreate fresh new-site content; this does not authorize old-parent deletion, parent selection, child cascade, row import or any Production operation. Existing protected/HOLD FK dispositions are retained until a separate row/content manifest is approved."
   },
   "sources": {
     "selector_dag": "docs/security/AUTH-STAGE-7-SELECTOR-DAG-DRAFT.json",
@@ -80,7 +81,14 @@
       },
       "owner_data_decision_required": true,
       "child_row_cleanup_requires_parent_delete": false,
-      "parent_row_affected_by_child_delete": false
+      "parent_row_affected_by_child_delete": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_SEASON_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "New-site season name and start/end dates; old season rows are not a seed.",
+        "execution_allowed": false
+      }
     },
     {
       "parent_table": "public.achievements",
@@ -204,7 +212,15 @@
       },
       "owner_data_decision_required": true,
       "child_row_cleanup_requires_parent_delete": false,
-      "parent_row_affected_by_child_delete": false
+      "parent_row_affected_by_child_delete": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_PRODUCT_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate commerce/content workstream, outside Better Auth implementation.",
+        "required_input": "New product definitions, prices, activation rules and any required benefits.",
+        "execution_allowed": false
+      }
     },
     {
       "parent_table": "public.daily_checkin_events",
@@ -299,7 +315,15 @@
       },
       "owner_data_decision_required": true,
       "child_row_cleanup_requires_parent_delete": false,
-      "parent_row_affected_by_child_delete": false
+      "parent_row_affected_by_child_delete": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_TASK_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate Admin-authored content workstream, outside Better Auth implementation.",
+        "required_input": "New task definitions, schedules and reward values.",
+        "execution_allowed": false
+      }
     },
     {
       "parent_table": "public.organizer_payment_methods",
@@ -482,7 +506,14 @@
       },
       "owner_data_decision_required": true,
       "child_row_cleanup_requires_parent_delete": false,
-      "parent_row_affected_by_child_delete": false
+      "parent_row_affected_by_child_delete": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_REFERENCE_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "A separately reviewed new-site school/reference list.",
+        "execution_allowed": false
+      }
     }
   ],
   "edges": [
@@ -907,5 +938,7 @@
     "method": "Static migration-seed and application consumer/write-path review; no live rows, row counts, payment payloads or secrets read.",
     "artifact": "docs/security/AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json",
     "owner_decisions_complete": false
-  }
+  },
+  "owner_decision_record": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json",
+  "owner_decision_date": "2026-12-09"
 }

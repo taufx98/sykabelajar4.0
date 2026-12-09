@@ -426,7 +426,18 @@
       "disposition": "clear_after_retention_review_candidate",
       "action": "candidate_clear_after_retention_and_exact_manifest_approval",
       "row_scope": "legacy/demo/test error rows only after retention review and exact execution-window selectors",
-      "reason": "Historical error records. The live Auth actor FK uses SET NULL; retention/dependency review is required before clearing rows."
+      "reason": "Historical error records. The live Auth actor FK uses SET NULL; retention/dependency review is required before clearing rows.",
+      "owner_decision": {
+        "decision_group": "audit",
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only legacy/demo/test error events; retain operational incidents still subject to incident or audit retention.",
+        "preconditions": [
+          "Confirm incident/audit retention requirements.",
+          "Review actor-FK and trigger effects.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.shop_user_vouchers",
@@ -748,7 +759,18 @@
       "disposition": "hold_financial_audit_retention_review",
       "action": "no_change_until_retention_review",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Financial/admin adjustment audit history includes a NO ACTION Auth FK; review retention and exact row scope before it can be cleared."
+      "reason": "Financial/admin adjustment audit history includes a NO ACTION Auth FK; review retention and exact row scope before it can be cleared.",
+      "owner_decision": {
+        "decision_group": "audit",
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only rows proven to be legacy/demo/test adjustment records; never legitimate financial adjustments solely because they are old.",
+        "preconditions": [
+          "Confirm legal, financial and operational retention requirements.",
+          "Review NO ACTION profile dependency and exact execution-window selector.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.commerce_product_wishlist",
@@ -808,7 +830,18 @@
       "disposition": "hold_audit_retention_review",
       "action": "no_change_until_retention_review",
       "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Badge audit history is retained on SET NULL side-effects; determine retention requirements before clearing legacy actor/subject records."
+      "reason": "Badge audit history is retained on SET NULL side-effects; determine retention requirements before clearing legacy actor/subject records.",
+      "owner_decision": {
+        "decision_group": "audit",
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only rows proven to be legacy/demo/test badge audit records; preserve any record subject to retention.",
+        "preconditions": [
+          "Confirm audit-retention requirements.",
+          "Review SET NULL dependencies and exact execution-window selector.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.profiles",
@@ -1226,7 +1259,22 @@
         ]
       },
       "source": "supabase/migrations/20260908_badge_management.sql",
-      "reason": "Recreate only six migration-managed definitions. Do not preserve live row payloads or legacy creator UUIDs."
+      "reason": "Recreate only six migration-managed definitions. Do not preserve live row payloads or legacy creator UUIDs.",
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_SIX_MIGRATION_SOURCE_DEFINITIONS_ONLY",
+        "source": "supabase/migrations/20260908_badge_management.sql",
+        "approved_source_codes": [
+          "COMPETITION_MASTER",
+          "SEVEN_DAY_STREAK",
+          "PREMIUM_MEMBER",
+          "CERTIFIED_STUDENT",
+          "COMMUNITY_CONTRIBUTOR",
+          "EVENT_SPECIAL"
+        ],
+        "exclusions": "Do not copy live descriptions/rules/status, custom badges, creator UUIDs or user_badges assignments.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.audit_logs",
@@ -1277,7 +1325,22 @@
         "id": true
       },
       "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
-      "reason": "Recreate only the id=true singleton from migration defaults; do not copy existing event/reward/promo settings or legacy updated_by."
+      "reason": "Recreate only the id=true singleton from migration defaults; do not copy existing event/reward/promo settings or legacy updated_by.",
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_SINGLETON_FROM_MIGRATION_DEFAULTS_ONLY",
+        "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+        "approved_source_key": {
+          "id": true
+        },
+        "approved_defaults": {
+          "is_active": true,
+          "base_reward_amount": 5,
+          "updated_by": null
+        },
+        "exclusions": "Do not carry forward mutable legacy reward amounts, event dates/names, milestone tiers, promo content or updated_by actor UUID.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.academic_seasons",
@@ -1288,7 +1351,14 @@
       "source_disposition_excerpt": "**HOLD / new-site reference data**",
       "disposition": "hold_new_site_reference_data",
       "action": "no_change_until_new_site_season_is_approved",
-      "reason": "Time-bound reference data; do not copy old season rows. A fresh new-site season is a separate content decision."
+      "reason": "Time-bound reference data; do not copy old season rows. A fresh new-site season is a separate content decision.",
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_SEASON_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "New-site season name and start/end dates; old season rows are not a seed.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.achievements",
@@ -1321,7 +1391,15 @@
       "source_disposition_excerpt": "**HOLD / shop catalog**",
       "disposition": "hold_commerce_catalog",
       "action": "no_change_until_separate_catalog_review",
-      "reason": "Admin-managed catalog and pricing are outside Better Auth; do not copy live product/pricing rows."
+      "reason": "Admin-managed catalog and pricing are outside Better Auth; do not copy live product/pricing rows.",
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_PRODUCT_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate commerce/content workstream, outside Better Auth implementation.",
+        "required_input": "New product definitions, prices, activation rules and any required benefits.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.commerce_product_benefits",
@@ -1365,7 +1443,15 @@
       "source_disposition_excerpt": "**HOLD / Admin-authored task catalog**",
       "disposition": "hold_admin_authored_catalog",
       "action": "no_change_until_separate_catalog_review",
-      "reason": "Admin-authored task content has no canonical seed; do not copy demo tasks."
+      "reason": "Admin-authored task content has no canonical seed; do not copy demo tasks.",
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_TASK_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate Admin-authored content workstream, outside Better Auth implementation.",
+        "required_input": "New task definitions, schedules and reward values.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.feature_flags",
@@ -1464,7 +1550,28 @@
       "source_disposition_excerpt": "**PARTIAL RESEED / remaining rows HOLD**",
       "disposition": "partial_source_seed_other_rows_hold",
       "action": "reseed_three_source_pairs_only_after_approval",
-      "reason": "Only PREMIUM/essay_ai_assessment, PRO/twibbon_canvas, PREMIUM/twibbon_canvas are migration-backed. Other 29 rows remain HOLD; do not copy live limits/config."
+      "reason": "Only PREMIUM/essay_ai_assessment, PRO/twibbon_canvas, PREMIUM/twibbon_canvas are migration-backed. Other 29 rows remain HOLD; do not copy live limits/config.",
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_ONLY_THREE_MIGRATION_SOURCE_PAIRS",
+        "source": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+        "approved_source_keys": [
+          {
+            "plan_code": "PREMIUM",
+            "capability": "essay_ai_assessment"
+          },
+          {
+            "plan_code": "PRO",
+            "capability": "twibbon_canvas"
+          },
+          {
+            "plan_code": "PREMIUM",
+            "capability": "twibbon_canvas"
+          }
+        ],
+        "remaining_rows": "The other 29 previously inventoried pairs remain HOLD until separately source-mapped; do not copy legacy limits or JSON configuration.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.platform_settings",
@@ -1475,7 +1582,14 @@
       "source_disposition_excerpt": "**HOLD / exact-key review**",
       "disposition": "hold_exact_key_classification",
       "action": "no_change_until_key_manifest_is_reviewed",
-      "reason": "Mixed mutable platform values; only exact source-backed keys may be recreated after review. Do not copy sample-looking values."
+      "reason": "Mixed mutable platform values; only exact source-backed keys may be recreated after review. Do not copy sample-looking values.",
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "PRESERVE_SCHEMA_REBUILD_ONLY_EXACT_NEW_SITE_KEYS_AFTER_KEY_REVIEW",
+        "old_values_reusable": false,
+        "next_step": "Keep exact-key classification HOLD. Recreate only keys proven necessary for the new site; no exact platform_settings key/value payload is approved by this decision. Payment and chat configuration remain outside this Better Auth scope.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.roles",
@@ -1497,7 +1611,14 @@
       "source_disposition_excerpt": "**HOLD / reference catalog**",
       "disposition": "hold_new_site_reference_catalog",
       "action": "no_change_until_new_site_catalog_is_approved",
-      "reason": "Reference catalog with no source-controlled seed; live snapshot was empty. Populate only through a new-site approved catalog."
+      "reason": "Reference catalog with no source-controlled seed; live snapshot was empty. Populate only through a new-site approved catalog.",
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_REFERENCE_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "A separately reviewed new-site school/reference list.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.shop_promo_banner_events",
@@ -1536,5 +1657,8 @@
   "generated_by": "repository-only table-list and source-classification draft; no row-level query and no SQL generation",
   "row_level_manifest_complete": false,
   "unresolved_rows": "A table-level disposition is not an exact row/key manifest. HOLD/PROTECTED rows are intentionally actionless; clear candidates still require row-scope, retention, trigger/FK and exact owner-operation review.",
-  "final_manifest_note": "This file is a 125-table disposition draft, not an exact row/key manifest, not an executable SQL plan, and not authorization to clear any rows. Any table marked clear is a candidate only; its exact row scope, retention, triggers, FK side-effects, freeze conditions and owner approval remain required."
+  "final_manifest_note": "This file is a 125-table disposition draft, not an exact row/key manifest, not an executable SQL plan, and not authorization to clear any rows. Any table marked clear is a candidate only; its exact row scope, retention, triggers, FK side-effects, freeze conditions and owner approval remain required. Owner classifications for the selected audit, configuration/seed and new-site catalog tables are recorded in docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json. The existing HOLD/PROTECTED dispositions, owner_approval_required flags, non-executable selectors, incomplete row-level manifest and Production NO-GO boundary remain in force.",
+  "owner_decision_record": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json",
+  "owner_decision_date": "2026-12-09",
+  "owner_decision_scope": "Selected table classifications recorded; row-level manifest and execution authorization remain incomplete."
 }
