@@ -90,6 +90,27 @@ const referralPromoMigration = readFileSync(
 const paymentSettingsMigration = readFileSync(
   new URL("../../../supabase/migrations/20261029090000_unified_payment_gateway_settings.sql", import.meta.url), "utf8"
 );
+const academicSeasonConsumerMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261021124911_fix_linear_exam_completion_status_enum.sql", import.meta.url), "utf8"
+);
+const commerceProductAdminMigration = readFileSync(
+  new URL("../../../supabase/migrations/20260901_admin_core_backend_consolidation.sql", import.meta.url), "utf8"
+);
+const schoolResultMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261031163648_stage_3_competition_results_publication.sql", import.meta.url), "utf8"
+);
+const schoolPrivacyMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261102061000_competition_result_badge_collection_privacy.sql", import.meta.url), "utf8"
+);
+const dailyTaskAdminPage = readFileSync(
+  new URL("../../../src/pages/AdminDailyTaskPage.tsx", import.meta.url), "utf8"
+);
+const dailyTaskService = readFileSync(
+  new URL("../../../src/services/daily-task.service.ts", import.meta.url), "utf8"
+);
+const runtimeService = readFileSync(
+  new URL("../../../src/services/runtime.service.ts", import.meta.url), "utf8"
+);
 
 const organizerMembershipResetDraft = readFileSync(
   new URL("../../../docs/security/AUTH-ORGANIZER-MEMBERSHIP-ZERO-START-DRAFT.sql", import.meta.url),
@@ -1050,6 +1071,8 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.equal(plan.counts.protected_or_out_of_scope_tables, 4);
   assert.equal(plan.counts.approved_preserve_tables, 0);
   assert.equal(plan.counts.approved_recreate_tables, 0);
+  assert.equal(plan.counts.external_parent_source_reviewed_tables, 7);
+  assert.equal(plan.counts.tables_without_source_insert_found_in_reviewed_search, 12);
 
   const platform = plan.source_managed_candidates.find(entry => entry.table === "public.platform_settings");
   for (const key of ["admin_banks", "whatsapp_number", "chat_enabled", "chat_type"]) {
@@ -1101,13 +1124,54 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   }
 
   assert.deepEqual(plan.no_source_seed_identified_in_reviewed_search.sort(), [
+    "public.academic_seasons",
+    "public.achievements",
+    "public.commerce_products",
+    "public.daily_checkin_events",
+    "public.daily_tasks",
     "public.feature_flags",
     "public.global_settings",
     "public.notification_settings",
     "public.organizer_payment_field_settings",
     "public.plan_catalog",
     "public.roles",
+    "public.schools",
   ].sort());
+
+  const externalReviews = new Map(plan.external_parent_source_reviews.map(entry => [entry.table, entry]));
+  assert.equal(externalReviews.size, 7);
+  for (const table of [
+    "public.schools", "public.academic_seasons", "public.achievements",
+    "public.commerce_products", "public.daily_checkin_events", "public.daily_tasks",
+  ]) {
+    assert.equal(externalReviews.get(table).source_seed_found, false, table);
+    assert.equal(externalReviews.get(table).owner_decision_required, true, table);
+    assert.equal(externalReviews.get(table).parent_mutation_allowed, false, table);
+  }
+  assert.equal(externalReviews.get("public.schools").evidence.fk_edges, 5);
+  assert.match(schoolResultMigration, /LEFT JOIN public\.schools s ON s\.id = p\.school_id/i);
+  assert.match(schoolPrivacyMigration, /FROM public\.schools s WHERE s\.id = v_participant\.school_id/i);
+
+  assert.equal(externalReviews.get("public.academic_seasons").evidence.fk_edges, 1);
+  assert.match(academicSeasonConsumerMigration, /from public\.academic_seasons s[\s\S]*where s\.is_active = true[\s\S]*order by s\.start_at desc/i);
+  assert.match(academicSeasonConsumerMigration, /insert into public\.xp_ledger\s*\(user_id, season_id/i);
+
+  assert.equal(externalReviews.get("public.achievements").classification, "HOLD_SOURCE_CONSUMER_UNRESOLVED");
+  assert.equal(externalReviews.get("public.achievements").evidence.fk_edges, 1);
+
+  assert.equal(externalReviews.get("public.commerce_products").evidence.fk_edges, 3);
+  assert.match(commerceProductAdminMigration, /create or replace function public\.admin_save_product[\s\S]*private\.current_user_is_admin\(\)[\s\S]*insert into public\.commerce_products/i);
+  assert.match(runtimeService, /from\('commerce_products'\)\.select\('[^']+'\)\.eq\('is_active',\s*true\)/i);
+
+  assert.equal(externalReviews.get("public.daily_checkin_events").evidence.fk_edges, 1);
+  assert.match(dailyTaskAdminPage, /from\('daily_checkin_events'\)\.update\(payload\)[\s\S]*from\('daily_checkin_events'\)\.insert\(payload\)/);
+  assert.match(entitlementSettingsMigration, /create table if not exists public\.daily_checkin_events/i);
+  assert.equal(externalReviews.get("public.daily_tasks").evidence.fk_edges, 1);
+  assert.match(dailyTaskAdminPage, /from\('daily_tasks'\)\.update\(payload\)[\s\S]*from\('daily_tasks'\)\.insert\(payload\)/);
+  assert.match(dailyTaskService, /from\('daily_tasks'\)\.select\('\*'\)\.eq\('is_active', true\)/);
+  assert.equal(externalReviews.get("public.organizer_payment_methods").source_seed_found, true);
+  assert.equal(externalReviews.get("public.organizer_payment_methods").classification, "PROTECTED_PAYMENT_FEATURE_NO_TOUCH");
+  assert.equal(externalReviews.get("public.organizer_payment_methods").parent_mutation_allowed, false);
   assert.equal(plan.guardrails.live_row_data_read, false);
   assert.equal(plan.guardrails.payment_values_or_secret_config_read, false);
   assert.equal(plan.guardrails.delete_sql_generated, false);
@@ -1315,6 +1379,9 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
   assert.equal(ledger.counts.set_null_on_not_null_edges, 0);
   assert.equal(ledger.counts.parent_rows_authorized_for_selection, 0);
   assert.equal(ledger.counts.parent_mutations_authorized, 0);
+  assert.equal(ledger.counts.parent_mutations_required_to_clear_child_rows, 0);
+  assert.equal(ledger.counts.child_fk_edges_without_parent_delete_requirement, 15);
+  assert.equal(ledger.source_review.completed_on, "2026-12-09");
 
   const dagEdges = new Map(selectorDagDraft.external_parent_review_edges.map(edge => [edge.constraint, edge]));
   const manifestByTable = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
@@ -1333,6 +1400,9 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
     assert.equal(edge.parent_action, dagEdge.on_delete, edge.constraint);
     assert.equal(edge.parent_selection_allowed, false, edge.constraint);
     assert.equal(edge.parent_mutation_allowed, false, edge.constraint);
+    assert.equal(edge.on_delete_applies_when, "REFERENCED_PARENT_ROW_IS_DELETED", edge.constraint);
+    assert.equal(edge.child_row_delete_effect_on_parent, "NO_EFFECT", edge.constraint);
+    assert.equal(edge.child_row_delete_requires_parent_mutation, false, edge.constraint);
     assert.equal(edge.selection_note.includes("does not propagate child selection"), true, edge.constraint);
     assert.ok(edge.child_fk_columns.every(column => typeof column.nullable === "boolean"), edge.constraint);
     assert.equal(edge.child_table.startsWith("public.") || edge.child_table.startsWith("private."), true);
@@ -1353,6 +1423,9 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
     assert.equal(group.parent_selection_allowed, false, group.parent_table);
     assert.equal(group.owner_decision_required, true, group.parent_table);
     assert.ok(group.child_dependencies.length > 0, group.parent_table);
+    assert.equal(group.child_row_cleanup_requires_parent_delete, false, group.parent_table);
+    assert.equal(group.parent_row_affected_by_child_delete, false, group.parent_table);
+    assert.ok(group.source_review_status, group.parent_table);
   }
   assert.equal(ledger.guardrails.row_payloads_read, false);
   assert.equal(ledger.guardrails.row_count_values_extracted, false);

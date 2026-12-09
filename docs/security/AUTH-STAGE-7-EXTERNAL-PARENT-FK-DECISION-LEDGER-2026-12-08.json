@@ -6,7 +6,7 @@
   "status": "DRAFT_EXTERNAL_PARENT_KEEP_HOLD_REVIEW_REQUIRED",
   "scope": {
     "purpose": "Enumerate FK edges from the 100-table Auth-linked row-selector closure to seven outside-closure parent tables.",
-    "semantics": "Selecting/deleting a child row does not authorize mutation of an external parent row. Parent delete action metadata describes only the effect if the parent were deleted, which is not authorized here.",
+    "semantics": "Selecting/deleting a child row does not authorize mutation of an external parent row. ON DELETE actions describe the effect only if the referenced parent row is deleted. Deleting a referencing child row has no effect on its parent and does not require a parent mutation. Parent deletion remains unauthorized here.",
     "data_boundary": "Schema/constraint/PK column names and column nullability only. No row values, counts, user identifiers, payment payloads or configuration values."
   },
   "sources": {
@@ -31,7 +31,9 @@
     "unresolved_nullability_columns": 0,
     "set_null_on_not_null_edges": 0,
     "parent_rows_authorized_for_selection": 0,
-    "parent_mutations_authorized": 0
+    "parent_mutations_authorized": 0,
+    "parent_mutations_required_to_clear_child_rows": 0,
+    "child_fk_edges_without_parent_delete_requirement": 15
   },
   "grouped_parent_decisions": [
     {
@@ -61,7 +63,24 @@
       ],
       "delete_action_counts": {
         "SET NULL": 1
-      }
+      },
+      "source_review_status": "HOLD_NEW_SITE_REFERENCE_DATA",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20261021124911_fix_linear_exam_completion_status_enum.sql"
+        ],
+        "consumer_summary": "Automatic competition XP selects the latest active academic season and uses it to attribute XP ledger rows.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "SET NULL": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.achievements",
@@ -90,7 +109,22 @@
       ],
       "delete_action_counts": {
         "RESTRICT": 1
-      }
+      },
+      "source_review_status": "HOLD_SOURCE_CONSUMER_UNRESOLVED",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [],
+        "consumer_summary": "No canonical migration seed or direct application read/write path was established in this targeted review; the pinned FK inventory shows user_achievements.achievement_id as the known child reference.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "RESTRICT": 1
+        },
+        "child_fk_columns_nullable": 0
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.commerce_products",
@@ -151,7 +185,26 @@
       "delete_action_counts": {
         "CASCADE": 2,
         "SET NULL": 1
-      }
+      },
+      "source_review_status": "HOLD_COMMERCE_CATALOG",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20260901_admin_core_backend_consolidation.sql",
+          "src/services/runtime.service.ts"
+        ],
+        "consumer_summary": "Product rows are created/updated through the Admin-gated admin_save_product RPC and active catalog rows are read by the runtime print/shop surface; the RPC INSERT is a mutable runtime write path, not a canonical seed.",
+        "fk_edges": 3,
+        "on_delete_actions": {
+          "CASCADE": 2,
+          "SET NULL": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.daily_checkin_events",
@@ -181,7 +234,25 @@
       ],
       "delete_action_counts": {
         "NO ACTION": 1
-      }
+      },
+      "source_review_status": "HOLD_ADMIN_AUTHORED_EVENT_CONFIGURATION",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+          "src/pages/AdminDailyTaskPage.tsx"
+        ],
+        "consumer_summary": "Migration creates the date-range event table and resolver reads the active event; AdminDailyTaskPage creates and updates event rows.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "NO ACTION": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.daily_tasks",
@@ -210,7 +281,25 @@
       ],
       "delete_action_counts": {
         "CASCADE": 1
-      }
+      },
+      "source_review_status": "HOLD_ADMIN_AUTHORED_TASK_CATALOG",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "src/pages/AdminDailyTaskPage.tsx",
+          "src/services/daily-task.service.ts"
+        ],
+        "consumer_summary": "AdminDailyTaskPage creates/updates task rows; daily-task.service.ts reads active tasks at runtime. Reviewed task migrations implement claim/wallet behavior, not canonical task definitions.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "CASCADE": 1
+        },
+        "child_fk_columns_nullable": 0
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.organizer_payment_methods",
@@ -269,7 +358,24 @@
       ],
       "delete_action_counts": {
         "SET NULL": 3
-      }
+      },
+      "source_review_status": "PROTECTED_PAYMENT_FEATURE_NO_TOUCH",
+      "source_seed_found": true,
+      "source_review_evidence": {
+        "migration_default_seed_found": true,
+        "source_code_references": [
+          "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql"
+        ],
+        "consumer_summary": "Payment migration includes a global-gateway method seed. Its payload is deliberately excluded from this audit; do not read payment method details.",
+        "fk_edges": 3,
+        "on_delete_actions": {
+          "SET NULL": 3
+        },
+        "child_fk_columns_nullable": 3
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     },
     {
       "parent_table": "public.schools",
@@ -358,7 +464,25 @@
       ],
       "delete_action_counts": {
         "SET NULL": 5
-      }
+      },
+      "source_review_status": "HOLD_NEW_SITE_REFERENCE_CATALOG",
+      "source_seed_found": false,
+      "source_review_evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20261031163648_stage_3_competition_results_publication.sql",
+          "supabase/migrations/20261102061000_competition_result_badge_collection_privacy.sql"
+        ],
+        "consumer_summary": "Reference name is read in canonical competition result and participant result details; profile, participant, roster and collective portal FK columns point to this catalog.",
+        "fk_edges": 5,
+        "on_delete_actions": {
+          "SET NULL": 5
+        },
+        "child_fk_columns_nullable": 5
+      },
+      "owner_data_decision_required": true,
+      "child_row_cleanup_requires_parent_delete": false,
+      "parent_row_affected_by_child_delete": false
     }
   ],
   "edges": [
@@ -383,7 +507,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "user_achievements_achievement_id_fkey",
@@ -406,7 +533,10 @@
       "parent_action": "RESTRICT",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "commerce_product_reviews_product_id_fkey",
@@ -429,7 +559,10 @@
       "parent_action": "CASCADE",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "commerce_product_wishlist_product_id_fkey",
@@ -453,7 +586,10 @@
       "parent_action": "CASCADE",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "user_product_entitlements_product_id_fkey",
@@ -476,7 +612,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "daily_checkins_event_id_fkey",
@@ -500,7 +639,10 @@
       "parent_action": "NO ACTION",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "daily_task_claims_task_id_fkey",
@@ -523,7 +665,10 @@
       "parent_action": "CASCADE",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "ad_banner_requests_payment_method_id_fkey",
@@ -546,7 +691,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_registrations_payment_method_id_fkey",
@@ -569,7 +717,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "orders_payment_method_id_fkey",
@@ -592,7 +743,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_participants_school_id_fkey",
@@ -615,7 +769,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_portal_identities_school_id_fkey",
@@ -638,7 +795,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "participants_school_id_fkey",
@@ -661,7 +821,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "profiles_school_id_fkey",
@@ -684,7 +847,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "teacher_rosters_school_id_fkey",
@@ -707,7 +873,10 @@
       "parent_action": "SET NULL",
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false,
-      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent."
+      "selection_note": "This external parent is not part of the 100-node Auth-linked selector DAG; the relationship is review-only and does not propagate child selection to the parent.",
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     }
   ],
   "guardrails": {
@@ -729,6 +898,14 @@
     "parent_exact_row_keys": true,
     "disposition_specific_for_all_child_rows": true,
     "final_child_cleanup_vs_parent_foreign_key_revalidation": true,
-    "execution_window_fk_preflight_and_counts": true
+    "execution_window_fk_preflight_and_counts": true,
+    "external_parent_content_owner_confirmation": true,
+    "achievement_catalog_consumer_identification": true
+  },
+  "source_review": {
+    "completed_on": "2026-12-09",
+    "method": "Static migration-seed and application consumer/write-path review; no live rows, row counts, payment payloads or secrets read.",
+    "artifact": "docs/security/AUTH-STAGE-7-SOURCE-SEED-RECONCILIATION-DRAFT.json",
+    "owner_decisions_complete": false
   }
 }
