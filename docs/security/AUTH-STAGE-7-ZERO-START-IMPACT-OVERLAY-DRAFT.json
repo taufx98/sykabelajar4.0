@@ -2493,8 +2493,8 @@
       "table": "public.system_error_events",
       "dependency_group": "auth_linked_closure_102",
       "child_first_order": 34,
-      "disposition": "clear_after_retention_review_candidate",
-      "action_class": "candidate_clear_after_retention_and_exact_manifest_approval",
+      "disposition": "hold_incident_lifecycle_retention_review",
+      "action_class": "no_change_until_incident_lifecycle_retention_review",
       "parent_delete_effects": [],
       "child_fk_dependencies": [],
       "relation_triggers": [],
@@ -5018,8 +5018,8 @@
       "table": "public.badge_audit_logs",
       "dependency_group": "auth_linked_closure_102",
       "child_first_order": 65,
-      "disposition": "hold_audit_retention_review",
-      "action_class": "no_change_until_retention_review",
+      "disposition": "hold_badge_audit_and_shop_history_review",
+      "action_class": "no_change_until_badge_audit_and_shop_history_review",
       "parent_delete_effects": [],
       "child_fk_dependencies": [
         {

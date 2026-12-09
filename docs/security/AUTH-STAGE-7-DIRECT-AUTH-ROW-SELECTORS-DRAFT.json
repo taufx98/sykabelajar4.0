@@ -475,7 +475,9 @@
         "explicit_owner_approval_required": true,
         "selector_execution_allowed": false,
         "production_execution_allowed": false
-      }
+      },
+      "predicate_scope_warning": "actor_user_id IS NOT NULL proves only Auth actor linkage; it does not distinguish real badge awards/revocations/Shop purchases from demo/test events.",
+      "test_data_discriminator_available": false
     },
     {
       "table": "public.badges",
@@ -1280,7 +1282,9 @@
         "explicit_owner_approval_required": true,
         "selector_execution_allowed": false,
         "production_execution_allowed": false
-      }
+      },
+      "predicate_scope_warning": "admin_id IS NOT NULL is not a test-data predicate: admin_id is NOT NULL in the table definition, so this direct Auth-link selector matches every row. Keep RETENTION_REVIEW_REQUIRED; never use it to isolate demo/test rows.",
+      "test_data_discriminator_available": false
     },
     {
       "table": "public.daily_checkin_settings",
@@ -2219,7 +2223,9 @@
         "explicit_owner_approval_required": true,
         "selector_execution_allowed": false,
         "production_execution_allowed": false
-      }
+      },
+      "predicate_scope_warning": "user_id IS NOT NULL proves only an incident's user association; it does not distinguish a real operational incident from a synthetic/test incident.",
+      "test_data_discriminator_available": false
     },
     {
       "table": "public.user_achievements",
