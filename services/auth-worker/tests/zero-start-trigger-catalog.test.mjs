@@ -1443,7 +1443,7 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
   for (const table of ["public.schools", "public.academic_seasons", "public.commerce_products", "public.daily_tasks"]) {
     const group = ledger.grouped_parent_decisions.find(entry => entry.parent_table === table);
     assert.ok(group.owner_decision.decision.startsWith("RECREATE_NEW_SITE_"), table);
-    assert.equal(group.parent_mutation_allowed, false, table);
+    assert.equal(group.parent_selection_allowed, false, table);
   }
 
   const dagEdges = new Map(selectorDagDraft.external_parent_review_edges.map(edge => [edge.constraint, edge]));
