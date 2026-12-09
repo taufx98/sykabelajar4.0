@@ -217,7 +217,7 @@
       },
       "existing_key_behavior": "An existing id=true singleton is skipped and all current mutable reward/event/milestone/promo fields and updated_by remain unchanged.",
       "conflict_action": "Stop if id=true exists. Do not reuse the row payload. Any replacement must be a separately approved operation that explicitly specifies which source-defined schema defaults are accepted; do not carry existing mutable values or updated_by.",
-      "approval_boundary": "The owner decision enumerates is_active, base_reward_amount and updated_by, while the schema applies additional defaults automatically on an id-only INSERT. This additional default set must be explicitly reviewed before a Production seed operation.",
+      "approval_boundary": "The owner decision enumerates is_active, base_reward_amount and updated_by. An id-only INSERT also applies schema defaults for milestone_tiers and promo fields; those additional defaults must be explicitly reviewed before a Production seed operation.",
       "execution_allowed": false
     }
   },
