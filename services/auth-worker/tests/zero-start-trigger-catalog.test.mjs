@@ -1596,9 +1596,14 @@ test("audit-table source review requires positive synthetic provenance and keeps
 
   assert.match(byTable.get("public.currency_adjustment_logs").predicate_scope_warning, /matches every row/i);
   assert.equal(manifest.get("public.currency_adjustment_logs").disposition, "hold_financial_audit_retention_review");
-  assert.equal(manifest.get("public.badge_audit_logs").disposition, "hold_badge_audit_and_shop_history_review");
-  assert.equal(manifest.get("public.system_error_events").disposition, "hold_incident_lifecycle_retention_review");
+  assert.equal(manifest.get("public.badge_audit_logs").disposition, "hold_audit_retention_review");
+  assert.equal(manifest.get("public.system_error_events").disposition, "clear_after_retention_review_candidate");
+  for (const table of ["public.currency_adjustment_logs", "public.badge_audit_logs", "public.system_error_events"]) {
+    assert.equal(manifest.get(table).source_review_gate.status, "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE", table);
+    assert.equal(overlay.get(table).source_review_gate.execution_allowed, false, table);
+    assert.equal(overlay.get(table).source_review_gate.exact_row_keys_complete, false, table);
+  }
   assert.match(review.tables["public.system_error_events"].retain_when.join(" "), /reopened/i);
-  assert.match(review.tables["public.badge_audit_logs"].observed_consumers.join(" "), /Shop purchase/i);
+  assert.match(review.tables["public.badge_audit_logs"].observed_consumers.join(" "), /AWARDED_SHOP_PURCHASE/i);
   assert.match(review.tables["public.currency_adjustment_logs"].observed_consumers.join(" "), /before\/after balances/i);
 });

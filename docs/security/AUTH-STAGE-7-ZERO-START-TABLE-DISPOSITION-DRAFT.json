@@ -423,8 +423,8 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "hold_incident_lifecycle_retention_review",
-      "action": "no_change_until_incident_lifecycle_retention_review",
+      "disposition": "clear_after_retention_review_candidate",
+      "action": "candidate_clear_after_retention_and_exact_manifest_approval",
       "row_scope": "Only independently proven synthetic/demo/test incident fixtures are candidates; preserve active, unresolved, investigating and reopened incidents, and retain resolved/ignored history until retention clearance.",
       "reason": "The Admin Error Intelligence panel consumes this as live incident lifecycle and monitoring history; age, resolved status or user_id linkage alone does not prove test data.",
       "owner_decision": {
@@ -437,6 +437,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve active/unresolved/reopened incidents and all history until retention and positive test provenance are established."
       }
     },
     {
@@ -770,6 +778,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Financial balance-change audit evidence; the direct Auth FK predicate is not a test-data filter."
       }
     },
     {
@@ -827,8 +843,8 @@
       "owner_approval_required": true,
       "execution_allowed": false,
       "source_disposition_excerpt": null,
-      "disposition": "hold_badge_audit_and_shop_history_review",
-      "action": "no_change_until_badge_audit_and_shop_history_review",
+      "disposition": "hold_audit_retention_review",
+      "action": "no_change_until_retention_review",
       "row_scope": "Only independently proven synthetic/demo/test badge events are candidates; preserve genuine manual/automatic/revocation events and Shop purchase history.",
       "reason": "Application writers use this as an active badge audit trail, including Shop purchases. Actor linkage, action names and SET NULL relationships do not establish test provenance.",
       "owner_decision": {
@@ -841,6 +857,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve real award, revocation and Shop-purchase history; actor linkage does not prove demo/test provenance."
       }
     },
     {
