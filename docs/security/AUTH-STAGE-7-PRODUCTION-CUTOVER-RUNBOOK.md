@@ -377,3 +377,12 @@ All three tables remain HOLD / `RETENTION_REVIEW_REQUIRED`. In particular, `curr
 ### 9C. Source-seed collision review — 9 December 2026
 
 [AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json](AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json) documents that the selected migration seeds use insert-if-absent semantics. Existing entitlement key pairs, badge codes or referral singleton rows are not refreshed by `WHERE NOT EXISTS` / `ON CONFLICT DO NOTHING`; old mutable values could otherwise remain unintentionally. Each existing approved key is now a stop condition pending a separate exact-key replacement approval. Badge replacement additionally needs `user_badges` and `badge_audit_logs` FK/retention handling. Additional referral schema defaults for milestone/promo fields are recorded but not promoted to operation authorization. No live key presence or row payload was checked; no seed SQL or Production operation was generated.
+
+
+### 9D. Exact seed payload and secondary unique-key verification — 10 December 2026
+
+A further static review has pinned every owner-selected badge seed field to the literal migration payload and verified the additional badge uniqueness/default rules. The badge table has unique `code` **and** unique `slug`; the source statement only uses `ON CONFLICT (code) DO NOTHING`. An existing row using a source `slug` under a different `code` is therefore a hard conflict that the seed statement does not absorb. Newly inserted source definitions also receive the later schema default `is_purchasable=false`; the six source definitions are not Shop-purchasable by default.
+
+The referral singleton's exact four `milestone_tiers` and five promo defaults are now recorded against the migration schema defaults. The owner-selected three-field referral defaults remain distinct from these additional automatically supplied schema defaults; do not seed the singleton until the latter receive explicit acceptance. Tests compare every entitlement insert, every six-field badge seed row, badge secondary slug uniqueness/default behavior, and the referral milestone/promo defaults with the source migration text.
+
+No live code/slug/key presence or row payload was queried. No SQL was generated or executed; all seeds remain non-executable and require separate exact Production operation approval.

@@ -79,6 +79,9 @@ const entitlementSettingsMigration = readFileSync(
 const badgeSeedMigration = readFileSync(
   new URL("../../../supabase/migrations/20260908_badge_management.sql", import.meta.url), "utf8"
 );
+const badgeShopMigration = readFileSync(
+  new URL("../../../supabase/migrations/20261027114303_competition_shop_product_fulfillment.sql", import.meta.url), "utf8"
+);
 const chatSettingsMigration = readFileSync(
   new URL("../../../supabase/migrations/20260904_chat_spam_penalty_settings.sql", import.meta.url), "utf8"
 );
@@ -1651,4 +1654,76 @@ test("owner-approved source seeds expose insert-if-absent conflicts without trea
   assert.match(badgeSeedMigration, /ON CONFLICT\s*\(code\)\s*DO NOTHING/i);
   assert.match(referralSettingsMigration, /ON CONFLICT\s*\(id\)\s*DO NOTHING/i);
   assert.match(referralPromoMigration, /ADD COLUMN IF NOT EXISTS milestone_tiers jsonb NOT NULL DEFAULT/i);
+});
+
+
+test("source seed manifest matches complete migration payloads and all secondary uniqueness/default rules", () => {
+  const review = JSON.parse(readFileSync(
+    new URL("../../../docs/security/AUTH-STAGE-7-SEED-CONFLICT-SEMANTICS-2026-12-09.json", import.meta.url),
+    "utf8",
+  ));
+  const entitlement = review.source_seed_targets["public.plan_entitlements"];
+  assert.equal(entitlement.migration_source_exact_default_for_selected_keys.length, 3);
+  for (const key of entitlement.migration_source_exact_default_for_selected_keys) {
+    const statement = "INSERT INTO public.plan_entitlements(plan_code,capability,limit_value,config) " +
+      "SELECT '" + key.plan_code + "','" + key.capability + "'," +
+      key.limit_value + ",'" + JSON.stringify(key.config) + "'::jsonb";
+    assert.ok(entitlementSettingsMigration.includes(statement), key.plan_code + "/" + key.capability);
+  }
+
+  const badge = review.source_seed_targets["public.badges"];
+  assert.match(badgeSeedMigration, /code text not null unique/i);
+  assert.match(badgeSeedMigration, /slug text not null unique/i);
+  assert.deepEqual(badge.additional_unique_keys, ["slug"]);
+  assert.match(badge.conflict_action, /different row already using one of the six source slugs/i);
+  assert.match(badge.conflict_action, /ON CONFLICT \(code\) DO NOTHING/i);
+  assert.match(badgeShopMigration, /add column if not exists is_purchasable boolean not null default false/i);
+  assert.deepEqual(badge.implicit_schema_defaults, {
+    created_by: null,
+    icon_url: null,
+    is_purchasable: false,
+    id: "gen_random_uuid()",
+    created_at: "now()",
+    updated_at: "now()",
+  });
+  for (const definition of badge.approved_source_definitions) {
+    const fields = [
+      definition.code, definition.name, definition.slug, definition.description,
+      definition.icon_emoji, definition.category, definition.rarity,
+      definition.status, definition.award_type,
+    ];
+    const sqlValues = "('" + fields.join("','") + "','" +
+      JSON.stringify(definition.rule_config) + "'::jsonb)";
+    assert.ok(badgeSeedMigration.includes(sqlValues), definition.code);
+  }
+
+  const referral = review.source_seed_targets["private.referral_program_settings"];
+  assert.deepEqual(referral.owner_enumerated_defaults, {
+    is_active: true, base_reward_amount: 5, updated_by: null,
+  });
+  const tierDefault = referralPromoMigration.match(
+    /ADD COLUMN IF NOT EXISTS milestone_tiers jsonb NOT NULL DEFAULT '([\s\S]*?)'::jsonb/i,
+  );
+  assert.ok(tierDefault, "milestone_tiers migration default is present");
+  assert.deepEqual(
+    JSON.parse(tierDefault[1]),
+    referral.later_schema_defaults_defined_by_migration.milestone_tiers,
+  );
+  for (const [column, type, value] of [
+    ["promo_is_enabled", "boolean", "true"],
+    ["promo_title", "text", "'Ajak Teman, Dapatkan Edu Coin!'"],
+    ["promo_description", "text", "'Dapatkan {reward} Edu Coin untuk setiap teman yang memenuhi syarat program referral.'"],
+    ["promo_badge", "text", "'Bonus Aktif'"],
+    ["promo_cta", "text", "'Buka Program Referral'"],
+  ]) {
+    assert.ok(
+      referralPromoMigration.includes("ADD COLUMN IF NOT EXISTS " + column + " " + type + " NOT NULL DEFAULT " + value),
+      column,
+    );
+    assert.equal(referral.later_schema_defaults_defined_by_migration[column], value === "true" ? true : value.slice(1,-1));
+  }
+  assert.equal(review.global_rules.unique_secondary_key_conflicts_are_hard_stops, true);
+  assert.equal(review.global_rules.derived_schema_defaults_are_not_automatically_owner_approved, true);
+  assert.equal(review.exact_live_conflicts.badge_slug_presence_queried, false);
+  assert.equal(review.guardrails.production_execution_allowed, false);
 });
