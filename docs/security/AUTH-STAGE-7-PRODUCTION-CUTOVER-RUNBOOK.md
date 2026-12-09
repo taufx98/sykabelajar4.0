@@ -386,3 +386,12 @@ A further static review has pinned every owner-selected badge seed field to the 
 The referral singleton's exact four `milestone_tiers` and five promo defaults are now recorded against the migration schema defaults. The owner-selected three-field referral defaults remain distinct from these additional automatically supplied schema defaults; do not seed the singleton until the latter receive explicit acceptance. Tests compare every entitlement insert, every six-field badge seed row, badge secondary slug uniqueness/default behavior, and the referral milestone/promo defaults with the source migration text.
 
 No live code/slug/key presence or row payload was queried. No SQL was generated or executed; all seeds remain non-executable and require separate exact Production operation approval.
+
+
+### 9E. Exact row-provenance manifest template — 10 December 2026
+
+[AUTH-STAGE-7-ROW-PROVENANCE-MANIFEST-TEMPLATE-2026-12-10.json](AUTH-STAGE-7-ROW-PROVENANCE-MANIFEST-TEMPLATE-2026-12-10.json) now provides a non-executable template for all **125** schema tables. It binds each table to its reviewed PK column names and, where available, the tested 100-node selector DAG. It intentionally contains **zero** live PK values, row identifiers, row contents or row counts; each `row_candidates` list is empty.
+
+The row contract requires exact PK values, positive row-specific synthetic/demo provenance, independent review, retention clearance, FK/trigger/runtime-dependency review, fresh execution-window preflight and separate approval for the exact operation. Missing or ambiguous evidence defaults to HOLD. Direct Auth FK selectors are recorded only as relationship metadata and are never accepted as a test-data classifier. The three audit-table special warnings remain pinned, including the non-selective `currency_adjustment_logs.admin_id IS NOT NULL` predicate.
+
+This is preparation, not completion of the exact row/key manifest. No data was queried/exported and no SQL, selector or Production operation was generated or run. The formal checklist remains **18/27 (66.7%)**.
