@@ -1,0 +1,162 @@
+{
+  "format_version": 1,
+  "decision_id": "AUTH_STAGE_7_OWNER_ZERO_START_DECISIONS_2026_12_09",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "decision_date": "2026-12-09",
+  "status": "OWNER_DECISIONS_RECORDED_NON_EXECUTABLE",
+  "source": "Owner-confirmed zero-start classification decision in the SYKABELAJAR Better Auth Stage 7 conversation.",
+  "overall_boundary": "These are table/data classification decisions only. They do not approve any Production DDL, DML, Auth Admin deletion, Worker/Pages deployment, secret/DNS change, SQL generation, selector execution or zero-start operation.",
+  "audit": {
+    "owner_choice": "clear",
+    "decision": "Clear only legacy/demo/test audit rows after the required retention and dependency checks. Preserve all table schemas and audit mechanisms.",
+    "tables": {
+      "public.currency_adjustment_logs": {
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only rows proven to be legacy/demo/test adjustment records; never legitimate financial adjustments solely because they are old.",
+        "preconditions": [
+          "Confirm legal, financial and operational retention requirements.",
+          "Review NO ACTION profile dependency and exact execution-window selector.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      },
+      "public.badge_audit_logs": {
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only rows proven to be legacy/demo/test badge audit records; preserve any record subject to retention.",
+        "preconditions": [
+          "Confirm audit-retention requirements.",
+          "Review SET NULL dependencies and exact execution-window selector.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      },
+      "public.system_error_events": {
+        "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
+        "row_scope": "Only legacy/demo/test error events; retain operational incidents still subject to incident or audit retention.",
+        "preconditions": [
+          "Confirm incident/audit retention requirements.",
+          "Review actor-FK and trigger effects.",
+          "Capture execution-window counts only in a separately approved preflight."
+        ],
+        "execution_allowed": false
+      }
+    },
+    "exclusions": [
+      "public.audit_logs was not included in this owner selection and remains under its existing retention-review classification.",
+      "Do not use table-wide TRUNCATE or blanket DELETE."
+    ]
+  },
+  "configuration_and_seed": {
+    "owner_choice": "recommended",
+    "decision": "Preserve schema and recreate only the exact reviewed source-managed defaults identified below. Never carry over mutable legacy configuration payloads, legacy actor UUIDs or secrets.",
+    "tables": {
+      "public.platform_settings": {
+        "decision": "PRESERVE_SCHEMA_REBUILD_ONLY_EXACT_NEW_SITE_KEYS_AFTER_KEY_REVIEW",
+        "old_values_reusable": false,
+        "next_step": "Keep exact-key classification HOLD. Recreate only keys proven necessary for the new site; no exact platform_settings key/value payload is approved by this decision. Payment and chat configuration remain outside this Better Auth scope.",
+        "execution_allowed": false
+      },
+      "public.plan_entitlements": {
+        "decision": "RECREATE_ONLY_THREE_MIGRATION_SOURCE_PAIRS",
+        "source": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+        "approved_source_keys": [
+          {
+            "plan_code": "PREMIUM",
+            "capability": "essay_ai_assessment"
+          },
+          {
+            "plan_code": "PRO",
+            "capability": "twibbon_canvas"
+          },
+          {
+            "plan_code": "PREMIUM",
+            "capability": "twibbon_canvas"
+          }
+        ],
+        "remaining_rows": "The other 29 previously inventoried pairs remain HOLD until separately source-mapped; do not copy legacy limits or JSON configuration.",
+        "execution_allowed": false
+      },
+      "public.badges": {
+        "decision": "RECREATE_SIX_MIGRATION_SOURCE_DEFINITIONS_ONLY",
+        "source": "supabase/migrations/20260908_badge_management.sql",
+        "approved_source_codes": [
+          "COMPETITION_MASTER",
+          "SEVEN_DAY_STREAK",
+          "PREMIUM_MEMBER",
+          "CERTIFIED_STUDENT",
+          "COMMUNITY_CONTRIBUTOR",
+          "EVENT_SPECIAL"
+        ],
+        "exclusions": "Do not copy live descriptions/rules/status, custom badges, creator UUIDs or user_badges assignments.",
+        "execution_allowed": false
+      },
+      "private.referral_program_settings": {
+        "decision": "RECREATE_SINGLETON_FROM_MIGRATION_DEFAULTS_ONLY",
+        "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+        "approved_source_key": {
+          "id": true
+        },
+        "approved_defaults": {
+          "is_active": true,
+          "base_reward_amount": 5,
+          "updated_by": null
+        },
+        "exclusions": "Do not carry forward mutable legacy reward amounts, event dates/names, milestone tiers, promo content or updated_by actor UUID.",
+        "execution_allowed": false
+      }
+    }
+  },
+  "catalog_and_content": {
+    "owner_choice": "recreate",
+    "decision": "Recreate new-site catalog/content from scratch. Do not copy or reuse legacy/demo row payloads, IDs, prices, dates, reward schedules or ownership references.",
+    "tables": {
+      "public.schools": {
+        "decision": "RECREATE_NEW_SITE_REFERENCE_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "A separately reviewed new-site school/reference list.",
+        "execution_allowed": false
+      },
+      "public.academic_seasons": {
+        "decision": "RECREATE_NEW_SITE_SEASON_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "New-site season name and start/end dates; old season rows are not a seed.",
+        "execution_allowed": false
+      },
+      "public.commerce_products": {
+        "decision": "RECREATE_NEW_SITE_PRODUCT_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate commerce/content workstream, outside Better Auth implementation.",
+        "required_input": "New product definitions, prices, activation rules and any required benefits.",
+        "execution_allowed": false
+      },
+      "public.daily_tasks": {
+        "decision": "RECREATE_NEW_SITE_TASK_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate Admin-authored content workstream, outside Better Auth implementation.",
+        "required_input": "New task definitions, schedules and reward values.",
+        "execution_allowed": false
+      }
+    }
+  },
+  "remaining_gates": [
+    "Retention evidence and exact row classification for the three audit tables.",
+    "Exact PK row selectors, child-first dependency order, execution-window counts and fresh FK/trigger/Storage revalidation.",
+    "Exact platform_settings key allowlist; only three specified plan_entitlements pairs; six badge seeds; referral singleton source defaults.",
+    "New-site content manifests for schools, academic_seasons, commerce_products and daily_tasks; no content payloads were supplied in this decision.",
+    "Separate explicit approval of each exact Production operation before any SQL, Auth deletion or DDL/DML."
+  ],
+  "guardrails": {
+    "live_row_values_read": false,
+    "row_counts_read": false,
+    "secrets_or_payment_payloads_read": false,
+    "account_or_application_data_exported": false,
+    "backup_or_restore_required": false,
+    "sql_generated": false,
+    "selector_execution_allowed": false,
+    "production_ddl_or_dml_executed": false,
+    "production_execution_allowed": false,
+    "staging_changed": false,
+    "worker_deployed": false,
+    "dns_or_pages_changed": false
+  }
+}

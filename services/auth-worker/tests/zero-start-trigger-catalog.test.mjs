@@ -19,6 +19,10 @@ const zeroStartPlan = readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
   "utf8",
 );
+const ownerZeroStartDecisions = JSON.parse(readFileSync(
+  new URL("../../../docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json", import.meta.url),
+  "utf8",
+));
 const zeroStartDispositionDraft = JSON.parse(readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json", import.meta.url),
   "utf8",
@@ -611,6 +615,53 @@ test("125-table disposition manifest is complete, owner-gated and non-executable
 });
 
 
+test("owner zero-start decisions are recorded without authorizing row actions", () => {
+  const record = ownerZeroStartDecisions;
+  assert.equal(record.project_ref, "mvdczyitbkxkldjughor");
+  assert.equal(record.decision_date, "2026-12-09");
+  assert.equal(record.status, "OWNER_DECISIONS_RECORDED_NON_EXECUTABLE");
+  assert.equal(record.guardrails.production_execution_allowed, false);
+  assert.equal(record.guardrails.sql_generated, false);
+  assert.equal(record.guardrails.selector_execution_allowed, false);
+  assert.equal(record.guardrails.backup_or_restore_required, false);
+
+  const manifest = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
+  const overlay = new Map(zeroStartImpactOverlay.tables.map(entry => [entry.table, entry]));
+  for (const group of ["audit", "configuration_and_seed", "catalog_and_content"]) {
+    for (const [table, decision] of Object.entries(record[group].tables)) {
+      assert.equal(decision.execution_allowed, false, table);
+      assert.equal(manifest.get(table)?.owner_decision.decision, decision.decision, table);
+      assert.equal(overlay.get(table)?.owner_decision.decision, decision.decision, table);
+      assert.equal(manifest.get(table).execution_allowed, false, table);
+      assert.equal(manifest.get(table).owner_approval_required, true, table);
+    }
+  }
+
+  assert.equal(record.audit.owner_choice, "clear");
+  assert.deepEqual(Object.keys(record.audit.tables).sort(), [
+    "public.badge_audit_logs", "public.currency_adjustment_logs", "public.system_error_events",
+  ]);
+  assert.equal(record.audit.tables["public.currency_adjustment_logs"].decision,
+    "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT");
+  assert.ok(record.audit.exclusions.includes("public.audit_logs was not included in this owner selection and remains under its existing retention-review classification."));
+
+  const entitlements = record.configuration_and_seed.tables["public.plan_entitlements"];
+  assert.equal(entitlements.approved_source_keys.length, 3);
+  assert.equal(entitlements.remaining_rows.includes("other 29"), true);
+  assert.equal(record.configuration_and_seed.tables["public.badges"].approved_source_codes.length, 6);
+  assert.deepEqual(record.configuration_and_seed.tables["private.referral_program_settings"].approved_defaults,
+    { is_active: true, base_reward_amount: 5, updated_by: null });
+
+  for (const table of ["public.schools", "public.academic_seasons", "public.commerce_products", "public.daily_tasks"]) {
+    assert.equal(record.catalog_and_content.tables[table].decision,
+      table === "public.academic_seasons" ? "RECREATE_NEW_SITE_SEASON_FROM_SCRATCH" :
+      table === "public.commerce_products" ? "RECREATE_NEW_SITE_PRODUCT_CATALOG_FROM_SCRATCH" :
+      table === "public.daily_tasks" ? "RECREATE_NEW_SITE_TASK_CATALOG_FROM_SCRATCH" :
+      "RECREATE_NEW_SITE_REFERENCE_CATALOG_FROM_SCRATCH");
+    assert.equal(record.catalog_and_content.tables[table].execution_allowed, false);
+  }
+});
+
 test("protected baseline live-FK drift verifier accepts the reviewed graph and rejects drift", () => {
   const verified = verifyLiveCatalog(appForeignKeySnapshot, appForeignKeySnapshot, zeroStartPlan);
   assert.equal(verified.edge_count, 147);
@@ -1071,6 +1122,12 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
   assert.equal(plan.counts.protected_or_out_of_scope_tables, 4);
   assert.equal(plan.counts.approved_preserve_tables, 0);
   assert.equal(plan.counts.approved_recreate_tables, 0);
+  assert.equal(plan.owner_decision_record, "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json");
+  assert.equal(plan.counts.owner_approved_source_recreate_intent_tables, 3);
+  assert.equal(plan.source_managed_candidates.find(entry => entry.table === "public.badges").owner_decision.decision,
+    "RECREATE_SIX_MIGRATION_SOURCE_DEFINITIONS_ONLY");
+  assert.equal(plan.source_managed_candidates.find(entry => entry.table === "private.referral_program_settings").owner_decision.decision,
+    "RECREATE_SINGLETON_FROM_MIGRATION_DEFAULTS_ONLY");
   assert.equal(plan.counts.external_parent_source_reviewed_tables, 7);
   assert.equal(plan.counts.tables_without_source_insert_found_in_reviewed_search, 12);
 
@@ -1382,6 +1439,12 @@ test("external-parent FK ledger preserves all 15 out-of-closure links as non-exe
   assert.equal(ledger.counts.parent_mutations_required_to_clear_child_rows, 0);
   assert.equal(ledger.counts.child_fk_edges_without_parent_delete_requirement, 15);
   assert.equal(ledger.source_review.completed_on, "2026-12-09");
+  assert.equal(ledger.owner_decision_record, "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json");
+  for (const table of ["public.schools", "public.academic_seasons", "public.commerce_products", "public.daily_tasks"]) {
+    const group = ledger.grouped_parent_decisions.find(entry => entry.parent_table === table);
+    assert.ok(group.owner_decision.decision.startsWith("RECREATE_NEW_SITE_"), table);
+    assert.equal(group.parent_mutation_allowed, false, table);
+  }
 
   const dagEdges = new Map(selectorDagDraft.external_parent_review_edges.map(edge => [edge.constraint, edge]));
   const manifestByTable = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));

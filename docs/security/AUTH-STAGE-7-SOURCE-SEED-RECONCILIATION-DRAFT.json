@@ -109,7 +109,14 @@
       "classification": "MUTABLE_PLATFORM_CONFIGURATION_OWNER_REVIEW",
       "next_action": "HOLD; approve exact key retention/recreation separately, using repository defaults only where explicitly approved.",
       "payload_policy": "Do not copy live values. Source migration contains mutable/sample-looking platform settings; this artifact stores only keys, not values.",
-      "execution_authorized": false
+      "execution_authorized": false,
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "PRESERVE_SCHEMA_REBUILD_ONLY_EXACT_NEW_SITE_KEYS_AFTER_KEY_REVIEW",
+        "old_values_reusable": false,
+        "next_step": "Keep exact-key classification HOLD. Recreate only keys proven necessary for the new site; no exact platform_settings key/value payload is approved by this decision. Payment and chat configuration remain outside this Better Auth scope.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.plan_entitlements",
@@ -134,7 +141,28 @@
       "classification": "PARTIAL_SOURCE_SEED_ONLY",
       "next_action": "HOLD all other rows; the three composite keys are source-managed candidates for recreation from migration, not approval to copy live payloads. Reconcile the remaining live keys individually before any keep/reseed plan.",
       "payload_policy": "Do not infer that the three migration keys are the only valid rows; do not carry old row identifiers or mutable config payloads.",
-      "execution_authorized": false
+      "execution_authorized": false,
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_ONLY_THREE_MIGRATION_SOURCE_PAIRS",
+        "source": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+        "approved_source_keys": [
+          {
+            "plan_code": "PREMIUM",
+            "capability": "essay_ai_assessment"
+          },
+          {
+            "plan_code": "PRO",
+            "capability": "twibbon_canvas"
+          },
+          {
+            "plan_code": "PREMIUM",
+            "capability": "twibbon_canvas"
+          }
+        ],
+        "remaining_rows": "The other 29 previously inventoried pairs remain HOLD until separately source-mapped; do not copy legacy limits or JSON configuration.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.daily_checkin_settings",
@@ -169,7 +197,22 @@
       "classification": "PARTIAL_SOURCE_SEED_RECREATE_CANDIDATE_OWNER_REVIEW",
       "next_action": "HOLD custom/extra badge rows; the six source keys may be recreated only after product-owner approval. Do not preserve live creator UUIDs or copy live badge payloads.",
       "payload_policy": "Only stable source codes are included; descriptions, icons, rules and live row values are not copied.",
-      "execution_authorized": false
+      "execution_authorized": false,
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_SIX_MIGRATION_SOURCE_DEFINITIONS_ONLY",
+        "source": "supabase/migrations/20260908_badge_management.sql",
+        "approved_source_codes": [
+          "COMPETITION_MASTER",
+          "SEVEN_DAY_STREAK",
+          "PREMIUM_MEMBER",
+          "CERTIFIED_STUDENT",
+          "COMMUNITY_CONTRIBUTOR",
+          "EVENT_SPECIAL"
+        ],
+        "exclusions": "Do not copy live descriptions/rules/status, custom badges, creator UUIDs or user_badges assignments.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "private.referral_program_settings",
@@ -202,7 +245,22 @@
       "classification": "MUTABLE_OWNER_MANAGED_CONFIGURATION_HOLD",
       "next_action": "HOLD; the migration proves only a singleton row exists as a schema seed, not the correct current program settings. Resolve product-owner intent before retaining or recreating.",
       "payload_policy": "No live reward/promotion values, actor IDs or payloads inspected or reproduced.",
-      "execution_authorized": false
+      "execution_authorized": false,
+      "owner_decision": {
+        "decision_group": "configuration_and_seed",
+        "decision": "RECREATE_SINGLETON_FROM_MIGRATION_DEFAULTS_ONLY",
+        "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+        "approved_source_key": {
+          "id": true
+        },
+        "approved_defaults": {
+          "is_active": true,
+          "base_reward_amount": 5,
+          "updated_by": null
+        },
+        "exclusions": "Do not carry forward mutable legacy reward amounts, event dates/names, milestone tiers, promo content or updated_by actor UUID.",
+        "execution_allowed": false
+      }
     }
   ],
   "protected_or_out_of_scope": [
@@ -277,7 +335,9 @@
     "tables_without_source_insert_found_in_reviewed_search": 12,
     "approved_preserve_tables": 0,
     "approved_recreate_tables": 0,
-    "external_parent_source_reviewed_tables": 7
+    "external_parent_source_reviewed_tables": 7,
+    "owner_decisions_recorded_for_source_candidates": 4,
+    "owner_approved_source_recreate_intent_tables": 3
   },
   "guardrails": {
     "live_row_data_read": false,
@@ -325,7 +385,14 @@
       "action": "Do not copy old school rows or delete/seed parent rows in the Better Auth workstream. New-site school catalog requires a separate approved content list.",
       "owner_decision_required": true,
       "parent_selection_allowed": false,
-      "parent_mutation_allowed": false
+      "parent_mutation_allowed": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_REFERENCE_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "A separately reviewed new-site school/reference list.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.academic_seasons",
@@ -346,7 +413,14 @@
       "action": "Do not copy the legacy season/date row. A new-site season is a separate date/content decision.",
       "owner_decision_required": true,
       "parent_selection_allowed": false,
-      "parent_mutation_allowed": false
+      "parent_mutation_allowed": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_SEASON_FROM_SCRATCH",
+        "source_seed_found": false,
+        "required_input": "New-site season name and start/end dates; old season rows are not a seed.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.achievements",
@@ -388,7 +462,15 @@
       "action": "Do not copy old product prices, activation flags, benefits or mutable payloads into the fresh auth baseline. Product catalog remains separate/outside Better Auth.",
       "owner_decision_required": true,
       "parent_selection_allowed": false,
-      "parent_mutation_allowed": false
+      "parent_mutation_allowed": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_PRODUCT_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate commerce/content workstream, outside Better Auth implementation.",
+        "required_input": "New product definitions, prices, activation rules and any required benefits.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.daily_checkin_events",
@@ -432,7 +514,15 @@
       "action": "Do not copy demo task descriptions, schedules or reward settings. New task catalog requires a separate content decision.",
       "owner_decision_required": true,
       "parent_selection_allowed": false,
-      "parent_mutation_allowed": false
+      "parent_mutation_allowed": false,
+      "owner_decision": {
+        "decision_group": "catalog_and_content",
+        "decision": "RECREATE_NEW_SITE_TASK_CATALOG_FROM_SCRATCH",
+        "source_seed_found": false,
+        "scope_note": "Separate Admin-authored content workstream, outside Better Auth implementation.",
+        "required_input": "New task definitions, schedules and reward values.",
+        "execution_allowed": false
+      }
     },
     {
       "table": "public.organizer_payment_methods",
@@ -455,5 +545,6 @@
       "parent_selection_allowed": false,
       "parent_mutation_allowed": false
     }
-  ]
+  ],
+  "owner_decision_record": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json"
 }
