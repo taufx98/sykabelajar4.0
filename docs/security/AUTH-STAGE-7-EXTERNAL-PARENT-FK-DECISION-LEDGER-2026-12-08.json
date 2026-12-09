@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "AUTH_STAGE_7_EXTERNAL_PARENT_FK_DECISION_LEDGER",
   "project_ref": "mvdczyitbkxkldjughor",
-  "snapshot_date": "2026-12-09",
+  "snapshot_date": "2026-12-08",
   "status": "DRAFT_EXTERNAL_PARENT_KEEP_HOLD_REVIEW_REQUIRED",
   "scope": {
     "purpose": "Enumerate FK edges from the 100-table Auth-linked row-selector closure to seven outside-closure parent tables.",
@@ -899,7 +899,6 @@
     "disposition_specific_for_all_child_rows": true,
     "final_child_cleanup_vs_parent_foreign_key_revalidation": true,
     "execution_window_fk_preflight_and_counts": true,
-    "parent_source_code_review_complete": false,
     "external_parent_content_owner_confirmation": true,
     "achievement_catalog_consumer_identification": true
   },
