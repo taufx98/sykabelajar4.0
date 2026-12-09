@@ -1,0 +1,239 @@
+{
+  "format_version": 1,
+  "review_id": "AUTH_STAGE_7_SEED_CONFLICT_SEMANTICS_2026_12_09",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "review_date": "2026-12-09",
+  "status": "STATIC_SEED_SOURCE_REVIEW_COMPLETE_EXISTING_KEY_CONFLICTS_REQUIRE_SEPARATE_APPROVAL",
+  "scope": "Static review of exact INSERT and schema DEFAULT statements in the pinned repository migrations only. No Production/staging row values, row counts, secrets, payment payloads or live key conflicts were read or measured.",
+  "owner_decision_reference": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json",
+  "global_rules": {
+    "source_seed_intent_is_not_execution_approval": true,
+    "insert_only_source_defaults": true,
+    "legacy_row_payloads_must_not_be_reused": true,
+    "existing_key_conflict_is_a_hard_stop": true,
+    "on_conflict_do_nothing_is_not_reconciliation": true,
+    "where_not_exists_is_not_reconciliation": true,
+    "exact_conflict_inventory_not_captured": true,
+    "separate_operation_approval_required_for_any_replacement": true,
+    "sql_generated": false,
+    "selector_execution_allowed": false,
+    "production_execution_allowed": false
+  },
+  "source_seed_targets": {
+    "public.plan_entitlements": {
+      "source": "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+      "approved_owner_keys": [
+        {
+          "plan_code": "PREMIUM",
+          "capability": "essay_ai_assessment"
+        },
+        {
+          "plan_code": "PRO",
+          "capability": "twibbon_canvas"
+        },
+        {
+          "plan_code": "PREMIUM",
+          "capability": "twibbon_canvas"
+        }
+      ],
+      "migration_insert_payload": {
+        "limit_value": 1,
+        "config": {
+          "enabled": true
+        }
+      },
+      "insert_semantics": "INSERT ... SELECT ... WHERE NOT EXISTS (same plan_code, capability).",
+      "existing_key_behavior": "If the composite key already exists, the INSERT skips it. Existing limit_value and config remain unchanged; no upsert or reset occurs.",
+      "migration_source_exact_default_for_selected_keys": [
+        {
+          "plan_code": "PREMIUM",
+          "capability": "essay_ai_assessment",
+          "limit_value": 1,
+          "config": {
+            "enabled": true
+          }
+        },
+        {
+          "plan_code": "PRO",
+          "capability": "twibbon_canvas",
+          "limit_value": 1,
+          "config": {
+            "enabled": true
+          }
+        },
+        {
+          "plan_code": "PREMIUM",
+          "capability": "twibbon_canvas",
+          "limit_value": 1,
+          "config": {
+            "enabled": true
+          }
+        }
+      ],
+      "conflict_action": "Stop on an existing approved composite key. Do not treat the existing row as the approved seed and do not silently keep its mutable values. A separately approved exact-key replacement must explicitly use the migration payload and preserve the other 29 HOLD pairs.",
+      "exclusions": "The other 29 previously inventoried pairs remain HOLD. Do not copy old row IDs or old limit/config values.",
+      "execution_allowed": false
+    },
+    "public.badges": {
+      "source": "supabase/migrations/20260908_badge_management.sql",
+      "stable_key": "code",
+      "insert_semantics": "INSERT the six source definitions ... ON CONFLICT (code) DO NOTHING.",
+      "existing_key_behavior": "An existing code collision is skipped and its name, slug, description, icon, category, rarity, status, award_type and rule_config remain unchanged.",
+      "approved_source_definitions": [
+        {
+          "code": "COMPETITION_MASTER",
+          "name": "Competition Master",
+          "slug": "competition-master",
+          "description": "Menang minimal 5 kompetisi.",
+          "icon_emoji": "🏆",
+          "category": "Kompetisi",
+          "rarity": "Epic",
+          "status": "ACTIVE",
+          "award_type": "AUTOMATIC",
+          "rule_config": {
+            "conditions": [
+              {
+                "field": "competition_wins",
+                "operator": ">=",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "code": "SEVEN_DAY_STREAK",
+          "name": "7 Day Streak",
+          "slug": "7-day-streak",
+          "description": "Check-in harian selama minimal 7 hari berturut-turut.",
+          "icon_emoji": "🔥",
+          "category": "Aktivitas",
+          "rarity": "Uncommon",
+          "status": "ACTIVE",
+          "award_type": "AUTOMATIC",
+          "rule_config": {
+            "conditions": [
+              {
+                "field": "daily_checkin_streak",
+                "operator": ">=",
+                "value": 7
+              }
+            ]
+          }
+        },
+        {
+          "code": "PREMIUM_MEMBER",
+          "name": "Premium Member",
+          "slug": "premium-member",
+          "description": "Badge khusus untuk anggota Premium.",
+          "icon_emoji": "💎",
+          "category": "Membership",
+          "rarity": "Rare",
+          "status": "ACTIVE",
+          "award_type": "MANUAL",
+          "rule_config": {
+            "conditions": []
+          }
+        },
+        {
+          "code": "CERTIFIED_STUDENT",
+          "name": "Certified Student",
+          "slug": "certified-student",
+          "description": "Menyelesaikan pembelajaran atau program yang ditentukan.",
+          "icon_emoji": "🎓",
+          "category": "Pembelajaran",
+          "rarity": "Rare",
+          "status": "DRAFT",
+          "award_type": "MANUAL",
+          "rule_config": {
+            "conditions": []
+          }
+        },
+        {
+          "code": "COMMUNITY_CONTRIBUTOR",
+          "name": "Community Contributor",
+          "slug": "community-contributor",
+          "description": "Kontribusi aktif yang diakui komunitas.",
+          "icon_emoji": "👥",
+          "category": "Komunitas",
+          "rarity": "Uncommon",
+          "status": "DRAFT",
+          "award_type": "MANUAL",
+          "rule_config": {
+            "conditions": []
+          }
+        },
+        {
+          "code": "EVENT_SPECIAL",
+          "name": "Event Special",
+          "slug": "event-special",
+          "description": "Badge khusus untuk event tertentu.",
+          "icon_emoji": "⭐",
+          "category": "Khusus",
+          "rarity": "Legendary",
+          "status": "DRAFT",
+          "award_type": "EVENT",
+          "rule_config": {
+            "conditions": []
+          }
+        }
+      ],
+      "dependency_notes": [
+        "public.user_badges.badge_id references public.badges(id) ON DELETE RESTRICT; old assignments must be handled before any source definition replacement or deletion.",
+        "public.badge_audit_logs.badge_id references public.badges(id) ON DELETE SET NULL; retained audit events may lose their badge reference if a definition is deleted.",
+        "Old creator UUIDs and user_badges assignments are not part of the new-site source seed."
+      ],
+      "conflict_action": "Stop on an existing code collision. Do not claim the current row matches the source just because its code matches. A separately approved replace/reseed operation must reconcile user_badges and badge_audit_logs retention/FK effects first.",
+      "exclusions": "No custom badge rows, live descriptions/rules/status, creator UUIDs or user_badges assignments are approved for reuse.",
+      "execution_allowed": false
+    },
+    "private.referral_program_settings": {
+      "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
+      "followup_schema_defaults_source": "supabase/migrations/20261101090004_referral_milestone_payouts_and_custom_promo.sql",
+      "stable_key": {
+        "id": true
+      },
+      "insert_semantics": "INSERT (id) VALUES (true) ON CONFLICT (id) DO NOTHING.",
+      "owner_enumerated_defaults": {
+        "is_active": true,
+        "base_reward_amount": 5,
+        "updated_by": null
+      },
+      "base_migration_schema_defaults": {
+        "event_reward_amount": null,
+        "event_name": null,
+        "event_description": null,
+        "starts_at": null,
+        "ends_at": null,
+        "updated_at": "clock_timestamp() default",
+        "updated_by": null
+      },
+      "later_schema_defaults_defined_by_migration": {
+        "milestone_tiers": "Four migration-defined milestone objects (exact values retained in source migration; not copied from live rows).",
+        "promo_is_enabled": true,
+        "promo_title": "Ajak Teman, Dapatkan Edu Coin!",
+        "promo_description": "Dapatkan {reward} Edu Coin untuk setiap teman yang memenuhi syarat program referral.",
+        "promo_badge": "Bonus Aktif",
+        "promo_cta": "Buka Program Referral"
+      },
+      "existing_key_behavior": "An existing id=true singleton is skipped and all current mutable reward/event/milestone/promo fields and updated_by remain unchanged.",
+      "conflict_action": "Stop if id=true exists. Do not reuse the row payload. Any replacement must be a separately approved operation that explicitly specifies which source-defined schema defaults are accepted; do not carry existing mutable values or updated_by.",
+      "approval_boundary": "The owner decision enumerates is_active, base_reward_amount and updated_by. An id-only INSERT also applies schema defaults for milestone_tiers and promo fields; those additional defaults must be explicitly reviewed before a Production seed operation.",
+      "execution_allowed": false
+    }
+  },
+  "exact_live_conflicts": {
+    "queried": false,
+    "row_values_read": false,
+    "counts_read": false,
+    "key_presence_read": false,
+    "exact_row_keys_captured": false
+  },
+  "guardrails": {
+    "sql_generated": false,
+    "production_ddl_or_dml_executed": false,
+    "production_execution_allowed": false,
+    "staging_changed": false,
+    "worker_deployed": false,
+    "secrets_or_dns_changed": false
+  }
+}
