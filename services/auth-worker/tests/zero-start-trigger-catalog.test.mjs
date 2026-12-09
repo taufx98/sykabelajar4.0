@@ -1161,7 +1161,7 @@ test("source-seed reconciliation stays metadata-only and matches reviewed migrat
 
   assert.equal(externalReviews.get("public.commerce_products").evidence.fk_edges, 3);
   assert.match(commerceProductAdminMigration, /create or replace function public\.admin_save_product[\s\S]*private\.current_user_is_admin\(\)[\s\S]*insert into public\.commerce_products/i);
-  assert.match(runtimeService, /from\('commerce_products'\)\.select\('[^']+'\)\.eq\('is_active', true\)/i);
+  assert.match(runtimeService, /from\('commerce_products'\)\.select\('[^']+'\)\.eq\('is_active',\s*true\)/i);
 
   assert.equal(externalReviews.get("public.daily_checkin_events").evidence.fk_edges, 1);
   assert.match(dailyTaskAdminPage, /from\('daily_checkin_events'\)\.update\(payload\)[\s\S]*from\('daily_checkin_events'\)\.insert\(payload\)/);
