@@ -17,7 +17,9 @@
     "separate_operation_approval_required_for_any_replacement": true,
     "sql_generated": false,
     "selector_execution_allowed": false,
-    "production_execution_allowed": false
+    "production_execution_allowed": false,
+    "unique_secondary_key_conflicts_are_hard_stops": true,
+    "derived_schema_defaults_are_not_automatically_owner_approved": true
   },
   "source_seed_targets": {
     "public.plan_entitlements": {
@@ -182,9 +184,31 @@
         "public.badge_audit_logs.badge_id references public.badges(id) ON DELETE SET NULL; retained audit events may lose their badge reference if a definition is deleted.",
         "Old creator UUIDs and user_badges assignments are not part of the new-site source seed."
       ],
-      "conflict_action": "Stop on an existing code collision. Do not claim the current row matches the source just because its code matches. A separately approved replace/reseed operation must reconcile user_badges and badge_audit_logs retention/FK effects first.",
+      "conflict_action": "Stop on either an existing code collision or a slug collision. ON CONFLICT (code) DO NOTHING handles only duplicate code; a different row already using one of the six source slugs causes the INSERT to fail on the unique slug constraint. The code-conflict path also leaves every existing definition field unchanged. Do not run the seed until both code and slug conflict inventories are resolved through a separately approved exact operation.",
       "exclusions": "No custom badge rows, live descriptions/rules/status, creator UUIDs or user_badges assignments are approved for reuse.",
-      "execution_allowed": false
+      "execution_allowed": false,
+      "additional_unique_keys": [
+        "slug"
+      ],
+      "source_evidence": [
+        "supabase/migrations/20261027114303_competition_shop_product_fulfillment.sql"
+      ],
+      "implicit_schema_defaults": {
+        "created_by": null,
+        "icon_url": null,
+        "is_purchasable": false,
+        "id": "gen_random_uuid()",
+        "created_at": "now()",
+        "updated_at": "now()"
+      },
+      "shop_behavior_note": "is_purchasable defaults to false for newly inserted source badge definitions; the migration does not mark the six seeds purchasable.",
+      "conflict_preflight": [
+        "For each source badge, check the exact code key.",
+        "For each source badge, check the exact slug key, including any row whose code differs.",
+        "If code exists, do not assume the row payload equals the approved source definition.",
+        "If slug exists under another code, the seed INSERT is blocked by the unique slug constraint.",
+        "Before replacement, resolve user_badges badge_id ON DELETE RESTRICT and badge_audit_logs badge_id ON DELETE SET NULL retention effects."
+      ]
     },
     "private.referral_program_settings": {
       "source": "supabase/migrations/20261101052650_referral_campaign_reward_settings.sql",
@@ -208,7 +232,44 @@
         "updated_by": null
       },
       "later_schema_defaults_defined_by_migration": {
-        "milestone_tiers": "Four migration-defined milestone objects (exact values retained in source migration; not copied from live rows).",
+        "milestone_tiers": [
+          {
+            "target": 1,
+            "title": "Target Pertama",
+            "display_amount": "5 Coin",
+            "bonus_amount": 0,
+            "bonus_label": null,
+            "total_note": null,
+            "tag": null
+          },
+          {
+            "target": 25,
+            "title": "Progress Konsisten",
+            "display_amount": "145 Coin",
+            "bonus_amount": 20,
+            "bonus_label": "+20 Bonus",
+            "total_note": null,
+            "tag": null
+          },
+          {
+            "target": 100,
+            "title": "Komunitas Berkembang",
+            "display_amount": "650 Coin",
+            "bonus_amount": 150,
+            "bonus_label": "+150 Coin Bonus",
+            "total_note": null,
+            "tag": null
+          },
+          {
+            "target": 1000,
+            "title": "Target Komunitas",
+            "display_amount": "950 Coin",
+            "bonus_amount": 250,
+            "bonus_label": "+250 Bonus Coin",
+            "total_note": "(700 + 250)",
+            "tag": "ULTRA"
+          }
+        ],
         "promo_is_enabled": true,
         "promo_title": "Ajak Teman, Dapatkan Edu Coin!",
         "promo_description": "Dapatkan {reward} Edu Coin untuk setiap teman yang memenuhi syarat program referral.",
@@ -217,7 +278,7 @@
       },
       "existing_key_behavior": "An existing id=true singleton is skipped and all current mutable reward/event/milestone/promo fields and updated_by remain unchanged.",
       "conflict_action": "Stop if id=true exists. Do not reuse the row payload. Any replacement must be a separately approved operation that explicitly specifies which source-defined schema defaults are accepted; do not carry existing mutable values or updated_by.",
-      "approval_boundary": "The owner decision enumerates is_active, base_reward_amount and updated_by. An id-only INSERT also applies schema defaults for milestone_tiers and promo fields; those additional defaults must be explicitly reviewed before a Production seed operation.",
+      "approval_boundary": "The owner decision enumerates is_active=true, base_reward_amount=5 and updated_by=null. The later schema also supplies milestone_tiers and promo field defaults on an id-only INSERT; these exact defaults are not silently included in a Production seed operation and require explicit review.",
       "execution_allowed": false
     }
   },
@@ -226,7 +287,9 @@
     "row_values_read": false,
     "counts_read": false,
     "key_presence_read": false,
-    "exact_row_keys_captured": false
+    "exact_row_keys_captured": false,
+    "badge_code_presence_queried": false,
+    "badge_slug_presence_queried": false
   },
   "guardrails": {
     "sql_generated": false,
