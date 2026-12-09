@@ -32,7 +32,7 @@
     "row_identity": "The output identity for each table is its ordered primary-key column set. Primary-key values are not captured.",
     "action_semantics": "Selector membership does not approve DELETE, SET NULL, reseed or retention action. Apply owner disposition and FK ON DELETE semantics separately.",
     "protected_roots": "Protected direct Auth roots have no direct predicate and are excluded from the closure.",
-    "external_parent_edges": "15 links to outside tables are held for review and never propagate selection to the external parent.",
+    "external_parent_edges": "The FK ON DELETE action applies only when the referenced parent row is deleted. Removing an Auth-linked referencing child row does not modify or require deleting its external parent; parent deletion is separately unauthorized.",
     "recursive_comments": "The comments self-FK is a self-CASCADE effect inside a direct Auth root; user_id is NOT NULL, so recursive selector expansion is unnecessary."
   },
   "nodes": [
@@ -9389,7 +9389,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "protected_no_touch",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_participants_school_id_fkey",
@@ -9405,7 +9408,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_portal_identities_school_id_fkey",
@@ -9421,7 +9427,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "collective_registrations_payment_method_id_fkey",
@@ -9437,7 +9446,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "protected_no_touch",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "commerce_product_reviews_product_id_fkey",
@@ -9453,7 +9465,10 @@
       "on_delete": "CASCADE",
       "parent_disposition": "hold_commerce_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "commerce_product_wishlist_product_id_fkey",
@@ -9469,7 +9484,10 @@
       "on_delete": "CASCADE",
       "parent_disposition": "hold_commerce_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "daily_checkins_event_id_fkey",
@@ -9485,7 +9503,10 @@
       "on_delete": "NO ACTION",
       "parent_disposition": "hold_admin_authored_event_configuration",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "daily_task_claims_task_id_fkey",
@@ -9501,7 +9522,10 @@
       "on_delete": "CASCADE",
       "parent_disposition": "hold_admin_authored_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "orders_payment_method_id_fkey",
@@ -9517,7 +9541,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "protected_no_touch",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "participants_school_id_fkey",
@@ -9533,7 +9560,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "profiles_school_id_fkey",
@@ -9549,7 +9579,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "teacher_rosters_school_id_fkey",
@@ -9565,7 +9598,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "user_achievements_achievement_id_fkey",
@@ -9581,7 +9617,10 @@
       "on_delete": "RESTRICT",
       "parent_disposition": "hold_source_consumer_unresolved",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "user_product_entitlements_product_id_fkey",
@@ -9597,7 +9636,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_commerce_catalog",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     },
     {
       "constraint": "xp_ledger_season_id_fkey",
@@ -9613,7 +9655,10 @@
       "on_delete": "SET NULL",
       "parent_disposition": "hold_new_site_reference_data",
       "propagation_allowed": false,
-      "review_required": true
+      "review_required": true,
+      "on_delete_applies_when": "REFERENCED_PARENT_ROW_IS_DELETED",
+      "child_row_delete_effect_on_parent": "NO_EFFECT",
+      "child_row_delete_requires_parent_mutation": false
     }
   ],
   "guardrails": {
