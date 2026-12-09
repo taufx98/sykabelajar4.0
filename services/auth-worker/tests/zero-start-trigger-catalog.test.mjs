@@ -1727,3 +1727,55 @@ test("source seed manifest matches complete migration payloads and all secondary
   assert.equal(review.exact_live_conflicts.badge_slug_presence_queried, false);
   assert.equal(review.guardrails.production_execution_allowed, false);
 });
+
+
+test("row provenance manifest template binds all 125 PKs and stays empty and non-executable", () => {
+  const template = JSON.parse(readFileSync(
+    new URL("../../../docs/security/AUTH-STAGE-7-ROW-PROVENANCE-MANIFEST-TEMPLATE-2026-12-10.json", import.meta.url),
+    "utf8",
+  ));
+  assert.equal(template.status, "TEMPLATE_ONLY_NO_LIVE_ROW_IDENTITIES_OR_VALUES");
+  assert.equal(template.coverage.schema_table_count, 125);
+  assert.equal(template.coverage.table_entries, 125);
+  assert.equal(template.coverage.selector_dag_table_count, 100);
+  assert.equal(template.coverage.selector_references_present, 100);
+  assert.equal(template.coverage.tables_without_selector_dag_reference, 25);
+  assert.equal(template.coverage.primary_key_metadata_complete, true);
+  assert.equal(template.coverage.exact_row_key_values_captured, 0);
+  assert.equal(template.entries.length, 125);
+
+  const pkMap = new Map(primaryKeyRowIdentityCatalog.tables.map(entry => [entry.table, entry]));
+  const dispositionMap = new Map(zeroStartDispositionDraft.entries.map(entry => [entry.table, entry]));
+  const seen = new Set();
+  for (const entry of template.entries) {
+    assert.equal(seen.has(entry.table), false, entry.table);
+    seen.add(entry.table);
+    assert.deepEqual(entry.primary_key_columns, pkMap.get(entry.table).primary_key_columns, entry.table);
+    assert.equal(entry.primary_key_column_count, entry.primary_key_columns.length, entry.table);
+    assert.equal(entry.disposition, dispositionMap.get(entry.table).disposition, entry.table);
+    assert.equal(entry.row_candidates.length, 0, entry.table);
+    assert.equal(entry.row_keys_captured, false, entry.table);
+    assert.equal(entry.row_provenance_complete, false, entry.table);
+    assert.equal(entry.retention_review_complete, false, entry.table);
+    assert.equal(entry.owner_operation_approval, false, entry.table);
+    assert.equal(entry.execution_allowed, false, entry.table);
+    assert.deepEqual(entry.row_candidate_contract.primary_key_values_required, entry.primary_key_columns);
+    assert.equal(entry.row_candidate_contract.positive_provenance_required, true, entry.table);
+    assert.equal(entry.row_candidate_contract.operation_specific_owner_approval_required, true, entry.table);
+  }
+
+  for (const table of [
+    "public.currency_adjustment_logs",
+    "public.badge_audit_logs",
+    "public.system_error_events",
+  ]) {
+    const entry = template.entries.find(x => x.table === table);
+    assert.ok(entry.selector_scope_warning, table);
+    assert.equal(entry.direct_auth_fk_selector.test_data_classifier, false);
+  }
+  assert.equal(template.semantics.fk_predicates_are_not_test_provenance, true);
+  assert.equal(template.outstanding.exact_row_key_values, "NOT_CAPTURED");
+  assert.equal(template.guardrails.live_row_values_read, false);
+  assert.equal(template.guardrails.live_row_counts_read, false);
+  assert.equal(template.guardrails.production_execution_allowed, false);
+});
