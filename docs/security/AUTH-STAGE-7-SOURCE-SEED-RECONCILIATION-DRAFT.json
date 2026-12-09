@@ -2,11 +2,11 @@
   "format_version": 1,
   "id": "AUTH_STAGE_7_SOURCE_SEED_RECONCILIATION_DRAFT",
   "project_ref": "mvdczyitbkxkldjughor",
-  "snapshot_date": "2026-12-07",
+  "snapshot_date": "2026-12-09",
   "status": "DRAFT_SOURCE_CODE_EVIDENCE_OWNER_REVIEW_REQUIRED",
   "scope": {
-    "purpose": "Reconcile selected Stage 7 system/configuration row candidates against repository migration source.",
-    "method": "Static review of migration INSERT/seed statements and later mutable update paths only.",
+    "purpose": "Reconcile selected Stage 7 system/configuration row candidates and the seven external FK parent tables against repository migration seeds and current code consumer/write paths.",
+    "method": "Static review of migration INSERT/seed statements, relevant application source read/write paths, and pinned FK metadata only.",
     "authority": "Source seed evidence does not authorize copying, retaining, recreating, deleting or editing any live Production row.",
     "exact_live_row_identity": "Not inspected or resolved; live row IDs, contents and current settings remain outside this artifact."
   },
@@ -55,6 +55,41 @@
       "path": "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql",
       "sha": "f7799d4fb4d6b0b4bfe759e5e2380e306b9576db",
       "purpose": "payment state/method seed presence only; no payload copied"
+    },
+    {
+      "path": "supabase/migrations/20261021124911_fix_linear_exam_completion_status_enum.sql",
+      "sha": "4d2f947d82dceb47c949d0ac3525f4c3bb2d46ba",
+      "purpose": "academic_seasons active-row consumer for competition XP; no default row seed"
+    },
+    {
+      "path": "supabase/migrations/20260901_admin_core_backend_consolidation.sql",
+      "sha": "ae5b897adf19985ac4bbd8d4e6b9798ab084d571",
+      "purpose": "Admin-only commerce product create/update RPC; runtime insert path, not a fixed seed"
+    },
+    {
+      "path": "supabase/migrations/20261031163648_stage_3_competition_results_publication.sql",
+      "sha": "a63636396febf9f28718420c6909ca9457607097",
+      "purpose": "school reference read in canonical competition results"
+    },
+    {
+      "path": "supabase/migrations/20261102061000_competition_result_badge_collection_privacy.sql",
+      "sha": "8e2afd51706a06b1057e3648e848236a8acc8083",
+      "purpose": "school-name read in participant result details"
+    },
+    {
+      "path": "src/pages/AdminDailyTaskPage.tsx",
+      "sha": "3df693fbaed062d78dc6dbb38e5bea356129f830",
+      "purpose": "Admin CRUD paths for daily_tasks and daily_checkin_events"
+    },
+    {
+      "path": "src/services/daily-task.service.ts",
+      "sha": "78de10d5149ac23c48241d3d909553fbe2ccefcf",
+      "purpose": "active daily_tasks runtime read"
+    },
+    {
+      "path": "src/services/runtime.service.ts",
+      "sha": "a0c61a786f200c6b04f74d0ae9c117460ab905e9",
+      "purpose": "active daily_tasks and commerce_products catalog consumer"
     }
   ],
   "source_managed_candidates": [
@@ -221,21 +256,28 @@
     }
   ],
   "no_source_seed_identified_in_reviewed_search": [
-    "public.global_settings",
+    "public.academic_seasons",
+    "public.achievements",
+    "public.commerce_products",
+    "public.daily_checkin_events",
+    "public.daily_tasks",
     "public.feature_flags",
+    "public.global_settings",
+    "public.notification_settings",
+    "public.organizer_payment_field_settings",
     "public.plan_catalog",
     "public.roles",
-    "public.notification_settings",
-    "public.organizer_payment_field_settings"
+    "public.schools"
   ],
-  "absence_limit": "No explicit INSERT seed was identified by the reviewed repository migration searches for the listed tables. This is not proof that rows are absent, nor proof that runtime/admin-managed values are disposable. Keep each table HOLD until application defaults, migrations, owner intent and exact row keys are reconciled.",
+  "absence_limit": "No explicit migration INSERT seed was identified for the listed source-less catalogs in the reviewed repository search. This does not prove rows are absent or disposable: Admin-managed write paths may create mutable rows (for example commerce products and daily tasks/events). Keep each table HOLD until owner/content intent and exact row keys are reconciled. The organizer_payment_methods global-gateway seed is recorded only as payment-feature evidence and remains protected no-touch.",
   "counts": {
     "source_managed_candidate_tables": 5,
     "source_managed_stable_key_sets": 5,
     "protected_or_out_of_scope_tables": 4,
-    "tables_without_source_insert_found_in_reviewed_search": 6,
+    "tables_without_source_insert_found_in_reviewed_search": 12,
     "approved_preserve_tables": 0,
-    "approved_recreate_tables": 0
+    "approved_recreate_tables": 0,
+    "external_parent_source_reviewed_tables": 7
   },
   "guardrails": {
     "live_row_data_read": false,
@@ -258,6 +300,160 @@
     "mutable_platform_and_referral_settings_disposition": true,
     "partial_entitlement_and_badge_key_classification": true,
     "tables_without_migration_seed_reconciliation": true,
-    "execution_window_live_preflight_and_counts": true
-  }
+    "execution_window_live_preflight_and_counts": true,
+    "external_parent_content_owner_confirmation": true,
+    "achievement_catalog_consumer_identification": true
+  },
+  "external_parent_source_reviews": [
+    {
+      "table": "public.schools",
+      "source_seed_found": false,
+      "classification": "HOLD_NEW_SITE_REFERENCE_CATALOG",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20261031163648_stage_3_competition_results_publication.sql",
+          "supabase/migrations/20261102061000_competition_result_badge_collection_privacy.sql"
+        ],
+        "consumer_summary": "Reference name is read in canonical competition result and participant result details; profile, participant, roster and collective portal FK columns point to this catalog.",
+        "fk_edges": 5,
+        "on_delete_actions": {
+          "SET NULL": 5
+        },
+        "child_fk_columns_nullable": 5
+      },
+      "action": "Do not copy old school rows or delete/seed parent rows in the Better Auth workstream. New-site school catalog requires a separate approved content list.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.academic_seasons",
+      "source_seed_found": false,
+      "classification": "HOLD_NEW_SITE_REFERENCE_DATA",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20261021124911_fix_linear_exam_completion_status_enum.sql"
+        ],
+        "consumer_summary": "Automatic competition XP selects the latest active academic season and uses it to attribute XP ledger rows.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "SET NULL": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "action": "Do not copy the legacy season/date row. A new-site season is a separate date/content decision.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.achievements",
+      "source_seed_found": false,
+      "classification": "HOLD_SOURCE_CONSUMER_UNRESOLVED",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [],
+        "consumer_summary": "No canonical migration seed or direct application read/write path was established in this targeted review; the pinned FK inventory shows user_achievements.achievement_id as the known child reference.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "RESTRICT": 1
+        },
+        "child_fk_columns_nullable": 0
+      },
+      "action": "Keep the catalog unresolved; do not copy, delete or invent achievement rows until its owning feature and required keys are identified.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.commerce_products",
+      "source_seed_found": false,
+      "classification": "HOLD_COMMERCE_CATALOG",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20260901_admin_core_backend_consolidation.sql",
+          "src/services/runtime.service.ts"
+        ],
+        "consumer_summary": "Product rows are created/updated through the Admin-gated admin_save_product RPC and active catalog rows are read by the runtime print/shop surface; the RPC INSERT is a mutable runtime write path, not a canonical seed.",
+        "fk_edges": 3,
+        "on_delete_actions": {
+          "CASCADE": 2,
+          "SET NULL": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "action": "Do not copy old product prices, activation flags, benefits or mutable payloads into the fresh auth baseline. Product catalog remains separate/outside Better Auth.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.daily_checkin_events",
+      "source_seed_found": false,
+      "classification": "HOLD_ADMIN_AUTHORED_EVENT_CONFIGURATION",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "supabase/migrations/20260831_organizer_bank_referral_daily_event_v1.sql",
+          "src/pages/AdminDailyTaskPage.tsx"
+        ],
+        "consumer_summary": "Migration creates the date-range event table and resolver reads the active event; AdminDailyTaskPage creates and updates event rows.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "NO ACTION": 1
+        },
+        "child_fk_columns_nullable": 1
+      },
+      "action": "Do not copy expired/demo event dates or presentation payloads. New event content is a separate Admin/content decision.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.daily_tasks",
+      "source_seed_found": false,
+      "classification": "HOLD_ADMIN_AUTHORED_TASK_CATALOG",
+      "evidence": {
+        "migration_default_seed_found": false,
+        "source_code_references": [
+          "src/pages/AdminDailyTaskPage.tsx",
+          "src/services/daily-task.service.ts"
+        ],
+        "consumer_summary": "AdminDailyTaskPage creates/updates task rows; daily-task.service.ts reads active tasks at runtime. Reviewed task migrations implement claim/wallet behavior, not canonical task definitions.",
+        "fk_edges": 1,
+        "on_delete_actions": {
+          "CASCADE": 1
+        },
+        "child_fk_columns_nullable": 0
+      },
+      "action": "Do not copy demo task descriptions, schedules or reward settings. New task catalog requires a separate content decision.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    },
+    {
+      "table": "public.organizer_payment_methods",
+      "source_seed_found": true,
+      "classification": "PROTECTED_PAYMENT_FEATURE_NO_TOUCH",
+      "evidence": {
+        "migration_default_seed_found": true,
+        "source_code_references": [
+          "supabase/migrations/20261029090000_unified_payment_gateway_settings.sql"
+        ],
+        "consumer_summary": "Payment migration includes a global-gateway method seed. Its payload is deliberately excluded from this audit; do not read payment method details.",
+        "fk_edges": 3,
+        "on_delete_actions": {
+          "SET NULL": 3
+        },
+        "child_fk_columns_nullable": 3
+      },
+      "action": "Leave payment methods and their payloads untouched; this table is outside Better Auth. Do not inspect, export, reseed, delete or modify.",
+      "owner_decision_required": true,
+      "parent_selection_allowed": false,
+      "parent_mutation_allowed": false
+    }
+  ]
 }
