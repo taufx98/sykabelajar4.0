@@ -1,0 +1,184 @@
+{
+  "format_version": 1,
+  "review_id": "AUTH_STAGE_7_AUDIT_RETENTION_SOURCE_REVIEW_2026_12_09",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "review_date": "2026-12-09",
+  "status": "STATIC_SOURCE_REVIEW_COMPLETE_ROW_PROVENANCE_AND_RETENTION_SIGNOFF_PENDING",
+  "scope": "Repository source, migration definitions, catalog/selector metadata already reviewed, and current application consumers only. No Production or staging rows, row values, row counts, secrets, or payment payloads were queried.",
+  "owner_decision_reference": "docs/security/AUTH-STAGE-7-OWNER-ZERO-START-DECISIONS-2026-12-09.json",
+  "global_rules": {
+    "owner_clear_choice_is_conditional": true,
+    "row_may_be_cleared_only_with_positive_row_specific_proof_of_legacy_demo_or_test_provenance": true,
+    "preserve_if_provenance_is_ambiguous": true,
+    "age_alone_is_not_test_evidence": true,
+    "auth_fk_presence_or_nullability_is_not_test_evidence": true,
+    "free_text_reason_or_error_message_alone_is_not_test_evidence": true,
+    "status_alone_is_not_test_evidence": true,
+    "preserve_audit_schema_functions_triggers_and_rls": true,
+    "legal_financial_operational_and_incident_retention_signoff_required": true,
+    "sql_generation_allowed": false,
+    "selector_execution_allowed": false,
+    "production_execution_allowed": false
+  },
+  "tables": {
+    "public.currency_adjustment_logs": {
+      "current_disposition": "HOLD_FINANCIAL_AUDIT_RETENTION_REVIEW",
+      "source_evidence": [
+        "supabase/migrations/20260830_admin_adjust_user_currency.sql",
+        "docs/security/AUTH-IDENTITY-DEPENDENCY-INVENTORY.md",
+        "docs/security/AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json"
+      ],
+      "observed_role": "Financial/admin audit evidence for XP and Edu Coin balance adjustments.",
+      "schema_fields_relevant_to_review": [
+        "admin_id",
+        "target_user_id",
+        "currency_type",
+        "delta",
+        "reason",
+        "balance_before",
+        "balance_after",
+        "created_at"
+      ],
+      "observed_dependencies": [
+        "admin_id is NOT NULL and references auth.users(id) with ON DELETE NO ACTION.",
+        "target_user_id is NOT NULL and references public.profiles(id) with ON DELETE NO ACTION."
+      ],
+      "observed_consumers": [
+        "adjust_user_currency locks and updates the target profile balance, then records the before/after balances, delta, currency and reason.",
+        "get_user_currency_logs and get_all_currency_logs expose per-user and recent admin adjustment history."
+      ],
+      "selector_safety": {
+        "direct_auth_predicate": "admin_id IS NOT NULL",
+        "predicate_is_a_test_data_filter": false,
+        "warning": "admin_id is NOT NULL in the table definition; this direct Auth-link predicate is true for every row and cannot identify demo/test rows."
+      },
+      "provenance_review": {
+        "explicit_test_marker_found_in_reviewed_table_definition": false,
+        "free_text_reason_is_reliable_test_marker": false,
+        "positive_fixture_or_test_transaction_provenance_required": true
+      },
+      "retain_when": [
+        "The adjustment represents a genuine balance change or may be needed to reconcile the EDU Coin/XP balance.",
+        "The row is connected to a real administrative action, dispute, support investigation, or another retention obligation.",
+        "The row's test/demo provenance cannot be independently proven."
+      ],
+      "clear_only_when": [
+        "The exact row key is known and independent evidence positively identifies that exact record as a disposable legacy/demo/test adjustment.",
+        "The record is not needed for financial reconciliation, dispute handling, support, or another retention obligation.",
+        "The profile NO ACTION dependency and all execution-window FK/trigger effects are reviewed."
+      ],
+      "execution_allowed": false
+    },
+    "public.badge_audit_logs": {
+      "current_disposition": "HOLD_BADGE_AUDIT_AND_SHOP_HISTORY_REVIEW",
+      "source_evidence": [
+        "supabase/migrations/20260908_badge_management.sql",
+        "src/services/badge.service.ts",
+        "src/pages/AdminBadgesPage.tsx",
+        "supabase/migrations/20261027130500_shop_edu_coin_checkout.sql"
+      ],
+      "observed_role": "Audit trail for badge awards, revocations, automated awards and Shop badge purchases.",
+      "schema_fields_relevant_to_review": [
+        "badge_id",
+        "target_user_id",
+        "actor_user_id",
+        "action",
+        "reason",
+        "metadata",
+        "created_at"
+      ],
+      "observed_dependencies": [
+        "badge_id references public.badges(id) ON DELETE SET NULL.",
+        "target_user_id references public.profiles(id) ON DELETE SET NULL.",
+        "actor_user_id references auth.users(id) ON DELETE SET NULL."
+      ],
+      "observed_consumers": [
+        "The automatic badge evaluator writes AWARDED_AUTOMATIC events.",
+        "The Admin badge page writes AWARDED_MANUAL events.",
+        "The badge service writes REVOKED events.",
+        "The Edu Coin Shop writes AWARDED_SHOP_PURCHASE events with order/product identifiers in metadata."
+      ],
+      "selector_safety": {
+        "direct_auth_predicate": "actor_user_id IS NOT NULL",
+        "predicate_is_a_test_data_filter": false,
+        "warning": "The direct Auth-link predicate only identifies an actor reference; it does not distinguish legitimate badge history from demo/test history."
+      },
+      "provenance_review": {
+        "explicit_test_marker_found_in_reviewed_table_definition": false,
+        "action_name_or_metadata_alone_is_reliable_test_marker": false,
+        "shop_order_reference_requires_business_record_cross_check": true
+      },
+      "retain_when": [
+        "The event records a real manual, automatic, revocation, or Shop purchase action.",
+        "The event has a related real order/purchase or is relevant to badge entitlement/support history.",
+        "The event's synthetic/demo provenance cannot be independently proven."
+      ],
+      "clear_only_when": [
+        "The exact row key is known and independent evidence positively identifies the event and its related activity as disposable legacy/demo/test data.",
+        "Any order, entitlement, or support/audit linkage has been reviewed and is also known to be disposable.",
+        "All SET NULL effects and execution-window FK/trigger conditions are reviewed."
+      ],
+      "execution_allowed": false
+    },
+    "public.system_error_events": {
+      "current_disposition": "HOLD_INCIDENT_LIFECYCLE_RETENTION_REVIEW",
+      "source_evidence": [
+        "src/pages/AdminErrorIntelligencePage.tsx",
+        "supabase/migrations/20261101100000_stage_6_admin_monitoring_investigations.sql",
+        "docs/security/AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json",
+        "docs/security/AUTH-IDENTITY-MIGRATION-DESIGN.md"
+      ],
+      "observed_role": "Operational incident, error-monitoring, investigation, resolution and recurrence history consumed by the Admin Error Intelligence panel.",
+      "observed_fields_and_lifecycle": [
+        "The Admin panel reads incident identifiers, source, severity, error details, context, user/path/fingerprint, occurrence counts and first/last-seen timestamps.",
+        "It displays new, investigating, resolved, ignored and reopened incident states.",
+        "The Admin panel subscribes to Realtime changes on system_error_events.",
+        "Admin actions update incident status, run diagnostics, and create linked reopened incidents.",
+        "The monitoring dashboard counts new and investigating incidents as open incidents."
+      ],
+      "selector_safety": {
+        "direct_auth_predicate": "user_id IS NOT NULL",
+        "predicate_is_a_test_data_filter": false,
+        "warning": "A non-null actor link identifies an associated user, not a synthetic test incident."
+      },
+      "provenance_review": {
+        "explicit_test_marker_consumed_by_reviewed_admin_panel": false,
+        "source_or_error_text_alone_is_reliable_test_marker": false,
+        "old_or_resolved_status_is_sufficient_to_clear": false
+      },
+      "retain_when": [
+        "The incident is new, investigating, unresolved, reopened, or still relevant to a live operational issue.",
+        "The record is used for diagnostics, recurrence tracking, rollback observation, or incident review.",
+        "The record is resolved/ignored but has not passed an approved incident-retention period.",
+        "The record's synthetic/demo provenance cannot be independently proven."
+      ],
+      "clear_only_when": [
+        "The exact row key is known and independent evidence positively identifies the exact incident as a disposable legacy/demo/test fixture.",
+        "No active, reopened, recurring, diagnostic, rollback or incident-review dependency remains.",
+        "The approved incident-retention requirement and all execution-window FK/trigger effects are satisfied."
+      ],
+      "execution_allowed": false
+    }
+  },
+  "selector_and_manifest_boundary": {
+    "public.currency_adjustment_logs": "Keep the selector status RETENTION_REVIEW_REQUIRED. The non-null Auth FK selector is an identity-closure predicate, not an exact row-level test-data selector.",
+    "public.badge_audit_logs": "Keep the selector status RETENTION_REVIEW_REQUIRED. Auth actor linkage does not establish demo/test provenance.",
+    "public.system_error_events": "Keep table disposition at HOLD_INCIDENT_LIFECYCLE_RETENTION_REVIEW; keep selection status RETENTION_REVIEW_REQUIRED and do not create an executable selector."
+  },
+  "evidence_status": {
+    "row_values_read": false,
+    "row_counts_captured": false,
+    "exact_row_keys_captured": false,
+    "legal_or_operational_retention_policy_confirmed": false,
+    "positive_test_provenance_for_any_live_row_confirmed": false
+  },
+  "guardrails": {
+    "sql_generated": false,
+    "selector_execution_allowed": false,
+    "production_ddl_or_dml_executed": false,
+    "production_execution_allowed": false,
+    "staging_changed": false,
+    "worker_deployed": false,
+    "secrets_or_dns_changed": false
+  }
+}

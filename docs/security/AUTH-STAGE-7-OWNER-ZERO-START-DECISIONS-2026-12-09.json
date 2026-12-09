@@ -16,7 +16,8 @@
         "preconditions": [
           "Confirm legal, financial and operational retention requirements.",
           "Review NO ACTION profile dependency and exact execution-window selector.",
-          "Capture execution-window counts only in a separately approved preflight."
+          "Capture execution-window counts only in a separately approved preflight.",
+          "Require positive row-specific legacy/demo/test provenance; admin_id IS NOT NULL is an Auth-link predicate, not a test-data selector."
         ],
         "execution_allowed": false
       },
@@ -26,7 +27,8 @@
         "preconditions": [
           "Confirm audit-retention requirements.",
           "Review SET NULL dependencies and exact execution-window selector.",
-          "Capture execution-window counts only in a separately approved preflight."
+          "Capture execution-window counts only in a separately approved preflight.",
+          "Preserve legitimate manual, automatic, revocation and Shop-purchase audit events; an actor FK or action label alone does not prove test data."
         ],
         "execution_allowed": false
       },
@@ -36,7 +38,8 @@
         "preconditions": [
           "Confirm incident/audit retention requirements.",
           "Review actor-FK and trigger effects.",
-          "Capture execution-window counts only in a separately approved preflight."
+          "Capture execution-window counts only in a separately approved preflight.",
+          "Preserve new, investigating, unresolved and reopened incidents; resolved/ignored history remains retained until an approved incident-retention rule and positive test provenance are established."
         ],
         "execution_allowed": false
       }
@@ -44,7 +47,13 @@
     "exclusions": [
       "public.audit_logs was not included in this owner selection and remains under its existing retention-review classification.",
       "Do not use table-wide TRUNCATE or blanket DELETE."
-    ]
+    ],
+    "source_review": {
+      "artifact": "docs/security/AUTH-STAGE-7-AUDIT-RETENTION-SOURCE-REVIEW-2026-12-09.json",
+      "review_date": "2026-12-09",
+      "status": "STATIC_SOURCE_REVIEW_COMPLETE_ROW_PROVENANCE_AND_RETENTION_SIGNOFF_PENDING",
+      "summary": "Static source/consumer review completed. Every candidate row still requires positive synthetic/demo provenance and applicable retention clearance; uncertain rows remain HOLD."
+    }
   },
   "configuration_and_seed": {
     "owner_choice": "recommended",

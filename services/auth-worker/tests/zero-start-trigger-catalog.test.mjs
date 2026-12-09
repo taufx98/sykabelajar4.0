@@ -1548,3 +1548,62 @@ test("comments self-FK is covered by the non-null direct Auth root and disposabl
   assert.ok(baselineWorkflow.includes("Run Stage 7 comments direct-selector self-FK rehearsal on the pre-Stage-3 disposable schema"));
   assert.ok(baselineWorkflow.includes("--file=/baseline/stage7-comments-self-fk-selector-rehearsal.sql"));
 });
+
+test("audit-table source review requires positive synthetic provenance and keeps live history on hold", () => {
+  const review = JSON.parse(readFileSync(
+    new URL("../../../docs/security/AUTH-STAGE-7-AUDIT-RETENTION-SOURCE-REVIEW-2026-12-09.json", import.meta.url),
+    "utf8",
+  ));
+  const directSelectors = JSON.parse(readFileSync(
+    new URL("../../../docs/security/AUTH-STAGE-7-DIRECT-AUTH-ROW-SELECTORS-DRAFT.json", import.meta.url),
+    "utf8",
+  ));
+  const manifest = new Map(zeroStartDispositionDraft.entries.map((entry) => [entry.table, entry]));
+  const overlay = new Map(zeroStartImpactOverlay.tables.map((entry) => [entry.table, entry]));
+
+  assert.equal(review.status, "STATIC_SOURCE_REVIEW_COMPLETE_ROW_PROVENANCE_AND_RETENTION_SIGNOFF_PENDING");
+  assert.equal(review.global_rules.row_may_be_cleared_only_with_positive_row_specific_proof_of_legacy_demo_or_test_provenance, true);
+  assert.equal(review.global_rules.preserve_if_provenance_is_ambiguous, true);
+  assert.equal(review.global_rules.age_alone_is_not_test_evidence, true);
+  assert.equal(review.global_rules.auth_fk_presence_or_nullability_is_not_test_evidence, true);
+  assert.equal(review.evidence_status.row_values_read, false);
+  assert.equal(review.evidence_status.row_counts_captured, false);
+  assert.equal(review.guardrails.sql_generated, false);
+  assert.equal(review.guardrails.selector_execution_allowed, false);
+  assert.equal(review.guardrails.production_execution_allowed, false);
+
+  const byTable = new Map();
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (typeof value.table === "string") byTable.set(value.table, value);
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(directSelectors);
+
+  for (const table of [
+    "public.currency_adjustment_logs",
+    "public.badge_audit_logs",
+    "public.system_error_events",
+  ]) {
+    assert.equal(review.tables[table].execution_allowed, false, table);
+    assert.equal(manifest.get(table).execution_allowed, false, table);
+    assert.equal(manifest.get(table).owner_approval_required, true, table);
+    assert.equal(overlay.get(table).readiness.production_execution_allowed, false, table);
+    assert.equal(overlay.get(table).readiness.exact_row_selector_complete, false, table);
+    assert.equal(byTable.get(table).readiness.selector_execution_allowed, false, table);
+    assert.match(byTable.get(table).predicate_scope_warning, /not|does not/i);
+  }
+
+  assert.match(byTable.get("public.currency_adjustment_logs").predicate_scope_warning, /matches every row/i);
+  assert.equal(manifest.get("public.currency_adjustment_logs").disposition, "hold_financial_audit_retention_review");
+  assert.equal(manifest.get("public.badge_audit_logs").disposition, "hold_audit_retention_review");
+  assert.equal(manifest.get("public.system_error_events").disposition, "clear_after_retention_review_candidate");
+  for (const table of ["public.currency_adjustment_logs", "public.badge_audit_logs", "public.system_error_events"]) {
+    assert.equal(manifest.get(table).source_review_gate.status, "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE", table);
+    assert.equal(overlay.get(table).source_review_gate.execution_allowed, false, table);
+    assert.equal(overlay.get(table).source_review_gate.exact_row_keys_complete, false, table);
+  }
+  assert.match(review.tables["public.system_error_events"].retain_when.join(" "), /reopened/i);
+  assert.match(review.tables["public.badge_audit_logs"].observed_consumers.join(" "), /AWARDED_SHOP_PURCHASE/i);
+  assert.match(review.tables["public.currency_adjustment_logs"].observed_consumers.join(" "), /before\/after balances/i);
+});

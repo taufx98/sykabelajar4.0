@@ -425,8 +425,8 @@
       "source_disposition_excerpt": null,
       "disposition": "clear_after_retention_review_candidate",
       "action": "candidate_clear_after_retention_and_exact_manifest_approval",
-      "row_scope": "legacy/demo/test error rows only after retention review and exact execution-window selectors",
-      "reason": "Historical error records. The live Auth actor FK uses SET NULL; retention/dependency review is required before clearing rows.",
+      "row_scope": "Only independently proven synthetic/demo/test incident fixtures are candidates; preserve active, unresolved, investigating and reopened incidents, and retain resolved/ignored history until retention clearance.",
+      "reason": "The Admin Error Intelligence panel consumes this as live incident lifecycle and monitoring history; age, resolved status or user_id linkage alone does not prove test data.",
       "owner_decision": {
         "decision_group": "audit",
         "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
@@ -437,6 +437,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve active/unresolved/reopened incidents and all history until retention and positive test provenance are established."
       }
     },
     {
@@ -758,8 +766,8 @@
       "source_disposition_excerpt": null,
       "disposition": "hold_financial_audit_retention_review",
       "action": "no_change_until_retention_review",
-      "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Financial/admin adjustment audit history includes a NO ACTION Auth FK; review retention and exact row scope before it can be cleared.",
+      "row_scope": "Only independently proven legacy/demo/test adjustment rows are candidates; preserve genuine balance changes and any row needed for financial reconciliation. Exact row keys and retention evidence remain pending.",
+      "reason": "This table records actual XP/Edu Coin balance changes with before/after balances and has NOT NULL Auth-admin and profile NO ACTION dependencies. Its Auth-link selector is not a test-data filter.",
       "owner_decision": {
         "decision_group": "audit",
         "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
@@ -770,6 +778,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Financial balance-change audit evidence; the direct Auth FK predicate is not a test-data filter."
       }
     },
     {
@@ -829,8 +845,8 @@
       "source_disposition_excerpt": null,
       "disposition": "hold_audit_retention_review",
       "action": "no_change_until_retention_review",
-      "row_scope": "legacy/demo/user-linked application rows only; exact execution-window row selector and trigger/FK side effects are still required",
-      "reason": "Badge audit history is retained on SET NULL side-effects; determine retention requirements before clearing legacy actor/subject records.",
+      "row_scope": "Only independently proven synthetic/demo/test badge events are candidates; preserve genuine manual/automatic/revocation events and Shop purchase history.",
+      "reason": "Application writers use this as an active badge audit trail, including Shop purchases. Actor linkage, action names and SET NULL relationships do not establish test provenance.",
       "owner_decision": {
         "decision_group": "audit",
         "decision": "CLEAR_LEGACY_DEMO_TEST_ROWS_AFTER_RETENTION_PREFLIGHT",
@@ -841,6 +857,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve real award, revocation and Shop-purchase history; actor linkage does not prove demo/test provenance."
       }
     },
     {

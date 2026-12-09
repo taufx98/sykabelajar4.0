@@ -2516,6 +2516,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve active/unresolved/reopened incidents and all history until retention and positive test provenance are established."
       }
     },
     {
@@ -4783,6 +4791,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Financial balance-change audit evidence; the direct Auth FK predicate is not a test-data filter."
       }
     },
     {
@@ -5076,6 +5092,14 @@
           "Capture execution-window counts only in a separately approved preflight."
         ],
         "execution_allowed": false
+      },
+      "source_review_gate": {
+        "status": "HOLD_NO_ROW_ACTION_UNTIL_POSITIVE_SYNTHETIC_PROVENANCE_AND_RETENTION_CLEARANCE",
+        "positive_test_provenance_required": true,
+        "retention_clearance_required": true,
+        "exact_row_keys_complete": false,
+        "execution_allowed": false,
+        "reason": "Preserve real award, revocation and Shop-purchase history; actor linkage does not prove demo/test provenance."
       }
     },
     {
