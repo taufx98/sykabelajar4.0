@@ -147,9 +147,10 @@ for (const table of [
   const review = auditReview.tables[table];
   assert.ok(review, "missing audit-retention source review: " + table);
   assert.match(review.current_disposition, /^HOLD_/);
-  assert.equal(entry.disposition, review.current_disposition.toLowerCase().replaceAll("_", "_") === "hold_financial_audit_retention_review"
-    ? "hold_financial_audit_retention_review"
-    : entry.disposition);
+  assert.equal(entry.retention_review_complete, false,
+    "source review must not be mistaken for row-level retention clearance: " + table);
+  assert.equal(entry.row_provenance_complete, false,
+    "source review must not be mistaken for positive exact-row provenance: " + table);
   assert.deepEqual(entry.row_candidates, []);
   assert.equal(entry.execution_allowed, false);
   assert.equal(review.execution_allowed, false);
