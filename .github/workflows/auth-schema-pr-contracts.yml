@@ -156,3 +156,6 @@ jobs:
 
       - name: Verify Stage 7 application trigger inventory and organizer zero-start reset
         run: node --test services/auth-worker/tests/zero-start-trigger-catalog.test.mjs
+
+      - name: Verify Stage 7 row-provenance manifest remains cross-source and fail-closed
+        run: node scripts/auth-migration/stage7-row-provenance-manifest.contract.test.mjs
