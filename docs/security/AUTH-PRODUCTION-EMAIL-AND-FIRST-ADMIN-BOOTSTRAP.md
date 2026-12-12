@@ -1,6 +1,19 @@
-# Production SendPulse and first-admin bootstrap — gated deployment state
+# Production SendPulse and first-admin bootstrap — verified state 12 December 2026
 
-Status: **closed handler source is deployed; neither route has been configured or executed in Production.** Current Worker version: `b3bb0c0c-8a32-4e87-9027-06a4950cd306`, deployed by [#44833402559](https://github.com/taufx98/sykabelajar4.0/actions/runs/44833402559), attempt 2. Target: Worker **sykabelajar-auth-prod**, D1 **sykabelajar-auth-prod**, issuer **https://auth-prod.sykabelajar.my.id/api/auth**, Supabase DB2 **mvdczyitbkxkldjughor**.
+## Current superseding snapshot — 12 December 2026
+
+- The PR #457 Free-only Production Worker source is already live. Guarded deployment [#48983076429](https://github.com/taufx98/sykabelajar4.0/actions/runs/48983076429) completed successfully; active Worker version is `32660129-11b2-4239-813c-415dca42ae0f`.
+- Health, OIDC discovery, ES256 JWKS, PKCE S256, closed signup (HTTP 503), Production D1 binding, unchanged secret-name inventory, before/after D1 identity/provider equality, and staging Worker/D1/hostname isolation passed. Do not run another Worker deploy for PR #457.
+- Production D1 remains at migrations 0000–0010. The source deployment did not configure a SendPulse credential/provider row, install temporary bootstrap tokens, send email, enable provisioning, or create an owner account.
+- SendPulse Production sender bootstrap is the next distinct email operation. It is owner-only because it needs the verified sender/API key and a temporary secret entered through the secure Worker secret store/terminal. It checks SMTP Free and live remaining quota, writes the encrypted provider row and one-time marker, but deliberately does not send an email.
+- Staging SendPulse, sender configuration and successful test email are already accepted. Do not repeat any staging setup or test.
+- Production remains closed: `AUTH_SIGNUP_DISABLED=true`, `SUPABASE_PROVISIONING_ENABLED=false`, required email verification, and no public signup.
+- Stage 3 DB2 identity root/FK/trigger DDL, zero-start cleanup, provisioning, first-owner OTP, issuer guards, Admin grant and Production frontend release remain separate NO-GO gates. No old account or application data may be migrated or restored.
+
+---
+
+
+Status: **the Free-only closed handler source is deployed; neither route has been configured or executed in Production.** Current Worker version: `32660129-11b2-4239-813c-415dca42ae0f`, deployed by [#48983076429](https://github.com/taufx98/sykabelajar4.0/actions/runs/48983076429). Initial closed handler deployment was [#44833402559](https://github.com/taufx98/sykabelajar4.0/actions/runs/44833402559), version `b3bb0c0c-8a32-4e87-9027-06a4950cd306`. Target: Worker **sykabelajar-auth-prod**, D1 **sykabelajar-auth-prod**, issuer **https://auth-prod.sykabelajar.my.id/api/auth**, Supabase DB2 **mvdczyitbkxkldjughor**.
 
 Hosted runtime/JWKS/PKCE/CORS/closed-signup and D1/secret/staging non-regression checks passed. The Actions run's only failure was its final runner-temporary-directory cleanup command; see the current Stage 7 status/runbook.
 
@@ -12,19 +25,19 @@ Current live Production state remains closed:
 - SUPABASE_PROVISIONING_ENABLED=false.
 - email_verification_required=1 in Production D1.
 - There is no Better Auth user/account/session and no managed email provider row in Production D1.
-- DB2 Stage 3 identity/FK/issuer DDL is not applied; 69 FKs still point to auth.users.
-- No Production sender credentials, bootstrap tokens or provisioning key were installed in this continuation.
+- DB2 Stage 3 identity/FK/issuer DDL is not applied; the 69 application FKs still point to auth.users.
+- No Production sender credentials, bootstrap tokens or provisioning key were installed by the Worker deployment.
 
 Two narrowly scoped internal endpoints are present in the deployed closed Worker source but remain unavailable until their separate owner-only gates are configured:
 
 - services/auth-worker/src/production-email-bootstrap.mjs → POST /_internal/bootstrap-production-email
 - services/auth-worker/src/production-first-account-bootstrap.mjs → POST /_internal/bootstrap-first-production-account
 
-Worker CI #44683114356 passed Worker lint/typecheck/build and all 267 Worker tests; email-bootstrap tests passed 9/9 and owner first-account tests passed 7/7. PR #199 corrected the JSON type guards; its PR CI #44841123194 and post-merge CI #44841281657 passed. The closed handler source is now deployed as Worker version `b3bb0c0c-8a32-4e87-9027-06a4950cd306`. The deploy made no Production D1/provider-row changes and sent no email.
+Worker CI #44683114356 passed Worker lint/typecheck/build and all 267 Worker tests; email-bootstrap tests passed 9/9 and owner first-account tests passed 7/7. PR #199 corrected the JSON type guards; its PR CI #44841123194 and post-merge CI #44841281657 passed. The initial closed handler source was deployed as Worker version `b3bb0c0c-8a32-4e87-9027-06a4950cd306`; the PR #457 Free-only update is now live as version `32660129-11b2-4239-813c-415dca42ae0f` after successful guarded deployment [#48983076429](https://github.com/taufx98/sykabelajar4.0/actions/runs/48983076429). The update made no Production D1/provider-row changes and sent no email.
 
 ## 1. One-time SendPulse provider bootstrap
 
-Preconditions: separately approved Worker code deployment to the dedicated Production Worker; correct Production-only AUTH_EMAIL_ENCRYPTION_KEY already present; sender domain/address verified in SendPulse.
+Preconditions: the guarded Free-only Worker code deployment to the dedicated Production Worker is complete; the correct Production-only AUTH_EMAIL_ENCRYPTION_KEY is already present; the sender domain/address is verified in SendPulse. Do not redeploy the Worker for this step.
 
 Add a random 32-byte-or-stronger value as Production Worker secret AUTH_EMAIL_BOOTSTRAP_TOKEN. Do not put the value in Git, Actions logs, source files, SQL or chat.
 
@@ -164,7 +177,7 @@ Only after the owner session is verified, DB2 projection is confirmed, the real 
 ## 5. Explicitly not done
 
 - Production OIDC issuer registration is complete and verified, but no real Production owner token has been accepted yet.
-- The closed Production Worker source containing both bootstrap routes is already deployed at version `b3bb0c0c-8a32-4e87-9027-06a4950cd306`; both routes remain unconfigured and uninvoked.
+- The Production Worker containing both bootstrap routes plus PR #457 Free-only enforcement is deployed at version `32660129-11b2-4239-813c-415dca42ae0f`; both routes remain unconfigured and uninvoked.
 - No AUTH_EMAIL_BOOTSTRAP_TOKEN or AUTH_FIRST_ACCOUNT_BOOTSTRAP_TOKEN is installed.
 - No AUTH_FIRST_ACCOUNT_EMAIL owner allowlist is installed.
 - No Production SendPulse API key has been entered or tested; no Production email-provider row exists.
