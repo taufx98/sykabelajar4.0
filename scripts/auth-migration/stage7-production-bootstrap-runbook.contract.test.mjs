@@ -18,7 +18,7 @@ const retentionReview = readJson("docs/security/AUTH-STAGE-7-AUDIT-RETENTION-SOU
 
 const deployedVersion = "32660129-11b2-4239-813c-415dca42ae0f";
 const deploymentRun = "48983076429";
-const currentSnapshot = runbook.split("## Superseding verified snapshot — 12 December 2026")[1]?.split("\n---\n")[0] ?? "";
+const currentSnapshot = runbook.split("## Superseding verified snapshot — 16 December 2026")[1]?.split("\n---\n")[0] ?? "";
 const bootstrapSnapshot = bootstrap.split("## Current superseding snapshot — 12 December 2026")[1]?.split("\n---\n")[0] ?? "";
 
 assert.ok(currentSnapshot.length > 0, "Stage 7 runbook must have the current verified snapshot.");
