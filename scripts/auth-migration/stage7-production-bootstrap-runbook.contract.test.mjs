@@ -35,8 +35,8 @@ assert.match(bootstrapSnapshot, new RegExp(deployedVersion.replaceAll("-", "\\-"
 assert.match(bootstrapSnapshot, new RegExp(deploymentRun));
 assert.match(bootstrapSnapshot, /Do not run another Worker deploy/i);
 assert.match(bootstrapSnapshot, /Do not repeat any staging setup or test/i);
-assert.match(bootstrapSnapshot, /AUTH_SIGNUP_DISABLED=`true`/);
-assert.match(bootstrapSnapshot, /SUPABASE_PROVISIONING_ENABLED=`false`/);
+assert.ok(bootstrapSnapshot.includes("`AUTH_SIGNUP_DISABLED=true`"));
+assert.ok(bootstrapSnapshot.includes("`SUPABASE_PROVISIONING_ENABLED=false`"));
 
 assert.match(productionConfig, /^AUTH_SIGNUP_DISABLED = "true"$/m);
 assert.match(productionConfig, /^SUPABASE_PROVISIONING_ENABLED = "false"$/m);
@@ -58,7 +58,7 @@ for (const table of ["public.currency_adjustment_logs", "public.badge_audit_logs
   assert.ok(ownerDecision.audit.tables[table].preconditions.length >= 3);
 }
 assert.deepEqual(
-  ownerDecision.configuration_and_seed.tables.public.plan_entitlements.approved_source_keys,
+  ownerDecision.configuration_and_seed.tables["public.plan_entitlements"].approved_source_keys,
   [
     { plan_code: "PREMIUM", capability: "essay_ai_assessment" },
     { plan_code: "PRO", capability: "twibbon_canvas" },
@@ -66,7 +66,7 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(
-  ownerDecision.configuration_and_seed.tables.public.badges.approved_source_codes,
+  ownerDecision.configuration_and_seed.tables["public.badges"].approved_source_codes,
   [
     "COMPETITION_MASTER",
     "SEVEN_DAY_STREAK",
@@ -77,7 +77,7 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(
-  ownerDecision.configuration_and_seed.tables.private.referral_program_settings.approved_defaults,
+  ownerDecision.configuration_and_seed.tables["private.referral_program_settings"].approved_defaults,
   { is_active: true, base_reward_amount: 5, updated_by: null },
 );
 for (const table of ["public.schools", "public.academic_seasons", "public.commerce_products", "public.daily_tasks"]) {
