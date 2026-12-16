@@ -9,6 +9,7 @@ on:
     paths:
       - "scripts/auth-migration/export-schema-baseline.sh"
       - "scripts/auth-migration/export-schema-baseline.contract.test.mjs"
+      - "scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.mjs"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.test.mjs"
       - "scripts/auth-migration/stage3-baseline-metadata.sql"
@@ -139,6 +140,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Verify Stage 7 Production bootstrap and zero-start gates (no secrets)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Test Stage 7 current Production bootstrap runbook contract
+        run: node scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs
+
 
       - name: Set isolated workspace paths
         run: |
