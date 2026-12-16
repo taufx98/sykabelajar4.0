@@ -1,6 +1,6 @@
-# Current provider and Stage 7 instruction — 12 December 2026
+# Current provider and Stage 7 instruction — 16 December 2026
 
-## Superseding verified snapshot — 12 December 2026
+## Superseding verified snapshot — 16 December 2026
 
 This is the current authoritative state. It supersedes older dated statements below that still describe the PR #457 Worker update as pending or list the prior Production Worker version. Historical entries remain for audit chronology.
 
@@ -11,7 +11,7 @@ This is the current authoritative state. It supersedes older dated statements be
 - A fresh read-only DB2 catalog check confirms `private.app_users` is absent. There are 79 total FK constraints referencing `auth.users`: 10 are owned by Supabase's own `auth` schema and excluded from the application identity migration; the remaining **69 application FK relationships** match the reviewed Stage 3 plan. The three enabled non-internal `auth.users` triggers remain `on_auth_user_created`, `trg_referral_signup_attribution`, and `trg_referral_email_confirmed`; the Stage 3 draft includes exact fingerprint preflight and drops them only inside the future approved transaction.
 - `private.organizer_access_codes` has RLS disabled and no policies, but the current explicit table-grant inventory shows only `postgres` and no direct `anon`/`authenticated` grants. Treat this as a private-schema defense-in-depth review item, not proof of direct browser-role exposure. No change was made.
 - The exact zero-start row/key manifest is still incomplete by design: no live PK values, per-row demo/test proof, retention approvals, exact seed-conflict inventory or external catalog/content payloads have been supplied. Do not infer or generate destructive selectors from the current template.
-- The formal Stage 7 checklist remains **18/27 (66.7%)** and Production app/auth cutover remains **NO-GO**. No Production DB2 DDL/DML, provisioning enablement, sender bootstrap, first-owner account, OTP, issuer-guard application, Admin grant, or Pages/frontend cutover has been performed.
+- The formal Stage 7 checklist is now **19/27 (70.4%)**: the merged Production Worker Free-only deployment is the nineteenth completed item. Eight operational gates remain, and Production app/auth cutover remains **NO-GO**. No Production DB2 DDL/DML, provisioning enablement, sender bootstrap, first-owner account, OTP, issuer-guard application, Admin grant, or Pages/frontend cutover has been performed.
 
 ---
 
