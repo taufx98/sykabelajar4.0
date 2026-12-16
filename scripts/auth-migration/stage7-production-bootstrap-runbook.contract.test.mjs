@@ -26,7 +26,13 @@ assert.match(currentSnapshot, new RegExp(deployedVersion.replaceAll("-", "\\-"))
 assert.match(currentSnapshot, new RegExp(deploymentRun));
 assert.match(currentSnapshot, /Production Worker source deployment is complete/i);
 assert.match(currentSnapshot, /Production SendPulse bootstrap is still a separate pending operation/i);
-assert.match(currentSnapshot, /Stage 7 checklist remains \*\*18\/27 \(66\.7%\)\*\*/);
+assert.match(currentSnapshot, /Stage 7 checklist is now \\*\\*19\\/27 \\(70\\.4%\\)\\*\\*/);
+const checklistStart = runbook.indexOf("## 9. Final GO / NO-GO checklist");
+const checklistEnd = runbook.indexOf("\\n## 9A.", checklistStart);
+assert.ok(checklistStart >= 0 && checklistEnd > checklistStart, "The official 27-item checklist must remain in the runbook.");
+const checklistItems = [...runbook.slice(checklistStart, checklistEnd).matchAll(/^- \\[([ x])\\] /gm)];
+assert.equal(checklistItems.length, 27, "The official Stage 7 checklist must contain exactly 27 items.");
+assert.equal(checklistItems.filter((match) => match[1] === "x").length, 19, "Completed checklist count must match the 19/27 status.");
 assert.match(currentSnapshot, /Production app\/auth cutover remains \*\*NO-GO\*\*/);
 assert.doesNotMatch(currentSnapshot, /not yet deployed|deploy (?:the )?Worker again/i);
 
