@@ -159,3 +159,6 @@ jobs:
 
       - name: Verify Stage 7 row-provenance manifest remains cross-source and fail-closed
         run: node scripts/auth-migration/stage7-row-provenance-manifest.contract.test.mjs
+
+      - name: Verify Stage 7 current Production bootstrap and zero-start gates
+        run: node scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs
