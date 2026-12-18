@@ -97,7 +97,7 @@ assert.match(sql, /never by direct SQL against auth\.\*/i);
 
 assert.deepEqual(disposition.entries.map((entry) => entry.table).sort(), allTables);
 assert.equal(disposition.production_execution_allowed, false);
-assert.equal(ownerDecision.status, "OWNER_APPROVED_ZERO_START_SCOPE_PENDING_DISPOSABLE_TEST_AND_PRODUCTION_EXECUTION");
+assert.equal(ownerDecision.status, "PRODUCTION_APPLICATION_DATA_RESET_COMPLETE_AUTH_ADMIN_USER_DELETION_PENDING");
 assert.equal(ownerDecision.owner_decision.clean_start, true);
 assert.equal(ownerDecision.owner_decision.old_or_dummy_accounts_migrated, false);
 assert.equal(ownerDecision.owner_decision.old_or_dummy_application_rows_retained, false);
