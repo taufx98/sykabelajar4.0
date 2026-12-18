@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "../..");
+const read = (relative) => readFileSync(path.join(root, relative), "utf8");
+const readJson = (relative) => JSON.parse(read(relative));
+
+const sql = read("scripts/auth-migration/stage7-zero-start-reset.sql");
+const primaryKeys = readJson("scripts/auth-migration/live-app-primary-key-catalog.json");
+const disposition = readJson("docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json");
+
+const protectedTables = [
+  "public.ad_banner_settings",
+  "public.organizer_payment_field_settings",
+  "public.organizer_payment_methods",
+  "public.payment_gateway_configs",
+  "public.payment_gateway_state",
+].sort();
+
+assert.equal(primaryKeys.project_ref, "mvdczyitbkxkldjughor");
+assert.equal(primaryKeys.tables.length, 125);
+assert.equal(disposition.entries.length, 125);
+
+const allTables = primaryKeys.tables.map((entry) => entry.table).sort();
+assert.equal(new Set(allTables).size, 125);
+const resetTables = allTables.filter((table) => !protectedTables.includes(table));
+assert.equal(resetTables.length, 120);
+
+const truncateMatch = sql.match(/TRUNCATE TABLE\\s+([\\s\\S]*?)\\s+RESTART IDENTITY;/i);
+assert.ok(truncateMatch, "reset must contain one bounded, explicit TRUNCATE statement");
+const actualTruncateTables = truncateMatch[1]
+  .split(",")
+  .map((table) => table.trim())
+  .sort();
+assert.equal(actualTruncateTables.length, 120);
+assert.deepEqual(actualTruncateTables, resetTables,
+  "reset must clear every unprotected application table and no protected/system table");
+assert.equal(sql.match(/TRUNCATE TABLE/gi)?.length, 1,
+  "reset must use one atomic TRUNCATE statement");
+assert.doesNotMatch(truncateMatch[1], /auth\\.|storage\\./i);
+assert.doesNotMatch(truncateMatch[0], /CASCADE/i,
+  "never cascade outside the explicitly enumerated application table set");
+
+for (const table of protectedTables) {
+  assert.ok(sql.includes("'" + table + "'"), "missing protected config snapshot: " + table);
+  assert.ok(!actualTruncateTables.includes(table), "protected configuration must not be truncated: " + table);
+}
+for (const forbidden of [
+  /DROP\\s+SCHEMA/i,
+  /DROP\\s+TABLE/i,
+  /DELETE\\s+FROM\\s+auth\\./i,
+  /TRUNCATE\\s+(?:TABLE\\s+)?auth\\./i,
+  /TRUNCATE\\s+(?:TABLE\\s+)?storage\\./i,
+  /ALTER\\s+TABLE/i,
+]) {
+  assert.doesNotMatch(sql, forbidden, "zero-start reset must not mutate managed schemas or drop schema objects");
+}
+assert.match(sql, /^BEGIN;/m);
+assert.match(sql, /^COMMIT;/m);
+assert.match(sql, /SET LOCAL lock_timeout = '5s'/);
+assert.match(sql, /SET LOCAL statement_timeout = '5min'/);
+assert.match(sql, /private\\.app_users.*?ZERO_START_ABORT_IDENTITY_ROOT_ALREADY_EXISTS/s);
+assert.match(sql, /v_fk_count <> 69/);
+assert.match(sql, /v_auth_trigger_count <> 3/);
+assert.match(sql, /ZERO_START_ABORT_PROTECTED_TABLE_REFERENCES_RESET_TABLE/);
+assert.match(sql, /ZERO_START_ABORT_EXTERNAL_SCHEMA_REFERENCES_RESET_TABLE/);
+assert.match(sql, /ZERO_START_ABORT_UNREVIEWED_TRUNCATE_TRIGGER/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_CONFIG_CHANGED/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_PLATFORM_DATA_CHANGED/);
+
+assert.match(sql, /'PREMIUM','essay_ai_assessment',1,'\\{\\"enabled\\":true\\}'::jsonb/);
+assert.match(sql, /'PRO','twibbon_canvas',1,'\\{\\"enabled\\":true\\}'::jsonb/);
+assert.match(sql, /'PREMIUM','twibbon_canvas',1,'\\{\\"enabled\\":true\\}'::jsonb/);
+for (const code of [
+  "COMPETITION_MASTER",
+  "SEVEN_DAY_STREAK",
+  "PREMIUM_MEMBER",
+  "CERTIFIED_STUDENT",
+  "COMMUNITY_CONTRIBUTOR",
+  "EVENT_SPECIAL",
+]) {
+  assert.ok(sql.includes("'" + code + "'"), "missing source-managed badge seed: " + code);
+}
+assert.match(sql, /INSERT INTO private\\.referral_program_settings\\(id,is_active,base_reward_amount,updated_by\\)\\s*VALUES\\(true,true,5,NULL\\)/i);
+assert.match(sql, /Never copy old row payloads or identifiers/i);
+assert.match(sql, /never by direct SQL against auth\\.\\*/i);
+
+assert.deepEqual(disposition.entries.map((entry) => entry.table).sort(), allTables);
+assert.equal(disposition.production_execution_allowed, false);
+
+console.log("PASS: Stage 7 zero-start reset explicitly clears all 120 unprotected application tables in one transaction.");
+console.log("PASS: five protected system-configuration tables, Supabase Auth/Storage, and all schema objects remain untouched.");
+console.log("PASS: only six badge definitions, three plan-entitlement source pairs, and one referral singleton are recreated from approved defaults.");
+console.log("PASS: project/table/FK/trigger/external-dependency preflights and postflight zero-state assertions fail closed.");
