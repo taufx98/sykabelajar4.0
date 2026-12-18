@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const read = (relative) => readFileSync(path.join(root, relative), "utf8");
 const script = read("scripts/auth-migration/clear-legacy-supabase-auth-users.mjs");
 const workflow = read(".github/workflows/auth-production-clear-legacy-users.yml");
+const productionPostflight = read("scripts/auth-migration/stage7-zero-start-production-postflight.sql");
 
 assert.match(script, /const PROJECT_REF = "mvdczyitbkxkldjughor"/);
 assert.match(script, /const EXPECTED_USERS = 12/);
@@ -21,11 +22,17 @@ assert.doesNotMatch(script, /console\.log\([^)]*(?:SUPABASE_SERVICE_ROLE_KEY|Aut
 assert.doesNotMatch(script, /DELETE\s+FROM\s+auth\./i);
 assert.doesNotMatch(script, /TRUNCATE\s+(?:TABLE\s+)?auth\./i);
 
-assert.match(workflow, /workflow_dispatch:/);
+assert.match(workflow, /on:\\n  push:/);
+assert.match(workflow, /stage7-auth-admin-zero-start-trigger\\.json/);
+assert.match(workflow, /EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id=/);
+assert.match(workflow, /run\\.head_sha !== event\\.before/);
+assert.doesNotMatch(workflow, /workflow_dispatch:/);
 assert.match(workflow, /github\.actor == 'taufx98'/);
 assert.match(workflow, /refs\/heads\/security\/auth-poc-stage-1/);
 assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
 assert.match(workflow, /baseline_run_id/);
+assert.match(workflow, /stage7-zero-start-production-postflight\\.sql/);
+assert.match(workflow, /ZERO_START_POSTFLIGHT/);
 assert.match(workflow, /Exercise Stage 7 zero-start reset on disposable restore only/);
 assert.match(workflow, /SUPABASE_DB_URL/);
 assert.match(workflow, /auth\.users/);
@@ -35,6 +42,6 @@ assert.match(workflow, /auth\.refresh_tokens/);
 assert.doesNotMatch(workflow, /echo\s+\$SUPABASE_SERVICE_ROLE_KEY/i);
 
 console.log("PASS: legacy Auth cleanup is pinned to Production DB2, checks exactly 12 accounts, and uses only Auth Admin list/delete APIs.");
-console.log("PASS: owner-only workflow requires explicit zero-start confirmation plus a successful same-head disposable reset baseline.");
+console.log("PASS: owner-only workflow requires an explicit execution marker and a successful same-parent disposable reset baseline.");
 console.log("PASS: service-role secret is never printed and Auth schema tables are never modified through SQL.");
 console.log("PASS: postflight requires zero Auth users, identities, sessions, refresh tokens and user-scoped Auth state.");
