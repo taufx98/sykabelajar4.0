@@ -22,14 +22,14 @@ concurrency:
 
 jobs:
   delete-legacy-auth-users:
-    if: \${{ github.actor == 'taufx98' && github.ref == 'refs/heads/security/auth-poc-stage-1' }}
+    if: ${{ github.actor == 'taufx98' && github.ref == 'refs/heads/security/auth-poc-stage-1' }}
     name: Delete legacy users via Supabase Auth Admin API
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       EXPECTED_PROJECT_REF: mvdczyitbkxkldjughor
-      BASELINE_RUN_ID: \${{ inputs.baseline_run_id }}
-      CONFIRMATION: \${{ inputs.confirmation }}
+      BASELINE_RUN_ID: ${{ inputs.baseline_run_id }}
+      CONFIRMATION: ${{ inputs.confirmation }}
     steps:
       - name: Checkout the protected Better Auth branch
         uses: actions/checkout@v4
@@ -49,7 +49,7 @@ jobs:
 
       - name: Verify same-head disposable zero-start baseline succeeded
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASELINE_RUN_ID" > "$RUNNER_TEMP/stage7-baseline-run.json"
@@ -87,12 +87,12 @@ jobs:
       - name: Delete the 12 legacy accounts through Auth Admin API
         env:
           SUPABASE_URL: https://mvdczyitbkxkldjughor.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          AUTH_ADMIN_ZERO_START_CONFIRMATION: \${{ inputs.confirmation }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUTH_ADMIN_ZERO_START_CONFIRMATION: ${{ inputs.confirmation }}
         run: |
           set -euo pipefail
           set +x
-          if [[ -z "\${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+          if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
             echo "::error::Repository secret SUPABASE_SERVICE_ROLE_KEY is not configured. Add the Production legacy service_role key as a GitHub Actions secret; do not paste it into chat."
             exit 1
           fi
@@ -100,11 +100,11 @@ jobs:
 
       - name: Verify Auth-owned account state is zero (read-only SQL)
         env:
-          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
           set +x
-          if [[ -z "\${SUPABASE_DB_URL:-}" ]]; then
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
             echo "::error::Repository secret SUPABASE_DB_URL is unavailable for the read-only Auth postflight."
             exit 1
           fi
