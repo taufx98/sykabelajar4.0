@@ -14,6 +14,7 @@ on:
       - "scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs"
       - "scripts/auth-migration/clear-legacy-supabase-auth-users.mjs"
       - "scripts/auth-migration/stage7-auth-admin-zero-start.contract.test.mjs"
+      - "scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json"
       - "scripts/auth-migration/stage7-zero-start-production-postflight.sql"
       - ".github/workflows/auth-production-clear-legacy-users.yml"
       - "scripts/auth-migration/clear-legacy-supabase-auth-users.mjs"
