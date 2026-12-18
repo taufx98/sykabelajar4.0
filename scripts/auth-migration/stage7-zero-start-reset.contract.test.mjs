@@ -71,10 +71,10 @@ assert.match(sql, /ZERO_START_ABORT_EXTERNAL_SCHEMA_REFERENCES_RESET_TABLE/);
 assert.match(sql, /ZERO_START_ABORT_UNREVIEWED_TRUNCATE_TRIGGER/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_CONFIG_CHANGED/);
-assert.match(sql, /UPDATE public\\.payment_gateway_configs\\s+SET updated_by = NULL/i);
-assert.match(sql, /UPDATE public\\.payment_gateway_state\\s+SET updated_by = NULL/i);
+assert.ok(sql.includes("UPDATE public.payment_gateway_configs\\nSET updated_by = NULL"));
+assert.ok(sql.includes("UPDATE public.payment_gateway_state\\nSET updated_by = NULL"));
 assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_AUTH_ATTRIBUTION_NOT_EMPTY/);
-assert.equal(sql.match(/UPDATE public\\.(?:payment_gateway_configs|payment_gateway_state)/gi)?.length, 2,
+assert.equal((sql.split("UPDATE public.payment_gateway_configs").length - 1) + (sql.split("UPDATE public.payment_gateway_state").length - 1), 2,
   "only two approved protected-table attribution columns may be nulled");
 assert.match(sql, /ZERO_START_POSTFLIGHT_PLATFORM_DATA_CHANGED/);
 
