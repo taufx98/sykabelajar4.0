@@ -1,6 +1,6 @@
-# Current provider and Stage 7 instruction — 16 December 2026
+# Current provider and Stage 7 instruction — 19 December 2026
 
-## Superseding verified snapshot — 16 December 2026
+## Superseding verified snapshot — 19 December 2026
 
 This is the current authoritative state. It supersedes older dated statements below that still describe the PR #457 Worker update as pending or list the prior Production Worker version. Historical entries remain for audit chronology.
 
@@ -12,6 +12,13 @@ This is the current authoritative state. It supersedes older dated statements be
 - `private.organizer_access_codes` has RLS disabled and no policies, but the current explicit table-grant inventory shows only `postgres` and no direct `anon`/`authenticated` grants. Treat this as a private-schema defense-in-depth review item, not proof of direct browser-role exposure. No change was made.
 - The exact zero-start row/key manifest is still incomplete by design: no live PK values, per-row demo/test proof, retention approvals, exact seed-conflict inventory or external catalog/content payloads have been supplied. Do not infer or generate destructive selectors from the current template.
 - The formal Stage 7 checklist is now **19/27 (70.4%)**: the merged Production Worker Free-only deployment is the nineteenth completed item. Eight operational gates remain, and Production app/auth cutover remains **NO-GO**. No Production DB2 DDL/DML, provisioning enablement, sender bootstrap, first-owner account, OTP, issuer-guard application, Admin grant, or Pages/frontend cutover has been performed.
+
+
+- **Latest protected schema-only baseline passed.** [Workflow #49705259379](https://github.com/taufx98/sykabelajar4.0/actions/runs/49705259379) completed on 16 December 2026 with **95/95 job steps successful and zero failures**. It exported Production schema only, restored that schema into a disposable local Supabase database, and passed the explicit **zero imported user rows** assertion. The export and restore were disposable; this workflow performed no Production DDL/DML and did not copy account/application rows.
+- PR [#491](https://github.com/taufx98/sykabelajar4.0/pull/491) is merged at `0c86c75f059f3bc7ef7a0fb356587ae32ad05f81`. Its post-merge Auth Worker CI [#49705259790](https://github.com/taufx98/sykabelajar4.0/actions/runs/49705259790) and Supabase Local Auth Claims CI [#49705259651](https://github.com/taufx98/sykabelajar4.0/actions/runs/49705259651) both passed.
+- **Owner zero-start clarification — 19 December 2026:** the new site must not reuse, copy, restore, import or attach any old/dummy/test account or prior user/application data to the new Better Auth identity population. User-linked application state starts empty. Old content/catalog payloads are not seeds; new-site content and required configuration are created from reviewed new-site/source-controlled defaults. Preserve database schema, migrations, platform-managed infrastructure and security controls—not old user data or mutable legacy values. No account/application-data backup is required.
+- This is the required target state, **not a claim that Production has already been cleaned**. The Production row reset, Stage 3 identity/FK cutover and issuer changes remain unexecuted. They still require the fresh operation-window preflight and the separate, exact Production execution approval already required by the owner instructions.
+- The official Stage 7 checklist remains **19/27 (70.4%)**. The successful 95-step schema-only baseline revalidates the existing baseline gate; it does not count as an additional checklist item or authorize Production changes.
 
 ---
 
