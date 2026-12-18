@@ -22,17 +22,19 @@ assert.doesNotMatch(script, /console\.log\([^)]*(?:SUPABASE_SERVICE_ROLE_KEY|Aut
 assert.doesNotMatch(script, /DELETE\s+FROM\s+auth\./i);
 assert.doesNotMatch(script, /TRUNCATE\s+(?:TABLE\s+)?auth\./i);
 
-assert.match(workflow, /on:\\n  push:/);
-assert.match(workflow, /stage7-auth-admin-zero-start-trigger\\.json/);
-assert.match(workflow, /EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id=/);
-assert.match(workflow, /run\\.head_sha !== event\\.before/);
-assert.doesNotMatch(workflow, /workflow_dispatch:/);
+assert.ok(workflow.includes("on:\\n  push:"));
+assert.ok(workflow.includes("scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json"));
+assert.ok(workflow.includes("EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id="));
+assert.ok(workflow.includes("run.head_sha !== event.before"));
+assert.ok(!workflow.includes("workflow_dispatch:"));
 assert.match(workflow, /github\.actor == 'taufx98'/);
 assert.match(workflow, /refs\/heads\/security\/auth-poc-stage-1/);
 assert.match(workflow, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/);
 assert.match(workflow, /baseline_run_id/);
-assert.match(workflow, /stage7-zero-start-production-postflight\\.sql/);
-assert.match(workflow, /ZERO_START_POSTFLIGHT/);
+assert.ok(workflow.includes("scripts/auth-migration/stage7-zero-start-production-postflight.sql"));
+assert.ok(productionPostflight.includes("ZERO_START_PRODUCTION_POSTFLIGHT_TABLE_NOT_EMPTY"));
+assert.ok(productionPostflight.includes("ZERO_START_PRODUCTION_POSTFLIGHT_LEGACY_AUTH_REFERENCE"));
+assert.ok(!/\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\\b/i.test(productionPostflight));
 assert.match(workflow, /Exercise Stage 7 zero-start reset on disposable restore only/);
 assert.match(workflow, /SUPABASE_DB_URL/);
 assert.match(workflow, /auth\.users/);
