@@ -99,7 +99,7 @@ jobs:
       - name: Install pinned repository dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Delete the 12 legacy accounts through Auth Admin API
+      - name: Delete all remaining legacy accounts (maximum 12) through Auth Admin API
         env:
           SUPABASE_URL: https://mvdczyitbkxkldjughor.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
