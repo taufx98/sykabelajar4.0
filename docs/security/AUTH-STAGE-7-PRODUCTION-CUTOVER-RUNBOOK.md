@@ -4,12 +4,12 @@
 
 The owner reconfirmed that SYKABELAJAR must start without any old/dummy account or previous application data. This supersedes the older row-by-row candidate-only scope for the initial zero-start operation; it does not authorize dropping schema objects or changing protected system configuration.
 
-- Current read-only Production counts: **814 application rows across 125 public/private tables**; **12 Auth users, 12 identities, 46 sessions and 76 refresh tokens**; **0 Storage objects / 1 bucket**; `private.app_users` absent; 69 app foreign keys still point to `auth.users`; all three legacy Auth triggers remain enabled.
+- Before reset, read-only Production inventory showed **814 application rows across 125 tables**. The owner-approved reset was executed successfully on **19 December 2026** after protected schema-only baseline [#50366580538](https://github.com/taufx98/sykabelajar4.0/actions/runs/50366580538) passed **99/99 steps** on head `f2e2ca2632471215a5426d7a3f8bc642f6238201`.
 - The reviewed reset script `scripts/auth-migration/stage7-zero-start-reset.sql` explicitly truncates **120/125 application tables in one transaction, without CASCADE**, restarts their owned sequences, and re-seeds only six migration-source badges, three migration-source plan-entitlement pairs, and one referral settings singleton.
 - Five system-configuration tables remain protected from data reset: `public.ad_banner_settings`, `public.organizer_payment_field_settings`, `public.organizer_payment_methods`, `public.payment_gateway_configs`, and `public.payment_gateway_state`. Their settings and credential payloads are preserved and never read/logged; only `payment_gateway_configs.updated_by` and `payment_gateway_state.updated_by` are set to NULL because those two nullable FK columns still referenced legacy Auth UUIDs. Payment configuration otherwise remains outside Better Auth scope.
 - The reset performs fail-closed checks for exact table inventory, 69 application Auth FKs, three Auth triggers, protected-table FK dependencies, external-schema FK dependencies, and unexpected TRUNCATE triggers. Postflight asserts all other reset tables are empty, all 69 Auth FK columns are empty, and protected config plus Auth/Storage row counts are unchanged.
-- **This reset has not yet been run against Production.** It must first pass on the schema-only disposable restore in CI. After that, the same reviewed SQL can be executed against DB2 under the owner's already-given zero-start approval.
-- The 12 old Supabase Auth accounts are not deleted by SQL. They must be removed through Supabase Auth Admin after the application reset; direct SQL against managed `auth.*` tables is prohibited. No old account, profile, session, application row or content is migrated/restored.
+- **Production application-data reset is complete and verified.** The reviewed 120-table transaction executed on DB2; its read-only postflight passed: 117 tables empty, six approved badges + three entitlement defaults + one referral singleton present, five protected system configurations retained (8 rows), both legacy payment updater UUID references nulled, and **0 of 69** application FK columns still reference a legacy Auth UUID. A fresh list of all 125 application tables shows only 18 rows across the 8 expected seed/config tables. The first attempted transaction had rolled back before COMMIT on its updater-FK assertion; the corrected transaction later committed successfully.
+- The **12 old Supabase Auth accounts still remain pending API deletion**: latest counts are 12 users, 12 identities, 46 sessions and 76 refresh tokens. `private.app_users` is still absent; three legacy Auth triggers remain until Stage 3 DDL. The owner-only Auth Admin workflow will remove the 12 accounts through `supabase.auth.admin.deleteUser`; it never changes `auth.*` through SQL. No old account, profile, session, application row or content is migrated/restored.
 
 ---
 
@@ -21,22 +21,10 @@ The 12 legacy Supabase Auth accounts must be removed only through the supported 
 - GitHub Actions secret required: `SUPABASE_SERVICE_ROLE_KEY` (Production DB2 service_role key). Add it via [GitHub Actions repository secrets](https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions); never paste it into chat or commit it.
 - The workflow is triggered only by an owner-authored execution marker commit after the Production reset and read-only postflight pass. Its marker must bind the exact successful schema-only baseline run ID and project `mvdczyitbkxkldjughor`. It verifies the same-parent protected baseline, then verifies live Production reset state before deleting.
 - It deletes exactly 12 users via `supabase.auth.admin.listUsers/deleteUser`, refuses on account-count drift, prints no emails/UUIDs/tokens/metadata, and finishes by verifying all 19 user-scoped Auth tables are empty using read-only SQL. It never modifies Supabase-managed `auth.*` tables via SQL.
-- The execution marker file is intentionally **not present yet**. Do not trigger Auth deletion until the updated zero-start SQL passes on disposable baseline and Production postflight confirms the application reset.
+- The execution marker file is being added in the companion owner-authored marker commit with baseline run ID `50366580538`, the exact successful 99/99 disposable reset baseline. Its push triggers the owner-only workflow after this Production reset and live postflight have both been verified.
 
 ---
 
-## Superseding legacy Auth cleanup execution path — 19 December 2026
-
-The 12 legacy Supabase Auth accounts must be removed only through the supported Supabase Auth Admin API after the application-table reset passes its live Production postflight.
-
-- The owner-only workflow is `.github/workflows/auth-production-clear-legacy-users.yml`, pinned to Production DB2 `mvdczyitbkxkldjughor` and branch `security/auth-poc-stage-1`.
-- GitHub Actions secret required: `SUPABASE_SERVICE_ROLE_KEY` (Production DB2 service_role key). Add it via [GitHub Actions repository secrets](https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions); never paste it into chat or commit it.
-- The workflow runs only from an owner-authored execution-marker commit after the reset and live Production postflight pass. The marker binds the exact successful schema-only baseline run ID and Production project. It refuses unless the supplied baseline's successful disposable reset is the immediate parent commit of the trigger.
-- Before deleting accounts, it runs the read-only live Production postflight and confirms 120-table reset state, six badge seeds, three entitlement seeds, one referral singleton, preserved configuration row counts, both cleared updater UUID references, zero across all 69 legacy Auth FK columns, and unchanged Auth/Storage state.
-- It then deletes exactly 12 accounts via `supabase.auth.admin.listUsers/deleteUser`, refuses on count drift, prints no emails/UUIDs/tokens/metadata, and verifies all 19 user-scoped Auth tables are empty using read-only SQL. It never modifies managed `auth.*` tables via SQL.
-- The execution marker file is intentionally **not present yet**. Do not trigger Auth deletion until the updated zero-start SQL passes on disposable baseline and Production postflight confirms the application reset.
-
----
 
 ## Superseding verified snapshot — 19 December 2026
 
