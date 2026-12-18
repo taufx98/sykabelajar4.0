@@ -165,3 +165,9 @@ jobs:
 
       - name: Verify Stage 7 transactional zero-start reset scope and safeguards
         run: node scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs
+
+      - name: Verify owner-only Supabase Auth zero-start cleanup contract
+        run: node scripts/auth-migration/stage7-auth-admin-zero-start.contract.test.mjs
+
+      - name: Verify owner-only Supabase Auth zero-start cleanup contract
+        run: node scripts/auth-migration/stage7-auth-admin-zero-start.contract.test.mjs
