@@ -25,6 +25,19 @@ The 12 legacy Supabase Auth accounts must be removed only through the supported 
 
 ---
 
+## Superseding legacy Auth cleanup execution path — 19 December 2026
+
+The 12 legacy Supabase Auth accounts must be removed only through the supported Supabase Auth Admin API after the application-table reset passes its live Production postflight.
+
+- The owner-only workflow is `.github/workflows/auth-production-clear-legacy-users.yml`, pinned to Production DB2 `mvdczyitbkxkldjughor` and branch `security/auth-poc-stage-1`.
+- GitHub Actions secret required: `SUPABASE_SERVICE_ROLE_KEY` (Production DB2 service_role key). Add it via [GitHub Actions repository secrets](https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions); never paste it into chat or commit it.
+- The workflow runs only from an owner-authored execution-marker commit after the reset and live Production postflight pass. The marker binds the exact successful schema-only baseline run ID and Production project. It refuses unless the supplied baseline's successful disposable reset is the immediate parent commit of the trigger.
+- Before deleting accounts, it runs the read-only live Production postflight and confirms 120-table reset state, six badge seeds, three entitlement seeds, one referral singleton, preserved configuration row counts, both cleared updater UUID references, zero across all 69 legacy Auth FK columns, and unchanged Auth/Storage state.
+- It then deletes exactly 12 accounts via `supabase.auth.admin.listUsers/deleteUser`, refuses on count drift, prints no emails/UUIDs/tokens/metadata, and verifies all 19 user-scoped Auth tables are empty using read-only SQL. It never modifies managed `auth.*` tables via SQL.
+- The execution marker file is intentionally **not present yet**. Do not trigger Auth deletion until the updated zero-start SQL passes on disposable baseline and Production postflight confirms the application reset.
+
+---
+
 ## Superseding verified snapshot — 19 December 2026
 
 This is the current authoritative state. It supersedes older dated statements below that still describe the PR #457 Worker update as pending or list the prior Production Worker version. Historical entries remain for audit chronology.
