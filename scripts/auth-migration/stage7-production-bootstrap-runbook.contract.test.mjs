@@ -18,7 +18,7 @@ const retentionReview = readJson("docs/security/AUTH-STAGE-7-AUDIT-RETENTION-SOU
 
 const deployedVersion = "32660129-11b2-4239-813c-415dca42ae0f";
 const deploymentRun = "48983076429";
-const currentSnapshot = runbook.split("## Superseding verified snapshot — 16 December 2026")[1]?.split("\n---\n")[0] ?? "";
+const currentSnapshot = runbook.split("## Superseding verified snapshot — 19 December 2026")[1]?.split("\n---\n")[0] ?? "";
 const bootstrapSnapshot = bootstrap.split("## Current superseding snapshot — 12 December 2026")[1]?.split("\n---\n")[0] ?? "";
 
 assert.ok(currentSnapshot.length > 0, "Stage 7 runbook must have the current verified snapshot.");
@@ -27,6 +27,15 @@ assert.match(currentSnapshot, new RegExp(deploymentRun));
 assert.match(currentSnapshot, /Production Worker source deployment is complete/i);
 assert.match(currentSnapshot, /Production SendPulse bootstrap is still a separate pending operation/i);
 assert.ok(currentSnapshot.includes("**19/27 (70.4%)**"), "The current snapshot must show 19/27 completion.");
+assert.match(currentSnapshot, /Workflow #49705259379/);
+assert.match(currentSnapshot, /95\/95 job steps successful and zero failures/i);
+assert.match(currentSnapshot, /zero imported user rows/i);
+assert.match(currentSnapshot, /no Production DDL\/DML/i);
+assert.match(currentSnapshot, /Owner zero-start clarification — 19 December 2026/i);
+assert.match(currentSnapshot, /must not reuse, copy, restore, import or attach any old\/dummy\/test account/i);
+assert.match(currentSnapshot, /User-linked application state starts empty/i);
+assert.match(currentSnapshot, /not a claim that Production has already been cleaned/i);
+
 const checklistStart = runbook.indexOf("## 9. Final GO / NO-GO checklist");
 const checklistEnd = runbook.indexOf("\n## 9A.", checklistStart);
 assert.ok(checklistStart >= 0 && checklistEnd > checklistStart, "The official 27-item checklist must remain in the runbook.");
