@@ -10,6 +10,8 @@ on:
       - "scripts/auth-migration/export-schema-baseline.sh"
       - "scripts/auth-migration/export-schema-baseline.contract.test.mjs"
       - "scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs"
+      - "scripts/auth-migration/stage7-zero-start-reset.sql"
+      - "scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.mjs"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.test.mjs"
       - "scripts/auth-migration/stage3-baseline-metadata.sql"
@@ -148,6 +150,9 @@ jobs:
 
       - name: Test Stage 7 current Production bootstrap runbook contract
         run: node scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs
+
+      - name: Test Stage 7 zero-start reset contract (no secrets)
+        run: node scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs
 
 
       - name: Set isolated workspace paths
@@ -607,6 +612,22 @@ jobs:
             exit 1
           fi
           echo "- Verified 69 FKs/62 tables, 3 Auth triggers, 4 profile triggers/36 columns, 109 auth.uid() policies, 10 dependent functions, and zero imported Auth/profile rows" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Exercise Stage 7 zero-start reset on disposable restore only
+        if: steps.credentials.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e PGPASSWORD=postgres \
+            -v "$GITHUB_WORKSPACE/scripts/auth-migration/stage7-zero-start-reset.sql:/baseline/stage7-zero-start-reset.sql:ro" \
+            postgres:17.6-alpine \
+            psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
+              -X -q --set=ON_ERROR_STOP=1 \
+              --file=/baseline/stage7-zero-start-reset.sql
+          echo "- Executed the 120-table clean-start reset only on the schema-only disposable database." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Confirmed six fresh badge seeds, three plan-entitlement seeds, one referral singleton, zero rows in every other reset table, and unchanged five protected configuration tables." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Confirmed all 69 application FK columns to auth.users remain empty; Auth/Storage schemas and account rows were not modified." >> "$GITHUB_STEP_SUMMARY"
+          echo "- No Production or staging DDL/DML was executed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compare every restored auth.users FK with the reviewed production catalog
         if: steps.credentials.outputs.available == 'true'
