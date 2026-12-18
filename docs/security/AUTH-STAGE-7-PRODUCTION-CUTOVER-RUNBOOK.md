@@ -13,6 +13,18 @@ The owner reconfirmed that SYKABELAJAR must start without any old/dummy account 
 
 ---
 
+## Superseding legacy Auth cleanup execution path — 19 December 2026
+
+The 12 legacy Supabase Auth accounts must be removed only through the supported Supabase Auth Admin API after the application-table reset passes its live Production postflight. A secure owner-only workflow has been added:
+
+- Workflow: `.github/workflows/auth-production-clear-legacy-users.yml` (on the Better Auth branch `security/auth-poc-stage-1`).
+- GitHub Actions secret required: `SUPABASE_SERVICE_ROLE_KEY` (Production DB2 service_role key). Add it via [GitHub Actions repository secrets](https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions); never paste it into chat or commit it.
+- The workflow is triggered only by an owner-authored execution marker commit after the Production reset and read-only postflight pass. Its marker must bind the exact successful schema-only baseline run ID and project `mvdczyitbkxkldjughor`. It verifies the same-parent protected baseline, then verifies live Production reset state before deleting.
+- It deletes exactly 12 users via `supabase.auth.admin.listUsers/deleteUser`, refuses on account-count drift, prints no emails/UUIDs/tokens/metadata, and finishes by verifying all 19 user-scoped Auth tables are empty using read-only SQL. It never modifies Supabase-managed `auth.*` tables via SQL.
+- The execution marker file is intentionally **not present yet**. Do not trigger Auth deletion until the updated zero-start SQL passes on disposable baseline and Production postflight confirms the application reset.
+
+---
+
 ## Superseding verified snapshot — 19 December 2026
 
 This is the current authoritative state. It supersedes older dated statements below that still describe the PR #457 Worker update as pending or list the prior Production Worker version. Historical entries remain for audit chronology.
