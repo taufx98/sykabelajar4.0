@@ -11,6 +11,7 @@ const readJson = (relative) => JSON.parse(read(relative));
 const sql = read("scripts/auth-migration/stage7-zero-start-reset.sql");
 const primaryKeys = readJson("scripts/auth-migration/live-app-primary-key-catalog.json");
 const disposition = readJson("docs/security/AUTH-STAGE-7-ZERO-START-TABLE-DISPOSITION-DRAFT.json");
+const ownerDecision = readJson("docs/security/AUTH-STAGE-7-ZERO-START-EXECUTION-DECISION-2026-12-19.json");
 
 const protectedTables = [
   "public.ad_banner_settings",
@@ -91,6 +92,20 @@ assert.match(sql, /never by direct SQL against auth\.\*/i);
 
 assert.deepEqual(disposition.entries.map((entry) => entry.table).sort(), allTables);
 assert.equal(disposition.production_execution_allowed, false);
+assert.equal(ownerDecision.status, "OWNER_APPROVED_ZERO_START_SCOPE_PENDING_DISPOSABLE_TEST_AND_PRODUCTION_EXECUTION");
+assert.equal(ownerDecision.owner_decision.clean_start, true);
+assert.equal(ownerDecision.owner_decision.old_or_dummy_accounts_migrated, false);
+assert.equal(ownerDecision.owner_decision.old_or_dummy_application_rows_retained, false);
+assert.equal(ownerDecision.scope.application_tables_total, 125);
+assert.equal(ownerDecision.scope.clear_application_tables, 120);
+assert.deepEqual(ownerDecision.scope.preserve_system_configuration_tables, protectedTables);
+assert.equal(ownerDecision.scope.source_reseeds["public.badges"].length, 6);
+assert.equal(ownerDecision.scope.source_reseeds["public.plan_entitlements"].length, 3);
+assert.equal(ownerDecision.auth_and_storage.auth_users_deletion_method,
+  "Supabase Auth Admin API only. Do not DELETE/TRUNCATE managed auth.* tables directly.");
+assert.equal(ownerDecision.guardrails.direct_sql_delete_from_auth_users_allowed, false);
+assert.equal(ownerDecision.execution_gates.run_reset_on_schema_only_disposable_restore_first, true);
+
 
 console.log("PASS: Stage 7 zero-start reset explicitly clears all 120 unprotected application tables in one transaction.");
 console.log("PASS: five protected system-configuration tables, Supabase Auth/Storage, and all schema objects remain untouched.");
