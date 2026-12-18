@@ -12,6 +12,10 @@ on:
       - "scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs"
       - "scripts/auth-migration/stage7-zero-start-reset.sql"
       - "scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs"
+      - "scripts/auth-migration/clear-legacy-supabase-auth-users.mjs"
+      - "scripts/auth-migration/stage7-auth-admin-zero-start.contract.test.mjs"
+      - "scripts/auth-migration/stage7-zero-start-production-postflight.sql"
+      - ".github/workflows/auth-production-clear-legacy-users.yml"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.mjs"
       - "scripts/auth-migration/verify-restored-auth-fk-catalog.test.mjs"
       - "scripts/auth-migration/stage3-baseline-metadata.sql"
@@ -153,6 +157,9 @@ jobs:
 
       - name: Test Stage 7 zero-start reset contract (no secrets)
         run: node scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs
+
+      - name: Test owner-only Supabase Auth zero-start cleanup contract (no secrets)
+        run: node scripts/auth-migration/stage7-auth-admin-zero-start.contract.test.mjs
 
 
       - name: Set isolated workspace paths
