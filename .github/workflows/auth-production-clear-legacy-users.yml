@@ -33,7 +33,8 @@ jobs:
           import { readFileSync, appendFileSync } from "node:fs";
           const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
           const message = event.head_commit?.message ?? "";
-          const match = message.match(/^EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id=(\d+)$/);
+          const firstLine = message.split(/\r?\n/, 1)[0].trim();
+          const match = firstLine.match(/^EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id=(\d+)/);
           if (!match) throw new Error("Exact Stage 7 Auth zero-start trigger commit title is required.");
           const marker = JSON.parse(readFileSync("scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json", "utf8"));
           if (String(marker.baseline_run_id) !== match[1] ||
