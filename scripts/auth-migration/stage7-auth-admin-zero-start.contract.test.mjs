@@ -11,6 +11,7 @@ const productionPostflight = read("scripts/auth-migration/stage7-zero-start-prod
 
 assert.match(script, /const PROJECT_REF = "mvdczyitbkxkldjughor"/);
 assert.match(script, /const EXPECTED_USERS = 12/);
+assert.match(script, /users.length > EXPECTED_USERS/);
 assert.match(script, /client\.auth\.admin\.listUsers/);
 assert.match(script, /client\.auth\.admin\.deleteUser\(user\.id\)/);
 assert.match(script, /remaining\.length !== 0/);
