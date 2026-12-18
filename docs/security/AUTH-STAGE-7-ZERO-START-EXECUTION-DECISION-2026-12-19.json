@@ -35,7 +35,7 @@
       "old catalog/content rows, banners, school and season rows",
       "all demo/test fixtures and user-linked application data"
     ],
-    "protected_configuration_policy": "The five listed configuration/system tables remain unchanged and their values are not selected, logged or transformed. Payment configuration is outside Better Auth scope.",
+    "protected_configuration_policy": "Preserve all five protected configuration row payloads without reading or logging secrets; clear only public.payment_gateway_configs.updated_by and public.payment_gateway_state.updated_by (nullable ON DELETE SET NULL Auth attribution FKs) so no legacy Auth UUID remains.",
     "source_reseeds": {
       "public.plan_entitlements": [
         {
@@ -77,7 +77,11 @@
         "base_reward_amount": 5,
         "updated_by": null
       }
-    }
+    },
+    "legacy_auth_attribution_columns_cleared": [
+      "public.payment_gateway_configs.updated_by",
+      "public.payment_gateway_state.updated_by"
+    ]
   },
   "auth_and_storage": {
     "auth_users_observed": 12,
