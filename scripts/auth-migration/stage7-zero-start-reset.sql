@@ -3,15 +3,18 @@
 -- This file is tested on the schema-only disposable restore before Production execution.
 -- It deliberately does NOT delete auth.users: Supabase-managed Auth users must be
 -- removed through the supported Auth Admin API, never by direct SQL against auth.*.
--- Five protected system-configuration tables are preserved unchanged and are
--- outside the Better Auth data reset. No payment/config payloads are read or logged.
+-- Five protected system-configuration tables and their settings remain; only two
+-- old Auth-user attribution columns (updated_by) are nulled to remove legacy UUID links.
+-- No payment/config payloads are read or logged.
 --
 -- Cleared: 120/125 public/private application tables (all user data, transactions,
 -- content/catalog, audit/diagnostic histories, lookup assignments and test fixtures).
 -- Recreated from checked-in source defaults only:
 --   6 badges; 3 plan-entitlement pairs; 1 referral-program singleton.
--- Preserved unchanged: ad_banner_settings, organizer_payment_field_settings,
+-- Preserved configuration: ad_banner_settings, organizer_payment_field_settings,
 -- organizer_payment_methods, payment_gateway_configs, payment_gateway_state.
+-- Nullified legacy Auth attribution only: payment_gateway_configs.updated_by,
+-- payment_gateway_state.updated_by; settings/credentials themselves are untouched.
 -- No schema objects, managed Auth/Storage schemas, buckets, DNS or Workers are dropped.
 
 BEGIN;
@@ -778,6 +781,17 @@ TRUNCATE TABLE
   public.xp_ledger
 RESTART IDENTITY;
 
+-- Preserve all protected payment/system configuration, but do not retain a
+-- pointer to any legacy Supabase Auth UUID. These are the only protected-table
+-- values changed; both columns are optional audit attribution FKs with SET NULL.
+UPDATE public.payment_gateway_configs
+SET updated_by = NULL
+WHERE updated_by IS NOT NULL;
+
+UPDATE public.payment_gateway_state
+SET updated_by = NULL
+WHERE updated_by IS NOT NULL;
+
 -- Fresh source-controlled defaults; never copy old row payloads or identifiers.
 INSERT INTO public.plan_entitlements(plan_code,capability,limit_value,config)
 VALUES
@@ -967,6 +981,11 @@ BEGIN
        WHERE id=true AND is_active=true AND base_reward_amount=5 AND updated_by IS NULL
      ) THEN
     RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_REFERRAL_DEFAULT_INVALID';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.payment_gateway_configs WHERE updated_by IS NOT NULL)
+     OR EXISTS (SELECT 1 FROM public.payment_gateway_state WHERE updated_by IS NOT NULL) THEN
+    RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_PROTECTED_AUTH_ATTRIBUTION_NOT_EMPTY';
   END IF;
 
   FOR v_fk IN
