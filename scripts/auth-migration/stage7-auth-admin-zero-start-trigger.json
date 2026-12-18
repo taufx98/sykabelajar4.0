@@ -1,0 +1,8 @@
+{
+  "operation": "DELETE_ALL_LEGACY_SUPABASE_AUTH_USERS",
+  "project_ref": "mvdczyitbkxkldjughor",
+  "baseline_run_id": 50366580538,
+  "baseline_head_sha": "f2e2ca2632471215a5426d7a3f8bc642f6238201",
+  "production_zero_start_postflight": "PASS",
+  "authorization_scope": "Owner-approved zero-start: delete every remaining legacy Supabase Auth user; no account/application data is retained."
+}
