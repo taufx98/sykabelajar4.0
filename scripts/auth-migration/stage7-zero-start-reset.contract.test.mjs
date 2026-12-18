@@ -71,6 +71,11 @@ assert.match(sql, /ZERO_START_ABORT_EXTERNAL_SCHEMA_REFERENCES_RESET_TABLE/);
 assert.match(sql, /ZERO_START_ABORT_UNREVIEWED_TRUNCATE_TRIGGER/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_CONFIG_CHANGED/);
+assert.match(sql, /UPDATE public\\.payment_gateway_configs\\s+SET updated_by = NULL/i);
+assert.match(sql, /UPDATE public\\.payment_gateway_state\\s+SET updated_by = NULL/i);
+assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_AUTH_ATTRIBUTION_NOT_EMPTY/);
+assert.equal(sql.match(/UPDATE public\\.(?:payment_gateway_configs|payment_gateway_state)/gi)?.length, 2,
+  "only two approved protected-table attribution columns may be nulled");
 assert.match(sql, /ZERO_START_POSTFLIGHT_PLATFORM_DATA_CHANGED/);
 
 assert.match(sql, /'PREMIUM','essay_ai_assessment',1,'\{"enabled":true\}'::jsonb/);
@@ -108,6 +113,6 @@ assert.equal(ownerDecision.execution_gates.run_reset_on_schema_only_disposable_r
 
 
 console.log("PASS: Stage 7 zero-start reset explicitly clears all 120 unprotected application tables in one transaction.");
-console.log("PASS: five protected system-configuration tables, Supabase Auth/Storage, and all schema objects remain untouched.");
+console.log("PASS: five protected system-configuration tables retain their settings; only two legacy updated_by Auth references are nulled.");
 console.log("PASS: only six badge definitions, three plan-entitlement source pairs, and one referral singleton are recreated from approved defaults.");
 console.log("PASS: project/table/FK/trigger/external-dependency preflights and postflight zero-state assertions fail closed.");
