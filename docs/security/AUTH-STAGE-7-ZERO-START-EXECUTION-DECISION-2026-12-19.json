@@ -159,5 +159,17 @@
     "storage_objects": 0,
     "storage_buckets": 1,
     "postflight": "PASS"
+  },
+  "auth_admin_execution": {
+    "status": "BLOCKED_MISSING_GITHUB_ACTIONS_SECRET",
+    "attempted_workflow_run_id": 50368382849,
+    "attempted_at": "2026-12-19",
+    "result": "Workflow verified 99/99 same-parent baseline and live Production zero-start postflight, then stopped before invoking Supabase Auth Admin API because SUPABASE_SERVICE_ROLE_KEY is not configured.",
+    "accounts_deleted": 0,
+    "users_remaining": 12,
+    "required_secret_name": "SUPABASE_SERVICE_ROLE_KEY",
+    "secret_value_handling": "Production DB2 service_role key must be saved directly in GitHub Actions repository secrets; never shared in chat.",
+    "secret_settings_url": "https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions",
+    "retry_design": "Protected Auth Production Schema Baseline workflow now triggers when the one-time auth cleanup marker JSON changes; after secret setup, run a fresh baseline and update marker with that run ID, then merge an owner-authored execution commit."
   }
 }

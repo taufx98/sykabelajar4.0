@@ -54,6 +54,7 @@ for (const requiredPath of [
   "docs/security/AUTH-STAGE-7-SYSTEM-LOG-COLLECTOR-ACL-RESTORE.sql",
   "scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.contract.test.mjs",
   "scripts/auth-migration/stage7-post-stage3-user-rpc-issuer-guards.regression.sql",
+  "scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json",
 ]) {
   assert.ok(push.includes(requiredPath),
     "A Stage 7 security baseline input must trigger the read-only Production schema baseline: " + requiredPath);
