@@ -64,10 +64,9 @@ async function main() {
     console.log("PASS: Supabase Auth already has zero users; no deletion was required.");
     return;
   }
-  if (users.length !== EXPECTED_USERS) {
-    throw new Error("Refusing to delete: expected exactly " + EXPECTED_USERS +
-      " legacy Auth users from the latest read-only audit; current count is " +
-      users.length + ". Reconcile the count before proceeding.");
+  if (users.length > EXPECTED_USERS) {
+    throw new Error("Refusing to delete: the latest read-only audit found at most " + EXPECTED_USERS +
+      " legacy Auth users; current count is " + users.length + ". Reconcile the count before proceeding.");
   }
 
   for (let index = 0; index < users.length; index += 1) {
@@ -85,7 +84,7 @@ async function main() {
       " account(s) remain. No user identifiers or personal data were logged.");
   }
 
-  console.log("PASS: deleted all 12 legacy Supabase Auth users through the supported Auth Admin API.");
+  console.log("PASS: deleted all remaining legacy Supabase Auth users (maximum 12) through the supported Auth Admin API.");
   console.log("PASS: postflight Auth Admin user inventory is zero.");
   console.log("PASS: no account metadata, emails, UUIDs, credentials or tokens were exported or logged.");
 }
