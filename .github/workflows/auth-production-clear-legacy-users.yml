@@ -1,0 +1,141 @@
+name: Stage 7 — Delete legacy Supabase Auth users (owner-only zero-start)
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_run_id:
+        description: "Successful same-head Auth Production Schema Baseline run that passed the disposable 120-table zero-start reset"
+        required: true
+        type: string
+      confirmation:
+        description: "Type DELETE-ALL-LEGACY-AUTH-USERS-mvdczyitbkxkldjughor exactly"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stage7-auth-admin-zero-start-production
+  cancel-in-progress: false
+
+jobs:
+  delete-legacy-auth-users:
+    if: \${{ github.actor == 'taufx98' && github.ref == 'refs/heads/security/auth-poc-stage-1' }}
+    name: Delete legacy users via Supabase Auth Admin API
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPECTED_PROJECT_REF: mvdczyitbkxkldjughor
+      BASELINE_RUN_ID: \${{ inputs.baseline_run_id }}
+      CONFIRMATION: \${{ inputs.confirmation }}
+    steps:
+      - name: Checkout the protected Better Auth branch
+        uses: actions/checkout@v4
+
+      - name: Verify the owner confirmation before loading any secret
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRMATION" != "DELETE-ALL-LEGACY-AUTH-USERS-mvdczyitbkxkldjughor" ]]; then
+            echo "::error::Exact owner confirmation phrase is required."
+            exit 1
+          fi
+          if [[ ! "$BASELINE_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::A numeric successful baseline run ID is required."
+            exit 1
+          fi
+          echo "Owner confirmation format passed; no secret has been loaded."
+
+      - name: Verify same-head disposable zero-start baseline succeeded
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASELINE_RUN_ID" > "$RUNNER_TEMP/stage7-baseline-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASELINE_RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/stage7-baseline-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/branches/security/auth-poc-stage-1" > "$RUNNER_TEMP/stage7-current-branch.json"
+
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const read = (name) => JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/" + name, "utf8"));
+          const run = read("stage7-baseline-run.json");
+          const jobs = read("stage7-baseline-jobs.json").jobs ?? [];
+          const branch = read("stage7-current-branch.json");
+          if (run.name !== "Auth Production Schema Baseline" ||
+              run.status !== "completed" ||
+              run.conclusion !== "success" ||
+              run.head_branch !== "security/auth-poc-stage-1" ||
+              run.head_sha !== branch.commit?.sha) {
+            throw new Error("The supplied Production schema-only baseline is not a successful run on the current protected branch head.");
+          }
+          const job = jobs.find((entry) => entry.name === "Read-only production export and isolated restore");
+          if (!job || job.conclusion !== "success") {
+            throw new Error("The schema-only disposable restore job did not complete successfully.");
+          }
+          const reset = (job.steps ?? []).find((entry) =>
+            entry.name === "Exercise Stage 7 zero-start reset on disposable restore only");
+          if (!reset || reset.conclusion !== "success") {
+            throw new Error("The 120-table reset/postflight has not passed on the disposable restore.");
+          }
+          console.log("PASS: same-head schema-only baseline and disposable 120-table reset/postflight succeeded.");
+          NODE
+
+      - name: Install pinned repository dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Delete the 12 legacy accounts through Auth Admin API
+        env:
+          SUPABASE_URL: https://mvdczyitbkxkldjughor.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUTH_ADMIN_ZERO_START_CONFIRMATION: \${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [[ -z "\${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+            echo "::error::Repository secret SUPABASE_SERVICE_ROLE_KEY is not configured. Add the Production legacy service_role key as a GitHub Actions secret; do not paste it into chat."
+            exit 1
+          fi
+          node scripts/auth-migration/clear-legacy-supabase-auth-users.mjs
+
+      - name: Verify Auth-owned account state is zero (read-only SQL)
+        env:
+          SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          set +x
+          if [[ -z "\${SUPABASE_DB_URL:-}" ]]; then
+            echo "::error::Repository secret SUPABASE_DB_URL is unavailable for the read-only Auth postflight."
+            exit 1
+          fi
+          sql=$(cat <<'SQL'
+          SELECT
+            (SELECT count(*) FROM auth.users),
+            (SELECT count(*) FROM auth.identities),
+            (SELECT count(*) FROM auth.sessions),
+            (SELECT count(*) FROM auth.refresh_tokens),
+            (SELECT count(*) FROM auth.mfa_amr_claims),
+            (SELECT count(*) FROM auth.mfa_factors),
+            (SELECT count(*) FROM auth.mfa_challenges),
+            (SELECT count(*) FROM auth.mfa_recovery_code_sets),
+            (SELECT count(*) FROM auth.mfa_recovery_codes),
+            (SELECT count(*) FROM auth.one_time_tokens),
+            (SELECT count(*) FROM auth.flow_state),
+            (SELECT count(*) FROM auth.webauthn_credentials),
+            (SELECT count(*) FROM auth.webauthn_challenges),
+            (SELECT count(*) FROM auth.oauth_authorizations),
+            (SELECT count(*) FROM auth.oauth_consents),
+            (SELECT count(*) FROM auth.oauth_client_states),
+            (SELECT count(*) FROM auth.saml_relay_states),
+            (SELECT count(*) FROM auth.scim_users),
+            (SELECT count(*) FROM auth.scim_tokens);
+          SQL
+          )
+          actual="$(docker run --rm --network host --env SUPABASE_DB_URL postgres:17.6-alpine \
+            sh -eu -c 'psql "$SUPABASE_DB_URL" -X -qAt --field-separator="|" --set=ON_ERROR_STOP=1 --command "$1"' sh "$sql")"
+          expected="0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Auth Admin deletion ran, but one or more user-scoped Auth tables remain non-empty. No table contents or identifiers were read."
+            exit 1
+          fi
+          echo "PASS: 19 user-scoped Auth tables are empty. No managed Auth schema was modified through SQL."
