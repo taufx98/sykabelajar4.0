@@ -13,6 +13,18 @@ The owner reconfirmed that SYKABELAJAR must start without any old/dummy account 
 
 ---
 
+## Superseding legacy Auth-user cleanup path — 19 December 2026
+
+The Production reset SQL deliberately does not delete Supabase-managed `auth.*` rows. Once the same-head protected baseline has completed successfully and its `Exercise Stage 7 zero-start reset on disposable restore only` step is green, use the owner-only workflow:
+
+- Workflow: [Stage 7 — Delete legacy Supabase Auth users](https://github.com/taufx98/sykabelajar4.0/actions/workflows/auth-production-clear-legacy-users.yml).
+- Required repository Actions secret: `SUPABASE_SERVICE_ROLE_KEY` (the Production DB2 legacy `service_role` key from Supabase API Keys). Never paste it into chat or commit it.
+- Inputs: the successful same-head baseline run ID; exact confirmation `DELETE-ALL-LEGACY-AUTH-USERS-mvdczyitbkxkldjughor`.
+- The workflow is pinned to Production DB2 `mvdczyitbkxkldjughor`, owner actor `taufx98`, and branch `security/auth-poc-stage-1`. It refuses unless the supplied baseline has a green 120-table disposable reset on the current branch head.
+- It lists and deletes exactly the 12 legacy users using `supabase.auth.admin.listUsers/deleteUser`; it never reads or logs emails, user IDs, metadata, credentials or tokens. It then verifies 19 user-scoped Auth tables are empty through a read-only SQL count. It never deletes Auth rows with SQL.
+- This step must occur after the application-table reset and before applying Stage 3 identity-root/FK DDL. If the service-role secret is not present, the workflow stops without deleting anything.
+
+---
 ## Superseding verified snapshot — 19 December 2026
 
 This is the current authoritative state. It supersedes older dated statements below that still describe the PR #457 Worker update as pending or list the prior Production Worker version. Historical entries remain for audit chronology.
