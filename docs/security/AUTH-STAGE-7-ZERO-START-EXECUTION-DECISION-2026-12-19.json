@@ -3,7 +3,7 @@
   "decision_id": "SYKABELAJAR_STAGE7_ZERO_START_EXECUTION_SCOPE_2026_12_19",
   "project_ref": "mvdczyitbkxkldjughor",
   "decision_date": "2026-12-19",
-  "status": "OWNER_APPROVED_ZERO_START_SCOPE_PENDING_DISPOSABLE_TEST_AND_PRODUCTION_EXECUTION",
+  "status": "PRODUCTION_APPLICATION_DATA_RESET_COMPLETE_AUTH_ADMIN_USER_DELETION_PENDING",
   "source": "Owner's explicit instruction to retain no dummy or prior application data and to proceed with the already-approved Production zero-start operation.",
   "owner_decision": {
     "clean_start": true,
@@ -101,7 +101,11 @@
     "exact_three_Auth_trigger_preflight": true,
     "protected_config_unchanged_postflight": true,
     "zero_all_69_application_auth_fk_columns_postflight": true,
-    "production_reset_execution_after_disposable_ci_pass": true
+    "production_reset_execution_after_disposable_ci_pass": true,
+    "production_reset_executed": true,
+    "production_reset_postflight_passed": true,
+    "production_reset_executed_at": "2026-12-19",
+    "auth_admin_deletion_pending": true
   },
   "guardrails": {
     "drop_schema_allowed": false,
@@ -117,5 +121,43 @@
     "reset_sql": "scripts/auth-migration/stage7-zero-start-reset.sql",
     "reset_contract": "scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs",
     "disposable_workflow": ".github/workflows/auth-schema-baseline.yml"
+  },
+  "production_execution": {
+    "baseline_run_id": 50366580538,
+    "baseline_head_sha": "f2e2ca2632471215a5426d7a3f8bc642f6238201",
+    "baseline_steps": "99/99",
+    "reset_sql_sha": "abfc10548fc9fab81f495be2c9a1b45ec8df7ec7",
+    "postflight_sql_sha": "d7f3923f1e20afa6d1981dd8766f23c855b18f02",
+    "before_application_rows": 814,
+    "application_tables": 125,
+    "tables_cleared": 120,
+    "empty_tables_after_seed": 117,
+    "recreated_seed_rows": {
+      "badges": 6,
+      "plan_entitlements": 3,
+      "referral_program_settings": 1
+    },
+    "protected_config_rows": {
+      "ad_banner_settings": 1,
+      "organizer_payment_field_settings": 3,
+      "organizer_payment_methods": 1,
+      "payment_gateway_configs": 2,
+      "payment_gateway_state": 1
+    },
+    "protected_auth_attribution_columns_cleared": [
+      "public.payment_gateway_configs.updated_by",
+      "public.payment_gateway_state.updated_by"
+    ],
+    "legacy_auth_fk_columns_empty": "69/69",
+    "current_application_rows": 18,
+    "remaining_legacy_auth_users": 12,
+    "remaining_auth_identities": 12,
+    "remaining_auth_sessions": 46,
+    "remaining_auth_refresh_tokens": 76,
+    "private_app_users_exists": false,
+    "legacy_auth_triggers_remaining": 3,
+    "storage_objects": 0,
+    "storage_buckets": 1,
+    "postflight": "PASS"
   }
 }

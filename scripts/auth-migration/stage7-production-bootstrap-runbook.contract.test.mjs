@@ -30,11 +30,14 @@ assert.ok(currentSnapshot.includes("**19/27 (70.4%)**"), "The current snapshot m
 assert.match(currentSnapshot, /Workflow #49705259379/);
 assert.match(currentSnapshot, /95\/95 job steps successful and zero failures/i);
 assert.match(currentSnapshot, /zero imported user rows/i);
-assert.match(currentSnapshot, /no Production DDL\/DML/i);
+assert.match(currentSnapshot, /Production application-data portion of zero-start is now complete/i);
+assert.match(currentSnapshot, /no Production schema DDL, Worker\/Pages release/i);
 assert.match(currentSnapshot, /Owner zero-start clarification — 19 December 2026/i);
 assert.match(currentSnapshot, /must not reuse, copy, restore, import or attach any old\/dummy\/test account/i);
 assert.match(currentSnapshot, /User-linked application state starts empty/i);
-assert.match(currentSnapshot, /not a claim that Production has already been cleaned/i);
+assert.match(currentSnapshot, /Production application-data portion of zero-start is now complete/i);
+assert.match(currentSnapshot, /remaining 12 Supabase Auth accounts still require API deletion/i);
+assert.match(currentSnapshot, /99\/99 steps/i);
 
 const checklistStart = runbook.indexOf("## 9. Final GO / NO-GO checklist");
 const checklistEnd = runbook.indexOf("\n## 9A.", checklistStart);
