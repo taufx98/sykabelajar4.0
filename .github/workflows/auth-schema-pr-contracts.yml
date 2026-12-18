@@ -162,3 +162,6 @@ jobs:
 
       - name: Verify Stage 7 current Production bootstrap and zero-start gates
         run: node scripts/auth-migration/stage7-production-bootstrap-runbook.contract.test.mjs
+
+      - name: Verify Stage 7 transactional zero-start reset scope and safeguards
+        run: node scripts/auth-migration/stage7-zero-start-reset.contract.test.mjs
