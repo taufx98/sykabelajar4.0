@@ -23,7 +23,7 @@ assert.doesNotMatch(script, /console\.log\([^)]*(?:SUPABASE_SERVICE_ROLE_KEY|Aut
 assert.doesNotMatch(script, /DELETE\s+FROM\s+auth\./i);
 assert.doesNotMatch(script, /TRUNCATE\s+(?:TABLE\s+)?auth\./i);
 
-assert.ok(workflow.includes("on:\\n  push:"));
+assert.match(workflow, /^on:[\\s\\S]*?push:/);
 assert.ok(workflow.includes("scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json"));
 assert.ok(workflow.includes("EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id="));
 assert.ok(workflow.includes("run.head_sha !== event.before"));
