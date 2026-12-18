@@ -23,7 +23,7 @@ assert.doesNotMatch(script, /console\.log\([^)]*(?:SUPABASE_SERVICE_ROLE_KEY|Aut
 assert.doesNotMatch(script, /DELETE\s+FROM\s+auth\./i);
 assert.doesNotMatch(script, /TRUNCATE\s+(?:TABLE\s+)?auth\./i);
 
-assert.match(workflow, /^on:[\\s\\S]*?push:/);
+assert.ok(workflow.includes("on:" + String.fromCharCode(10) + "  push:"), "Auth cleanup workflow must use a push marker trigger.");
 assert.ok(workflow.includes("scripts/auth-migration/stage7-auth-admin-zero-start-trigger.json"));
 assert.ok(workflow.includes("EXECUTE_STAGE7_AUTH_ZERO_START baseline_run_id="));
 assert.ok(workflow.includes("run.head_sha !== event.before"));
@@ -35,7 +35,9 @@ assert.match(workflow, /baseline_run_id/);
 assert.ok(workflow.includes("scripts/auth-migration/stage7-zero-start-production-postflight.sql"));
 assert.ok(productionPostflight.includes("ZERO_START_PRODUCTION_POSTFLIGHT_TABLE_NOT_EMPTY"));
 assert.ok(productionPostflight.includes("ZERO_START_PRODUCTION_POSTFLIGHT_LEGACY_AUTH_REFERENCE"));
-assert.ok(!/\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP)\\b/i.test(productionPostflight));
+for (const forbidden of ["INSERT INTO", "UPDATE ", "DELETE FROM", "TRUNCATE ", "ALTER TABLE", "DROP TABLE", "DROP SCHEMA"]) {
+  assert.ok(!productionPostflight.toUpperCase().includes(forbidden), "Production postflight must be read-only: " + forbidden);
+}
 assert.match(workflow, /Exercise Stage 7 zero-start reset on disposable restore only/);
 assert.match(workflow, /SUPABASE_DB_URL/);
 assert.match(workflow, /auth\.users/);
