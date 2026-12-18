@@ -29,7 +29,7 @@ assert.equal(new Set(allTables).size, 125);
 const resetTables = allTables.filter((table) => !protectedTables.includes(table));
 assert.equal(resetTables.length, 120);
 
-const truncateMatch = sql.match(/TRUNCATE TABLE\\s+([\\s\\S]*?)\\s+RESTART IDENTITY;/i);
+const truncateMatch = sql.match(/TRUNCATE TABLE\s+([\s\S]*?)\s+RESTART IDENTITY;/i);
 assert.ok(truncateMatch, "reset must contain one bounded, explicit TRUNCATE statement");
 const actualTruncateTables = truncateMatch[1]
   .split(",")
@@ -40,7 +40,7 @@ assert.deepEqual(actualTruncateTables, resetTables,
   "reset must clear every unprotected application table and no protected/system table");
 assert.equal(sql.match(/TRUNCATE TABLE/gi)?.length, 1,
   "reset must use one atomic TRUNCATE statement");
-assert.doesNotMatch(truncateMatch[1], /auth\\.|storage\\./i);
+assert.doesNotMatch(truncateMatch[1], /auth\.|storage\./i);
 assert.doesNotMatch(truncateMatch[0], /CASCADE/i,
   "never cascade outside the explicitly enumerated application table set");
 
@@ -49,12 +49,12 @@ for (const table of protectedTables) {
   assert.ok(!actualTruncateTables.includes(table), "protected configuration must not be truncated: " + table);
 }
 for (const forbidden of [
-  /DROP\\s+SCHEMA/i,
-  /DROP\\s+TABLE/i,
-  /DELETE\\s+FROM\\s+auth\\./i,
-  /TRUNCATE\\s+(?:TABLE\\s+)?auth\\./i,
-  /TRUNCATE\\s+(?:TABLE\\s+)?storage\\./i,
-  /ALTER\\s+TABLE/i,
+  /DROP\s+SCHEMA/i,
+  /DROP\s+TABLE/i,
+  /DELETE\s+FROM\s+auth\./i,
+  /TRUNCATE\s+(?:TABLE\s+)?auth\./i,
+  /TRUNCATE\s+(?:TABLE\s+)?storage\./i,
+  /ALTER\s+TABLE/i,
 ]) {
   assert.doesNotMatch(sql, forbidden, "zero-start reset must not mutate managed schemas or drop schema objects");
 }
@@ -62,7 +62,7 @@ assert.match(sql, /^BEGIN;/m);
 assert.match(sql, /^COMMIT;/m);
 assert.match(sql, /SET LOCAL lock_timeout = '5s'/);
 assert.match(sql, /SET LOCAL statement_timeout = '5min'/);
-assert.match(sql, /private\\.app_users.*?ZERO_START_ABORT_IDENTITY_ROOT_ALREADY_EXISTS/s);
+assert.match(sql, /private\.app_users.*?ZERO_START_ABORT_IDENTITY_ROOT_ALREADY_EXISTS/s);
 assert.match(sql, /v_fk_count <> 69/);
 assert.match(sql, /v_auth_trigger_count <> 3/);
 assert.match(sql, /ZERO_START_ABORT_PROTECTED_TABLE_REFERENCES_RESET_TABLE/);
@@ -72,9 +72,9 @@ assert.match(sql, /ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_CONFIG_CHANGED/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_PLATFORM_DATA_CHANGED/);
 
-assert.match(sql, /'PREMIUM','essay_ai_assessment',1,'\\{\\"enabled\\":true\\}'::jsonb/);
-assert.match(sql, /'PRO','twibbon_canvas',1,'\\{\\"enabled\\":true\\}'::jsonb/);
-assert.match(sql, /'PREMIUM','twibbon_canvas',1,'\\{\\"enabled\\":true\\}'::jsonb/);
+assert.match(sql, /'PREMIUM','essay_ai_assessment',1,'\{"enabled":true\}'::jsonb/);
+assert.match(sql, /'PRO','twibbon_canvas',1,'\{"enabled":true\}'::jsonb/);
+assert.match(sql, /'PREMIUM','twibbon_canvas',1,'\{"enabled":true\}'::jsonb/);
 for (const code of [
   "COMPETITION_MASTER",
   "SEVEN_DAY_STREAK",
@@ -85,9 +85,9 @@ for (const code of [
 ]) {
   assert.ok(sql.includes("'" + code + "'"), "missing source-managed badge seed: " + code);
 }
-assert.match(sql, /INSERT INTO private\\.referral_program_settings\\(id,is_active,base_reward_amount,updated_by\\)\\s*VALUES\\(true,true,5,NULL\\)/i);
+assert.match(sql, /INSERT INTO private\.referral_program_settings\(id,is_active,base_reward_amount,updated_by\)\s*VALUES\(true,true,5,NULL\)/i);
 assert.match(sql, /Never copy old row payloads or identifiers/i);
-assert.match(sql, /never by direct SQL against auth\\.\\*/i);
+assert.match(sql, /never by direct SQL against auth\.\*/i);
 
 assert.deepEqual(disposition.entries.map((entry) => entry.table).sort(), allTables);
 assert.equal(disposition.production_execution_allowed, false);
