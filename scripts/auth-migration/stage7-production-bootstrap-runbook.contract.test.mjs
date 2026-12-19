@@ -69,6 +69,15 @@ assert.doesNotMatch(bootstrapSnapshot, /DB2 Stage 3 identity\/FK\/issuer DDL is 
 assert.match(bootstrap, /Enable Production provisioning after Stage 3 and SendPulse bootstrap/);
 assert.match(bootstrap, /ENABLE-PRODUCTION-PROVISIONING-sykabelajar-auth-prod-DB2-IDENTITY-ROOT-SENDPULSE/);
 assert.match(bootstrap, /Stage 3 core Production DB2 identity-root\/FK\/trigger DDL \*\*has been applied and verified\*\*/);
+assert.match(bootstrap, /separate explicit owner approval for the Production issuer\/security DDL/);
+assert.match(bootstrap, /AUTH-STAGE-7-ORGANIZER-SERIAL-ISSUER-GUARDS-DRAFT\.sql/);
+assert.match(bootstrap, /AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT\.sql/);
+assert.match(bootstrap, /AUTH-STAGE-7-DAILY-REWARD-HELPER-ACL-DRAFT\.sql/);
+assert.match(bootstrap, /AUTH-STAGE-7-OWNER-SCOPED-PAYMENT-ISSUER-GUARDS-DRAFT\.sql/);
+assert.match(bootstrap, /AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT\.sql/);
+assert.match(bootstrap, /fix_admin_create_organizer_pgcrypto_search_path\.sql/);
+assert.match(bootstrap, /Do not run any of these Production DDL drafts merely because the disposable baseline passed/);
+assert.match(bootstrap, /first-Admin grant must not run before every required regression passes/);
 
 assert.match(productionConfig, /^AUTH_SIGNUP_DISABLED = "true"$/m);
 assert.match(productionConfig, /^SUPABASE_PROVISIONING_ENABLED = "false"$/m);
