@@ -31,16 +31,24 @@ function sortRecords(records) {
   });
 }
 
-export function verifyRestoredAuthFkCatalog(actualRecords, expectedCatalog) {
+export function verifyRestoredAuthFkCatalog(actualRecords, expectedCatalog, target = "auth.users") {
+  if (!["auth.users", "private.app_users"].includes(target)) {
+    throw new Error("The restored identity FK target must be auth.users or private.app_users.");
+  }
+  const [targetSchema, targetTable] = target.split(".");
   assert.ok(Array.isArray(actualRecords), "The restored FK query must return a JSON array.");
   assert.ok(Array.isArray(expectedCatalog?.foreign_keys), "The committed FK snapshot is invalid.");
   assert.equal(expectedCatalog.project_ref, "mvdczyitbkxkldjughor",
     "The committed FK snapshot must identify the reviewed production project.");
 
-  const expected = sortRecords(expectedCatalog.foreign_keys);
+  const expected = sortRecords(expectedCatalog.foreign_keys.map((fk) => ({
+    ...fk,
+    target_schema: targetSchema,
+    target_table: targetTable,
+  })));
   const actual = sortRecords(actualRecords);
 
-  assert.equal(actual.length, 69, "The restored database must contain exactly 69 application FKs to auth.users.");
+  assert.equal(actual.length, 69, "The restored database must contain exactly 69 application FKs to " + target + ".");
   assert.equal(expected.length, 69, "The reviewed production snapshot must contain exactly 69 FKs.");
   const sourceTables = new Set(actual.map((fk) => fk.source_schema + "." + fk.source_table));
   assert.equal(sourceTables.size, 62, "The restored FK set must span exactly 62 application tables.");
@@ -62,8 +70,8 @@ export function verifyRestoredAuthFkCatalog(actualRecords, expectedCatalog) {
   }
 
   for (const fk of actual) {
-    assert.equal(fk.target_schema, "auth");
-    assert.equal(fk.target_table, "users");
+    assert.equal(fk.target_schema, targetSchema);
+    assert.equal(fk.target_table, targetTable);
     assert.deepEqual(fk.target_columns, ["id"]);
     assert.equal(fk.on_update, "NO ACTION");
     assert.equal(fk.match_type, "SIMPLE");
@@ -86,11 +94,13 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--actual") args.actual = argv[++i];
     else if (argv[i] === "--expected") args.expected = argv[++i];
+    else if (argv[i] === "--target") args.target = argv[++i];
     else throw new Error("Unknown argument: " + argv[i]);
   }
   if (!args.actual || !args.expected) {
-    throw new Error("Usage: node verify-restored-auth-fk-catalog.mjs --actual <restored-json> --expected <reviewed-catalog-json>");
+    throw new Error("Usage: node verify-restored-auth-fk-catalog.mjs --actual <restored-json> --expected <reviewed-catalog-json> [--target auth.users|private.app_users]");
   }
+  args.target ??= "auth.users";
   return args;
 }
 
@@ -98,10 +108,10 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const actual = JSON.parse(readFileSync(args.actual, "utf8"));
   const expected = JSON.parse(readFileSync(args.expected, "utf8"));
-  const result = verifyRestoredAuthFkCatalog(actual, expected);
+  const result = verifyRestoredAuthFkCatalog(actual, expected, args.target);
   process.stdout.write(
-    "Restored production FK catalog matches the reviewed snapshot exactly: " +
-    result.foreignKeys + " constraints across " + result.sourceTables + " tables.\n" +
+    "Restored production identity FK catalog matches the reviewed snapshot exactly: " +
+    result.foreignKeys + " constraints to " + args.target + " across " + result.sourceTables + " tables.\n" +
     "Delete actions preserved: " + Object.entries(result.deleteActions)
       .map(([action, count]) => action + "=" + count).join(", ") + ".\n"
   );
