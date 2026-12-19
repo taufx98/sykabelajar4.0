@@ -26,12 +26,17 @@ assert.match(currentSnapshot, new RegExp(deployedVersion.replaceAll("-", "\\-"))
 assert.match(currentSnapshot, new RegExp(deploymentRun));
 assert.match(currentSnapshot, /Production Worker source deployment is complete/i);
 assert.match(currentSnapshot, /Production SendPulse bootstrap is still a separate pending operation/i);
-assert.ok(currentSnapshot.includes("**20/27 (74.1%)**"), "The current snapshot must show 20/27 completion after zero-start Auth cleanup.");
+assert.ok(currentSnapshot.includes("**21/27 (77.8%)**"), "The current snapshot must show 21/27 completion after Stage 3 Production identity/FK cutover.");
 assert.match(currentSnapshot, /Workflow #49705259379/);
 assert.match(currentSnapshot, /95\/95 job steps successful and zero failures/i);
 assert.match(currentSnapshot, /zero imported user rows/i);
 assert.match(currentSnapshot, /owner-approved table-scoped zero-start reset supersedes the older row-by-row candidate template/i);
-assert.match(currentSnapshot, /No Stage 3 Production schema DDL, provisioning enablement/i);
+assert.match(currentSnapshot, /Stage 3 Production DB2 identity-root and FK cutover completed/i);
+assert.match(currentSnapshot, /69\/69 validated, 0 missing, 0 extra, 0 metadata mismatch/i);
+assert.match(currentSnapshot, /five successful Supabase migrations were recorded/i);
+assert.match(currentSnapshot, /AUTH_SIGNUP_DISABLED=true/i);
+assert.match(currentSnapshot, /SUPABASE_PROVISIONING_ENABLED=false/i);
+assert.match(currentSnapshot, /all 19 user-scoped Auth tables empty/i);
 assert.match(currentSnapshot, /Owner zero-start clarification — 19 December 2026/i);
 assert.match(currentSnapshot, /must not reuse, copy, restore, import or attach any old\/dummy\/test account/i);
 assert.match(currentSnapshot, /User-linked application state starts empty/i);
@@ -44,7 +49,7 @@ const checklistEnd = runbook.indexOf("\n## 9A.", checklistStart);
 assert.ok(checklistStart >= 0 && checklistEnd > checklistStart, "The official 27-item checklist must remain in the runbook.");
 const checklistItems = [...runbook.slice(checklistStart, checklistEnd).matchAll(/^- \[[ x]\] /gm)];
 assert.equal(checklistItems.length, 27, "The official Stage 7 checklist must contain exactly 27 items.");
-assert.equal(checklistItems.filter((match) => match[0].startsWith("- [x]")).length, 20, "Completed checklist count must match the 20/27 status.");
+assert.equal(checklistItems.filter((match) => match[0].startsWith("- [x]")).length, 21, "Completed checklist count must match the 21/27 status.");
 assert.doesNotMatch(currentSnapshot, /not yet deployed|deploy (?:the )?Worker again/i);
 
 assert.ok(bootstrapSnapshot.length > 0, "Production bootstrap guide must have the current verified snapshot.");
@@ -130,4 +135,4 @@ assert.match(identityDraft, /-- DRAFT ONLY/i);
 assert.match(identityDraft, /COMMIT;/);
 assert.match(identityDraft, /No SELECT from auth\.users, legacy-account backfill/i);
 
-console.log("PASS: current Production Worker/closed-gate state, owner zero-start boundaries, 125-table fail-closed manifest, audit retention gates and Stage 3 draft lifecycle are synchronized.");
+console.log("PASS: current Production Worker/closed-gate state, 21/27 Stage 7 checklist, Stage 3 Production FK cutover and RPC boundaries, owner zero-start boundaries, 125-table fail-closed manifest and audit retention gates are synchronized.");
