@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = readFileSync(path.join(here, 'export-schema-baseline.sh'), 'utf8');
+const workflow = readFileSync(
+  path.join(here, '../../.github/workflows/auth-schema-baseline.yml'),
+  'utf8',
+);
+
 
 assert.ok(script.includes('supabase db dump -f "$OUTPUT_DIR/schema.sql" --remote="$SUPABASE_DB_URL"'));
 assert.ok(script.includes('SHADOW_MIGRATIONS_DIR="$SUPABASE_CLI_WORKDIR/supabase/migrations"'));
@@ -34,6 +39,17 @@ assert.ok(script.includes('Stage 3 production catalog metadata snapshot is empty
 assert.ok(script.includes('production-catalog-metadata.json live-app-foreign-key-catalog.json manifest.txt > SHA256SUMS'));
 assert.doesNotMatch(script, /psql\s+["']?\$SUPABASE_DB_URL/);
 assert.doesNotMatch(script, /supabase link|supabase login/);
+// A zero-diff Auth/Storage result is valid: the full schema-only dump is already
+// loaded into the shadow baseline, so the filtered diff file may be empty.
+assert.ok(workflow.includes('test -f "$SCHEMA_BASELINE_OUTPUT_DIR/auth-storage-custom.sql"'));
+assert.equal(
+  workflow.includes('test -s "$SCHEMA_BASELINE_OUTPUT_DIR/auth-storage-custom.sql"'),
+  false,
+  'An empty Auth/Storage diff must not fail the schema-only baseline.',
+);
+assert.ok(workflow.includes('test -s "$SCHEMA_BASELINE_OUTPUT_DIR/schema.sql"'));
+assert.ok(workflow.includes('test -s "$SCHEMA_BASELINE_OUTPUT_DIR/production-catalog-metadata.json"'));
+
 assert.ok(script.includes('need_cmd node'));
 assert.ok(script.includes('const directMatch = host === `db.${ref}.supabase.co`'));
 assert.ok(script.includes('const poolerMatch = host.endsWith(".pooler.supabase.com") && username === `postgres.${ref}`'));
