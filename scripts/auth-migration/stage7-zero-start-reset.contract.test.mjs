@@ -63,13 +63,23 @@ assert.match(sql, /^BEGIN;/m);
 assert.match(sql, /^COMMIT;/m);
 assert.match(sql, /SET LOCAL lock_timeout = '5s'/);
 assert.match(sql, /SET LOCAL statement_timeout = '5min'/);
-assert.match(sql, /private\.app_users.*?ZERO_START_ABORT_IDENTITY_ROOT_ALREADY_EXISTS/s);
-assert.match(sql, /v_fk_count <> 69/);
-assert.match(sql, /v_auth_trigger_count <> 3/);
+assert.match(sql, /COALESCE\([\s\S]*to_regclass\('private\.app_users'\)[\s\S]*to_regclass\('auth\.users'\)/);
+assert.match(sql, /ZERO_START_ABORT_IDENTITY_ROOT_NOT_EMPTY/);
+assert.match(sql, /ZERO_START_ABORT_IDENTITY_ROOT_SECURITY_DRIFT/);
+assert.match(sql, /v_fk_count <> 69 OR v_actual_validated_fk_count <> 69/);
+assert.match(sql, /ZERO_START_ABORT_LEGACY_IDENTITY_FK_REMAINS/);
+assert.match(sql, /v_expected_auth_trigger_count := 0/);
+assert.match(sql, /v_expected_auth_trigger_count := 3/);
+assert.match(sql, /ZERO_START_ABORT_LEGACY_AUTH_TRIGGER_REMAINS/);
+assert.match(sql, /ZERO_START_ABORT_RETIRED_AUTH_TRIGGER_FINGERPRINT_DRIFT/);
+assert.match(sql, /NOT \(n\.nspname='private' AND c\.relname='app_users'\)/);
 assert.match(sql, /ZERO_START_ABORT_PROTECTED_TABLE_REFERENCES_RESET_TABLE/);
 assert.match(sql, /ZERO_START_ABORT_EXTERNAL_SCHEMA_REFERENCES_RESET_TABLE/);
 assert.match(sql, /ZERO_START_ABORT_UNREVIEWED_TRUNCATE_TRIGGER/);
-assert.match(sql, /ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_IDENTITY_FK_COLUMN_NOT_EMPTY/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_IDENTITY_ROOT_NOT_EMPTY/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_IDENTITY_ROOT_SECURITY_DRIFT/);
+assert.match(sql, /ZERO_START_POSTFLIGHT_LEGACY_IDENTITY_FK_REMAINS/);
 assert.match(sql, /ZERO_START_POSTFLIGHT_PROTECTED_CONFIG_CHANGED/);
 assert.ok(sql.includes("UPDATE public.payment_gateway_configs"));
 assert.ok(sql.includes("UPDATE public.payment_gateway_state"));
@@ -94,6 +104,18 @@ for (const code of [
 assert.match(sql, /INSERT INTO private\.referral_program_settings\(id,is_active,base_reward_amount,updated_by\)\s*VALUES\(true,true,5,NULL\)/i);
 assert.match(sql, /Never copy old row payloads or identifiers/i);
 assert.match(sql, /never by direct SQL against auth\.\*/i);
+
+// The clean-start reset supports both the historical pre-cutover schema and
+// the already-approved post-Stage-3 Production state without editing identity data.
+assert.match(sql, /v_identity_target := COALESCE/);
+assert.match(sql, /c\.confrelid=v_identity_target/);
+assert.match(sql, /v_other_identity_target IS NOT NULL/);
+assert.match(sql, /FROM private\.app_users/);
+assert.match(sql, /oid='private\.app_users'::regclass/);
+assert.match(sql, /has_table_privilege\('service_role','private\.app_users','SELECT'\)/);
+assert.match(sql, /ZERO_START_ABORT_IDENTITY_ROOT_MISSING/);
+assert.doesNotMatch(sql, /DROP\s+TABLE\s+private\.app_users/i);
+assert.doesNotMatch(sql, /DELETE\s+FROM\s+private\.app_users/i);
 
 assert.deepEqual(disposition.entries.map((entry) => entry.table).sort(), allTables);
 assert.equal(disposition.production_execution_allowed, false);

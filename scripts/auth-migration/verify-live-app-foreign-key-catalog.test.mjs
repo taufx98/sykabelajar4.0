@@ -11,16 +11,30 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const snapshot = JSON.parse(readFileSync(path.join(here, "live-app-foreign-key-catalog.json"), "utf8"));
+const identityRootCatalog = JSON.parse(readFileSync(path.join(here, "live-auth-users-fk-catalog.json"), "utf8"));
+const postStage3Snapshot = {
+  ...snapshot,
+  application_fk_count: 216,
+  foreign_keys: [
+    ...snapshot.foreign_keys,
+    ...identityRootCatalog.foreign_keys.map((fk) => ({
+      ...fk,
+      target_schema: "private",
+      target_table: "app_users",
+      self_reference: false,
+    })),
+  ],
+};
 const plan = readFileSync(path.resolve(here, "../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md"), "utf8");
 const sql = readFileSync(path.join(here, "live-app-foreign-key-catalog.sql"), "utf8");
 const exporter = readFileSync(path.join(here, "export-schema-baseline.sh"), "utf8");
 
 test("the pinned live Production application FK catalog matches the complete 102-table dependency graph", () => {
-  const summary = verifyLiveCatalog(snapshot, snapshot, plan);
-  assert.equal(summary.edge_count, 147);
+  const summary = verifyLiveCatalog(postStage3Snapshot, snapshot, plan, identityRootCatalog);
+  assert.equal(summary.edge_count, 216);
   assert.equal(summary.table_count, 102);
   assert.equal(summary.inside_closure, 130);
-  assert.equal(summary.closure_to_outside, 15);
+  assert.equal(summary.closure_to_outside, 84);
   assert.equal(summary.outside_to_closure, 0);
   assert.equal(summary.outside_to_outside, 2);
   assert.equal(summary.order_violations.length, 0);
@@ -28,12 +42,31 @@ test("the pinned live Production application FK catalog matches the complete 102
 });
 
 test("the live catalog verifier rejects any changed FK metadata", () => {
-  const drifted = structuredClone(snapshot);
+  const drifted = structuredClone(postStage3Snapshot);
   drifted.foreign_keys[0].on_delete =
     drifted.foreign_keys[0].on_delete === "CASCADE" ? "NO ACTION" : "CASCADE";
   assert.throws(
-    () => verifyLiveCatalog(drifted, snapshot, plan),
+    () => verifyLiveCatalog(drifted, snapshot, plan, identityRootCatalog),
     /LIVE_APPLICATION_FK_METADATA_DRIFT/,
+  );
+});
+
+test("the post-Stage-3 verifier requires the exact 69 identity-root FK metadata records", () => {
+  const missingIdentityEdge = structuredClone(postStage3Snapshot);
+  missingIdentityEdge.foreign_keys.pop();
+  missingIdentityEdge.application_fk_count -= 1;
+  assert.throws(
+    () => verifyLiveCatalog(missingIdentityEdge, snapshot, plan, identityRootCatalog),
+    /LIVE_APPLICATION_FK_COUNT_DRIFT|LIVE_APPLICATION_APP_USERS_FK_COUNT_DRIFT/,
+  );
+
+  const changedIdentityEdge = structuredClone(postStage3Snapshot);
+  const identityEdge = changedIdentityEdge.foreign_keys.find((edge) =>
+    edge.target_schema === "private" && edge.target_table === "app_users");
+  identityEdge.on_delete = identityEdge.on_delete === "CASCADE" ? "SET NULL" : "CASCADE";
+  assert.throws(
+    () => verifyLiveCatalog(changedIdentityEdge, snapshot, plan, identityRootCatalog),
+    /LIVE_APPLICATION_APP_USERS_FK_METADATA_DRIFT/,
   );
 });
 

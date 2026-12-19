@@ -97,21 +97,58 @@ export function summarizeForeignKeyGraph(edges, order) {
   };
 }
 
-export function verifyLiveCatalog(live, expected, planText) {
+function sortForeignKeys(records) {
+  return [...records].sort((a, b) => {
+    const left = a.source_schema + "." + a.source_table + "." + a.name;
+    const right = b.source_schema + "." + b.source_table + "." + b.name;
+    return left.localeCompare(right);
+  });
+}
+
+export function verifyLiveCatalog(live, expected, planText, identityRootExpected) {
   assert.equal(live?.project_ref, PRODUCTION_PROJECT_REF,
     "LIVE_APPLICATION_FK_PROJECT_REF_MISMATCH");
   assert.equal(expected?.project_ref, PRODUCTION_PROJECT_REF,
     "PINNED_APPLICATION_FK_PROJECT_REF_MISMATCH");
   assert.equal(expected?.snapshot_date, "2026-12-07",
     "PINNED_APPLICATION_FK_SNAPSHOT_DATE_MISMATCH");
+  assert.equal(identityRootExpected?.project_ref, PRODUCTION_PROJECT_REF,
+    "PINNED_IDENTITY_ROOT_FK_PROJECT_REF_MISMATCH");
 
-  assert.equal(live.application_fk_count, 147, "LIVE_APPLICATION_FK_COUNT_DRIFT");
-  assert.equal(live.foreign_keys?.length, 147, "LIVE_APPLICATION_FK_ARRAY_COUNT_DRIFT");
+  // The original 147-edge application graph remains independently pinned.
+  // Stage 3 adds 69 identity-root relationships after moving them off auth.users.
+  // Verify both sets separately so neither legacy graph drift nor identity-root
+  // drift can be hidden by a matching aggregate count.
+  const identityRootEdges = live.foreign_keys?.filter((edge) =>
+    edge.target_schema === "private" && edge.target_table === "app_users") ?? [];
+  const applicationGraphEdges = live.foreign_keys?.filter((edge) =>
+    !(edge.target_schema === "private" && edge.target_table === "app_users")) ?? [];
+
+  assert.equal(live.application_fk_count, 216, "LIVE_APPLICATION_FK_COUNT_DRIFT");
+  assert.equal(live.foreign_keys?.length, 216, "LIVE_APPLICATION_FK_ARRAY_COUNT_DRIFT");
   assert.equal(expected.application_fk_count, 147, "PINNED_APPLICATION_FK_COUNT_INVALID");
+  assert.equal(applicationGraphEdges.length, 147,
+    "LIVE_APPLICATION_LEGACY_GRAPH_COUNT_DRIFT");
   assert.deepStrictEqual(
-    live.foreign_keys,
-    expected.foreign_keys,
+    sortForeignKeys(applicationGraphEdges),
+    sortForeignKeys(expected.foreign_keys),
     "LIVE_APPLICATION_FK_METADATA_DRIFT: refresh/review the pinned catalog before using the dependency order",
+  );
+
+  assert.equal(identityRootExpected.foreign_keys?.length, 69,
+    "PINNED_IDENTITY_ROOT_FK_COUNT_INVALID");
+  assert.equal(identityRootEdges.length, 69,
+    "LIVE_APPLICATION_APP_USERS_FK_COUNT_DRIFT");
+  const expectedIdentityRootEdges = identityRootExpected.foreign_keys.map((edge) => ({
+    ...edge,
+    target_schema: "private",
+    target_table: "app_users",
+    self_reference: false,
+  }));
+  assert.deepStrictEqual(
+    sortForeignKeys(identityRootEdges),
+    sortForeignKeys(expectedIdentityRootEdges),
+    "LIVE_APPLICATION_APP_USERS_FK_METADATA_DRIFT",
   );
 
   const order = extractChildFirstOrder(planText);
@@ -124,9 +161,9 @@ export function verifyLiveCatalog(live, expected, planText) {
     outside_to_closure: summary.outside_to_closure,
     outside_to_outside: summary.outside_to_outside,
   }, {
-    edge_count: 147,
+    edge_count: 216,
     inside_closure: 130,
-    closure_to_outside: 15,
+    closure_to_outside: 84,
     outside_to_closure: 0,
     outside_to_outside: 2,
   }, "LIVE_APPLICATION_FK_GRAPH_PARTITION_DRIFT");
@@ -176,10 +213,12 @@ function main() {
   const live = readJson(livePath);
   const expected = readJson(expectedPath);
   const planText = readFileSync(planPath, "utf8");
-  const result = verifyLiveCatalog(live, expected, planText);
+  const identityRootExpected = readJson(new URL("./live-auth-users-fk-catalog.json", import.meta.url));
+  const result = verifyLiveCatalog(live, expected, planText, identityRootExpected);
   console.log(
-    "Live application FK catalog matched the pinned Production snapshot: " +
-    result.edge_count + " edges; " + result.table_count +
+    "Live post-Stage-3 Production FK catalog matched both pinned snapshots: " +
+    "147 application-graph edges + 69 private.app_users identity edges = " +
+    result.edge_count + "; " + result.table_count +
     " child-first tables; " + result.order_violations.length +
     " ordering violations; " + result.unvalidated.length +
     " NOT VALID edges explicitly pinned.",

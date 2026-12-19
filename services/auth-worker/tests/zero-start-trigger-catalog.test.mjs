@@ -15,6 +15,19 @@ const appForeignKeySnapshot = JSON.parse(readFileSync(
   new URL("../../../scripts/auth-migration/live-app-foreign-key-catalog.json", import.meta.url),
   "utf8",
 ));
+const postStage3AppForeignKeySnapshot = {
+  ...appForeignKeySnapshot,
+  application_fk_count: 216,
+  foreign_keys: [
+    ...appForeignKeySnapshot.foreign_keys,
+    ...authUsersForeignKeySnapshot.foreign_keys.map((fk) => ({
+      ...fk,
+      target_schema: "private",
+      target_table: "app_users",
+      self_reference: false,
+    })),
+  ],
+};
 const zeroStartPlan = readFileSync(
   new URL("../../../docs/security/AUTH-STAGE-7-ZERO-START-DATA-PLAN-DRAFT.md", import.meta.url),
   "utf8",
@@ -665,18 +678,25 @@ test("owner zero-start decisions are recorded without authorizing row actions", 
   }
 });
 
-test("protected baseline live-FK drift verifier accepts the reviewed graph and rejects drift", () => {
-  const verified = verifyLiveCatalog(appForeignKeySnapshot, appForeignKeySnapshot, zeroStartPlan);
-  assert.equal(verified.edge_count, 147);
+test("protected baseline live-FK drift verifier accepts the post-Stage-3 graph and rejects drift", () => {
+  const verified = verifyLiveCatalog(
+    postStage3AppForeignKeySnapshot,
+    appForeignKeySnapshot,
+    zeroStartPlan,
+    authUsersForeignKeySnapshot,
+  );
+  assert.equal(verified.edge_count, 216);
   assert.equal(verified.table_count, 102);
+  assert.equal(verified.inside_closure, 130);
+  assert.equal(verified.closure_to_outside, 84);
   assert.equal(verified.order_violations.length, 0);
   assert.equal(verified.unvalidated.length, 4);
 
-  const changed = structuredClone(appForeignKeySnapshot);
+  const changed = structuredClone(postStage3AppForeignKeySnapshot);
   changed.foreign_keys[0].on_delete =
     changed.foreign_keys[0].on_delete === "CASCADE" ? "NO ACTION" : "CASCADE";
   assert.throws(
-    () => verifyLiveCatalog(changed, appForeignKeySnapshot, zeroStartPlan),
+    () => verifyLiveCatalog(changed, appForeignKeySnapshot, zeroStartPlan, authUsersForeignKeySnapshot),
     /LIVE_APPLICATION_FK_METADATA_DRIFT/,
   );
 
