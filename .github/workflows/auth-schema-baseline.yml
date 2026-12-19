@@ -687,14 +687,25 @@ jobs:
               --file=/baseline/stage7-zero-start-reset.sql
           echo "- Executed the 120-table clean-start reset only on the schema-only disposable database." >> "$GITHUB_STEP_SUMMARY"
           echo "- Confirmed six fresh badge seeds, three plan-entitlement seeds, one referral singleton, zero rows in every other reset table, unchanged five protected configuration payloads, and cleared legacy payment-config updater UUID references." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Confirmed all 69 application FK columns to auth.users remain empty; Auth/Storage schemas and account rows were not modified." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ steps.production_state.outputs.stage3 }}" == "post" ]]; then
+            echo "- Confirmed the 69 application FK columns now target private.app_users and remain empty; private.app_users itself also remains empty." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Confirmed all 69 application FK columns to auth.users remain empty; Auth/Storage schemas and account rows were not modified." >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "- No Production or staging DDL/DML was executed." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Compare every restored auth.users FK with the reviewed production catalog
+      - name: Compare all restored application identity FKs with the reviewed catalog
         if: steps.credentials.outputs.available == 'true'
         run: |
           set -euo pipefail
-          FK_SQL=$(cat <<'SQL'
+          if [[ "${{ steps.production_state.outputs.stage3 }}" == "post" ]]; then
+            FK_TARGET_SCHEMA="private"
+            FK_TARGET_TABLE="app_users"
+          else
+            FK_TARGET_SCHEMA="auth"
+            FK_TARGET_TABLE="users"
+          fi
+          FK_SQL=$(cat <<SQL
           SELECT COALESCE(
             jsonb_agg(
               jsonb_build_object(
@@ -738,8 +749,8 @@ jobs:
           JOIN pg_namespace target_ns ON target_ns.oid = target_table.relnamespace
           WHERE c.contype = 'f'
             AND source_ns.nspname IN ('public', 'private')
-            AND target_ns.nspname = 'auth'
-            AND target_table.relname = 'users';
+            AND target_ns.nspname = '$FK_TARGET_SCHEMA'
+            AND target_table.relname = '$FK_TARGET_TABLE';
           SQL
           )
 
@@ -750,7 +761,8 @@ jobs:
 
           node scripts/auth-migration/verify-restored-auth-fk-catalog.mjs \
             --actual "$RUNNER_TEMP/restored-auth-users-fks.json" \
-            --expected scripts/auth-migration/live-auth-users-fk-catalog.json
+            --expected scripts/auth-migration/live-auth-users-fk-catalog.json \
+            --target "$FK_TARGET_SCHEMA.$FK_TARGET_TABLE"
 
       - name: Compare restored functions, triggers, RLS policies and profile columns
         if: steps.credentials.outputs.available == 'true'
