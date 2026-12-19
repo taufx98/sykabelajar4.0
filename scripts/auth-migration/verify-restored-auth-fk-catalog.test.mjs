@@ -50,5 +50,36 @@ assert.throws(() =>
   verifyRestoredAuthFkCatalog(catalog.foreign_keys, { ...catalog, project_ref: "ydamszdfsxqisanazdkb" }),
   /reviewed production project/
 );
+const postStage3Records = catalog.foreign_keys.map((fk) => ({
+  ...fk,
+  target_schema: "private",
+  target_table: "app_users",
+}));
+const postStage3 = verifyRestoredAuthFkCatalog(postStage3Records, catalog, "private.app_users");
+assert.equal(postStage3.foreignKeys, 69);
+assert.equal(postStage3.sourceTables, 62);
+assert.deepEqual(postStage3.deleteActions, {
+  CASCADE: 42,
+  "NO ACTION": 8,
+  "SET NULL": 18,
+  RESTRICT: 1,
+});
+assert.equal(
+  verifyRestoredAuthFkCatalog([...postStage3Records].reverse(), catalog, "private.app_users").foreignKeys,
+  69,
+);
+assert.throws(
+  () => verifyRestoredAuthFkCatalog(postStage3Records.slice(1), catalog, "private.app_users"),
+  /exactly 69/,
+);
+assert.throws(
+  () => verifyRestoredAuthFkCatalog(postStage3Records, catalog, "auth.identities"),
+  /target must be auth.users or private.app_users/,
+);
+assert.throws(
+  () => verifyRestoredAuthFkCatalog(postStage3Records, { ...catalog, project_ref: "ydamszdfsxqisanazdkb" }, "private.app_users"),
+  /reviewed production project/,
+);
 
-console.log("Restored Auth FK catalog verifier tests passed: exact 69-row match, semantic drift rejection, and production-project guard.");
+
+console.log("Restored identity FK catalog verifier tests passed for pre-Stage-3 auth.users and post-Stage-3 private.app_users targets.");
