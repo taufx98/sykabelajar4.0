@@ -49,16 +49,51 @@ DECLARE
   v_truncate_trigger_count integer;
   v_protected_fk_count integer;
   v_external_fk_count integer;
+  v_identity_target regclass;
+  v_other_identity_target regclass;
+  v_expected_auth_trigger_count integer;
+  v_actual_validated_fk_count integer;
 BEGIN
-  IF to_regclass('private.app_users') IS NOT NULL THEN
-    RAISE EXCEPTION 'ZERO_START_ABORT_IDENTITY_ROOT_ALREADY_EXISTS';
+  -- Support either the reviewed pre-Stage-3 Supabase Auth root or the
+  -- completed post-Stage-3 Better Auth identity root. Never create, drop,
+  -- backfill, or write either identity table in this reset.
+  v_identity_target := COALESCE(
+    to_regclass('private.app_users'),
+    to_regclass('auth.users')
+  );
+  IF v_identity_target IS NULL THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_IDENTITY_ROOT_MISSING';
+  END IF;
+  v_other_identity_target := CASE
+    WHEN v_identity_target = to_regclass('private.app_users')
+      THEN to_regclass('auth.users')
+    ELSE to_regclass('private.app_users')
+  END;
+
+  IF v_identity_target = to_regclass('private.app_users') THEN
+    IF EXISTS (SELECT 1 FROM private.app_users) THEN
+      RAISE EXCEPTION 'ZERO_START_ABORT_IDENTITY_ROOT_NOT_EMPTY';
+    END IF;
+    IF NOT (
+      (SELECT relrowsecurity FROM pg_class WHERE oid='private.app_users'::regclass)
+      AND (SELECT count(*) FROM pg_policy WHERE polrelid='private.app_users'::regclass) = 0
+      AND NOT has_table_privilege('anon','private.app_users','SELECT')
+      AND NOT has_table_privilege('authenticated','private.app_users','SELECT')
+      AND NOT has_table_privilege('service_role','private.app_users','SELECT')
+    ) THEN
+      RAISE EXCEPTION 'ZERO_START_ABORT_IDENTITY_ROOT_SECURITY_DRIFT';
+    END IF;
+    v_expected_auth_trigger_count := 0;
+  ELSE
+    v_expected_auth_trigger_count := 3;
   END IF;
 
   SELECT count(*) INTO v_actual_count
   FROM pg_class c
   JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname IN ('public','private')
-    AND c.relkind IN ('r','p');
+    AND c.relkind IN ('r','p')
+    AND NOT (n.nspname='private' AND c.relname='app_users');
   IF v_actual_count <> 125 THEN
     RAISE EXCEPTION 'ZERO_START_ABORT_APPLICATION_TABLE_COUNT: expected 125, found %', v_actual_count;
   END IF;
@@ -339,18 +374,44 @@ BEGIN
   JOIN pg_class src ON src.oid=c.conrelid
   JOIN pg_namespace src_ns ON src_ns.oid=src.relnamespace
   WHERE c.contype='f'
-    AND c.confrelid='auth.users'::regclass
+    AND c.confrelid=v_identity_target
     AND src_ns.nspname IN ('public','private');
-  IF v_fk_count <> 69 THEN
-    RAISE EXCEPTION 'ZERO_START_ABORT_AUTH_FK_DRIFT: expected 69, found %', v_fk_count;
+  SELECT count(*) INTO v_actual_validated_fk_count
+  FROM pg_constraint c
+  JOIN pg_class src ON src.oid=c.conrelid
+  JOIN pg_namespace src_ns ON src_ns.oid=src.relnamespace
+  WHERE c.contype='f'
+    AND c.confrelid=v_identity_target
+    AND c.convalidated
+    AND src_ns.nspname IN ('public','private');
+  IF v_fk_count <> 69 OR v_actual_validated_fk_count <> 69 THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_IDENTITY_FK_DRIFT: expected 69 validated FKs to %, found % total / % validated',
+      v_identity_target, v_fk_count, v_actual_validated_fk_count;
+  END IF;
+
+  IF v_other_identity_target IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    JOIN pg_class src ON src.oid=c.conrelid
+    JOIN pg_namespace src_ns ON src_ns.oid=src.relnamespace
+    WHERE c.contype='f'
+      AND c.confrelid=v_other_identity_target
+      AND src_ns.nspname IN ('public','private')
+  ) THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_LEGACY_IDENTITY_FK_REMAINS:%',v_other_identity_target;
   END IF;
 
   SELECT count(*) INTO v_auth_trigger_count
   FROM pg_trigger t
   WHERE t.tgrelid='auth.users'::regclass
     AND NOT t.tgisinternal;
-  IF v_auth_trigger_count <> 3 THEN
-    RAISE EXCEPTION 'ZERO_START_ABORT_AUTH_TRIGGER_COUNT: expected 3, found %', v_auth_trigger_count;
+  IF v_auth_trigger_count <> v_expected_auth_trigger_count THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_AUTH_TRIGGER_COUNT: expected %, found %',
+      v_expected_auth_trigger_count, v_auth_trigger_count;
+  END IF;
+
+  IF v_identity_target = to_regclass('private.app_users') AND v_auth_trigger_count <> 0 THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_LEGACY_AUTH_TRIGGER_REMAINS';
   END IF;
 
   SELECT count(*) INTO v_expected_trigger_count
@@ -365,8 +426,11 @@ BEGIN
                   AND t.tgenabled='O'
   JOIN pg_proc p ON p.oid=t.tgfoid AND p.proname=expected.function_name
   JOIN pg_namespace pn ON pn.oid=p.pronamespace AND pn.nspname=expected.function_schema;
-  IF v_expected_trigger_count <> 3 THEN
+  IF v_identity_target = to_regclass('auth.users') AND v_expected_trigger_count <> 3 THEN
     RAISE EXCEPTION 'ZERO_START_ABORT_AUTH_TRIGGER_FINGERPRINT_DRIFT: %',v_expected_trigger_count;
+  END IF;
+  IF v_identity_target = to_regclass('private.app_users') AND v_expected_trigger_count <> 0 THEN
+    RAISE EXCEPTION 'ZERO_START_ABORT_RETIRED_AUTH_TRIGGER_FINGERPRINT_DRIFT: %',v_expected_trigger_count;
   END IF;
 
   SELECT count(*) INTO v_truncate_trigger_count
@@ -819,7 +883,21 @@ DECLARE
   v_fk record;
   v_has_rows boolean;
   v_expected integer;
+  v_identity_target regclass;
+  v_other_identity_target regclass;
 BEGIN
+  v_identity_target := COALESCE(
+    to_regclass('private.app_users'),
+    to_regclass('auth.users')
+  );
+  IF v_identity_target IS NULL THEN
+    RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_IDENTITY_ROOT_MISSING';
+  END IF;
+  v_other_identity_target := CASE
+    WHEN v_identity_target = to_regclass('private.app_users')
+      THEN to_regclass('auth.users')
+    ELSE to_regclass('private.app_users')
+  END;
   FOREACH v_table IN ARRAY ARRAY[
     'private.collective_chat_realtime_sessions',
     'private.organizer_access_codes',
@@ -998,13 +1076,13 @@ BEGIN
     JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS key(attnum,ordinality) ON TRUE
     JOIN pg_attribute att ON att.attrelid=src.oid AND att.attnum=key.attnum
     WHERE c.contype='f'
-      AND c.confrelid='auth.users'::regclass
+      AND c.confrelid=v_identity_target
       AND src_ns.nspname IN ('public','private')
   LOOP
     EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.%I WHERE %I IS NOT NULL)',
       v_fk.schema_name,v_fk.table_name,v_fk.column_name) INTO v_has_rows;
     IF v_has_rows THEN
-      RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_AUTH_FK_COLUMN_NOT_EMPTY:%.%.%',
+      RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_IDENTITY_FK_COLUMN_NOT_EMPTY:%.%.%',
         v_fk.schema_name,v_fk.table_name,v_fk.column_name;
     END IF;
   END LOOP;
@@ -1035,8 +1113,32 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF to_regclass('private.app_users') IS NOT NULL THEN
-    RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_UNEXPECTED_IDENTITY_ROOT_CREATED';
+  IF v_identity_target = to_regclass('private.app_users') THEN
+    IF EXISTS (SELECT 1 FROM private.app_users) THEN
+      RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_IDENTITY_ROOT_NOT_EMPTY';
+    END IF;
+    IF NOT (
+      (SELECT relrowsecurity FROM pg_class WHERE oid='private.app_users'::regclass)
+      AND (SELECT count(*) FROM pg_policy WHERE polrelid='private.app_users'::regclass) = 0
+      AND NOT has_table_privilege('anon','private.app_users','SELECT')
+      AND NOT has_table_privilege('authenticated','private.app_users','SELECT')
+      AND NOT has_table_privilege('service_role','private.app_users','SELECT')
+    ) THEN
+      RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_IDENTITY_ROOT_SECURITY_DRIFT';
+    END IF;
+  END IF;
+
+  IF v_other_identity_target IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    JOIN pg_class src ON src.oid=c.conrelid
+    JOIN pg_namespace src_ns ON src_ns.oid=src.relnamespace
+    WHERE c.contype='f'
+      AND c.confrelid=v_other_identity_target
+      AND src_ns.nspname IN ('public','private')
+  ) THEN
+    RAISE EXCEPTION 'ZERO_START_POSTFLIGHT_LEGACY_IDENTITY_FK_REMAINS:%',
+      v_other_identity_target;
   END IF;
 END;
 $stage7_zero_start_postflight$;
