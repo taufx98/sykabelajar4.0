@@ -91,7 +91,7 @@ Preconditions before provisioning can be enabled:
 
 Then run the dedicated owner-gated GitHub Actions workflow:
 
-` .github/workflows/auth-cloudflare-production-provisioning-enable.yml `
+`.github/workflows/auth-cloudflare-production-provisioning-enable.yml`
 
 - Open [GitHub Actions workflow](https://github.com/taufx98/sykabelajar4.0/actions/workflows/auth-cloudflare-production-provisioning-enable.yml) in the repository and select **Run workflow** on branch `security/auth-poc-stage-1`.
 - Enter the exact confirmation: `ENABLE-PRODUCTION-PROVISIONING-sykabelajar-auth-prod-DB2-IDENTITY-ROOT-SENDPULSE`.
@@ -176,12 +176,18 @@ Keep cookie jar and response files local with restrictive file permissions; neve
 
 From the same verified owner session, use the already-registered Production Custom OIDC and the approved PKCE/resource-token flow. Verify the token's exact issuer https://auth-prod.sykabelajar.my.id/api/auth, expected application audience, ES256 signature against the Production JWKS, and UUID sub matching Better Auth user.id, D1 projection and private.app_users.id. Use a safe authenticated read of only the owner's own DB2 profile to prove OIDC/Data API acceptance. Never fabricate a JWT or paste the token/cookie into chat.
 
-Only after that real token succeeds, apply these two drafts in the exact disposable-workflow order:
+Only after that real token succeeds, and after receiving a **separate explicit owner approval for the Production issuer/security DDL**, apply the reviewed guard sequence in the same order used by the schema-only baseline workflow. The workflow itself is disposable-only and does not authorize Production execution:
 
-1. docs/security/AUTH-STAGE-3-ISSUER-RESTRICTION-DRAFT.sql
-2. docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql
+1. `docs/security/AUTH-STAGE-3-ISSUER-RESTRICTION-DRAFT.sql` — creates the 61 restrictive Better Auth issuer policies and updates the shared role gate.
+2. `docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql` — hardens the Admin, organizer and collective Realtime SECURITY DEFINER paths.
+3. `docs/security/AUTH-STAGE-7-ORGANIZER-SERIAL-ISSUER-GUARDS-DRAFT.sql` — the six organizer competition/serial issuer-bound RPC changes.
+4. `docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql` — the additional 65 user-bound SECURITY DEFINER RPCs.
+5. `docs/security/AUTH-STAGE-7-DAILY-REWARD-HELPER-ACL-DRAFT.sql` — tightens the direct helper EXECUTE boundary.
+6. `docs/security/AUTH-STAGE-7-OWNER-SCOPED-PAYMENT-ISSUER-GUARDS-DRAFT.sql` — two owner-scoped checkout RPC guards.
+7. `docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql` — ten post-Stage-3 payment/voucher/registration/teacher-monitor RPC guards.
+8. Apply the separately reviewed `supabase/migrations/20261125103000_fix_admin_create_organizer_pgcrypto_search_path.sql` only after its exact source/metadata/ACL preflight. The disposable workflow places it after the post-Stage-3 user-RPC draft.
 
-Then run scripts/auth-migration/stage3-issuer-guard-regression.sql and confirm all 61 restrictive policies plus the Admin, organizer and collective Realtime SECURITY DEFINER paths reject legacy/untrusted issuers. The Production first-admin grant must not run before this step.
+Run the matching regressions and postflight from `.github/workflows/auth-schema-baseline.yml` in its exact order, including `scripts/auth-migration/stage3-issuer-guard-regression.sql`, the Stage 7 post-Stage-3 user-RPC regression, the organizer/payment/profile/portal and daily-reward ACL checks, plus the full 61-policy and SECURITY DEFINER metadata/ACL comparisons. Confirm legacy/untrusted issuers are denied, the genuine Production Better Auth owner succeeds on the expected paths, all function owners/search_path/ACLs remain exact, and the protected app/portal paths still pass. The first-Admin grant must not run before every required regression passes. **Do not run any of these Production DDL drafts merely because the disposable baseline passed; the separate explicit issuer/security DDL approval is mandatory.**
 
 After verification, remove temporary AUTH_FIRST_ACCOUNT_BOOTSTRAP_TOKEN and AUTH_FIRST_ACCOUNT_EMAIL secrets from the Production Worker. Keep the one-time D1 marker. Do not open general public signup.
 
