@@ -51,6 +51,23 @@ assert.deepEqual(result, {
   profileColumns: 36,
 });
 
+// A post-Stage-3 Production snapshot has retired the three legacy auth.users
+// triggers while preserving all four public.profiles triggers.
+const postStage3Production = makeMetadata();
+postStage3Production.auth_and_profile_triggers =
+  postStage3Production.auth_and_profile_triggers.slice(3);
+const postStage3Restored = structuredClone(postStage3Production);
+assert.equal(
+  verifyStage3BaselineMetadata(postStage3Production, postStage3Restored).triggers,
+  4,
+);
+const wrongTriggerState = structuredClone(postStage3Restored);
+wrongTriggerState.auth_and_profile_triggers.push({ name: "unexpected_trigger" });
+assert.throws(
+  () => verifyStage3BaselineMetadata(postStage3Production, wrongTriggerState),
+  /trigger count differs/,
+);
+
 const changedFunction = structuredClone(production);
 changedFunction.auth_dependent_functions[0].definition_md5 = "drift";
 assert.throws(() => verifyStage3BaselineMetadata(production, changedFunction),
