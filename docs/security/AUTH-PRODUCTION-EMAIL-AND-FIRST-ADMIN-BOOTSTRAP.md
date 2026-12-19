@@ -1,6 +1,18 @@
-# Production SendPulse and first-admin bootstrap — verified state 12 December 2026
+# Production SendPulse and first-admin bootstrap — verified state 19 December 2026
 
-## Current superseding snapshot — 12 December 2026
+## Current superseding snapshot — 19 December 2026
+
+- The dedicated Production Worker source is already deployed. Guarded deployment [#48983076429](https://github.com/taufx98/sykabelajar4.0/actions/runs/48983076429) completed successfully; current version is `32660129-11b2-4239-813c-415dca42ae0f`. **Do not run another Worker deploy. Do not repeat any staging setup or test.**
+- **Stage 3 core identity-root/FK cutover is complete on Production DB2 `mvdczyitbkxkldjughor` after the owner's explicit DDL approval.** Five Supabase migrations succeeded: `20261219071621` (create_organizer prerequisite), `20261219071656` (identity root), `20261219071925` (69-FK expansion), `20261219071950` (69-FK validation), and `20261219072032` (atomic FK cutover).
+- Current DB2 postflight: `private.app_users` exists and has **0 rows**; RLS is enabled; no direct SELECT is granted to `anon`, `authenticated` or `service_role`; all three legacy non-internal `auth.users` triggers are retired. **69/69** application FKs (65 public, 4 private) are validated and match the reviewed definitions exactly; **0** application FKs still reference `auth.users`; no temporary FK constraints remain. The 10 Supabase-internal Auth-schema FKs were not changed.
+- The eight Better Auth provisioning/verification RPCs passed the owner, SECURITY DEFINER, empty-search-path and role-specific EXECUTE checks. Public wrappers are service-role-only; private helpers are owner-only. This is the Stage 3 core foundation, **not** provisioning activation.
+- Production Supabase Auth users, identities, sessions and refresh tokens remain **0**. Production Better Auth D1 still has no user/account/session or SendPulse provider row; no Production OTP/email has been sent and no first owner/Admin has been created.
+- Production remains closed: `AUTH_SIGNUP_DISABLED=true`, `SUPABASE_PROVISIONING_ENABLED=false`, and email verification is required. No Production Worker secret, D1 email-provider row, Google/GitHub OAuth credential, Pages variable, DNS record or frontend deployment was changed by Stage 3.
+- **Production SendPulse SMTP Free sender bootstrap is still pending.** It is the next owner-only operation and must pass the read-only Free-plan/quota check before provisioning can be enabled. Staging SendPulse and its successful test email remain complete; do not repeat them.
+- The next gated sequence is: (1) configure the Production SendPulse provider securely; (2) install the Production-only DB2 provisioning API key and run the owner-gated provisioning-enable workflow; (3) create the single pinned owner through the one-time internal route, complete OTP, and verify the genuine Production OIDC resource token; (4) apply the issuer/SECURITY DEFINER/user-RPC guard drafts and grant the first Admin; (5) remove temporary bootstrap token/owner allowlist; (6) perform the Production Google/GitHub frontend release and monitoring/rollback observation. The overall Stage 7 checklist is **21/27 (77.8%)**; Production app/auth cutover remains **NO-GO**.
+
+---
+## Historical snapshot — 12 December 2026
 
 - The PR #457 Free-only Production Worker source is already live. Guarded deployment [#48983076429](https://github.com/taufx98/sykabelajar4.0/actions/runs/48983076429) completed successfully; active Worker version is `32660129-11b2-4239-813c-415dca42ae0f`.
 - Health, OIDC discovery, ES256 JWKS, PKCE S256, closed signup (HTTP 503), Production D1 binding, unchanged secret-name inventory, before/after D1 identity/provider equality, and staging Worker/D1/hostname isolation passed. Do not run another Worker deploy for PR #457.
@@ -25,7 +37,7 @@ Current live Production state remains closed:
 - SUPABASE_PROVISIONING_ENABLED=false.
 - email_verification_required=1 in Production D1.
 - There is no Better Auth user/account/session and no managed email provider row in Production D1.
-- DB2 Stage 3 identity/FK/issuer DDL is not applied; the 69 application FKs still point to auth.users.
+- Stage 3 core DB2 identity-root/FK DDL is applied and verified: 69 application FKs target private.app_users, none target auth.users, and the three legacy auth.users triggers are retired. The issuer-restriction and SECURITY DEFINER/user-RPC issuer guard drafts are still pending until a real pinned owner OIDC resource token is accepted.
 - No Production sender credentials, bootstrap tokens or provisioning key were installed by the Worker deployment.
 
 Two narrowly scoped internal endpoints are present in the deployed closed Worker source but remain unavailable until their separate owner-only gates are configured:
@@ -67,19 +79,28 @@ Expected success confirms only that the API key passed the read-only check and t
 
 After success, remove AUTH_EMAIL_BOOTSTRAP_TOKEN from the Production Worker secret store. Keep the consumed D1 marker. On any ambiguous failure/conflict, do not retry blindly; inspect D1 with SELECT-only queries.
 
-## 2. Apply Production identity foundation and enable provisioning
+## 2. Enable Production provisioning after Stage 3 and SendPulse bootstrap
 
-Only after the SendPulse provider row is configured, the schema-only disposable Stage 3 baseline passes, the exact zero-start keep manifest and child-first dependency order are reviewed and explicitly approved, the separately approved zero-start operation has completed, the pre/post zero-state assertions pass, and the exact Production DDL is explicitly approved. **No account/application-data backup, checksum attestation, legacy-user preservation or data restore is required or permitted as a substitute for these gates.**
+**Stage 3 core DDL is already applied and verified on Production DB2. Do not reapply the create_organizer prerequisite, identity-root draft, or the 69-FK expansion/validation/cutover migrations.** The current verified state is recorded in the superseding snapshot at the top of this document and in the Stage 7 Production cutover runbook.
 
-1. Re-read DB2's live catalog immediately before DDL. Confirm the exact 69 FK source constraints, 62 source tables, Auth/profile triggers, policy/function inventory and PostgreSQL 17.6 version.
-2. Generate and review the three-phase plan with scripts/auth-migration/generate-app-users-fk-plan.mjs. Do not use the checked-in catalog snapshot as the live apply source.
-3. Confirm that the approved zero-start cleanup is complete: non-allowlisted app/demo rows are cleared in the reviewed child-first order, legacy Auth demo identities were removed only through the supported Auth Admin API after FK and Storage ownership checks, and all 69 source FK columns are empty. Apply docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql to create an empty private.app_users root; **do not insert legacy_reference tombstones or copy any old UUID**. Apply the generated FK plan in order: add replacement constraints NOT VALID, validate every replacement, then atomically swap the existing constraints while preserving their delete actions.
-4. Verify private.app_users has zero rows, exactly 69 validated application FKs target private.app_users, none target auth.users, all provisioning RPC signatures/owners/search_path/ACLs match, and all three legacy Auth signup/referral triggers are retired. Keep only the exact reviewed system/configuration exceptions; do not preserve legacy Auth users, profiles, user_roles or any user-linked demo/test application rows.
-5. Do not apply either issuer-guard draft yet. The RLS issuer restriction and SECURITY DEFINER guards are a separate final security step, applied only after the pinned owner account is genuinely verified and its real Production OIDC resource token is accepted by DB2. This ordering prevents a circular dependency: the owner can only be created after the Stage 3 projection RPCs are active.
-6. Install only the Production DB2 server-side provisioning API key in the Production Worker secret store. This is not the Supabase Management API PAT and must never reach the browser, source code, logs or chat. Verify the exact Production project URL and D1-to-DB2 UUID projection.
-7. Only after the core identity/FK and RPC checks pass may provisioning be enabled. The current closed-Worker deployment workflow intentionally pins SUPABASE_PROVISIONING_ENABLED=false. A separate owner-gated configuration workflow is still required; it must verify the Stage 3 core state, SendPulse provider row and Production provisioning-secret binding, change only this flag to true, and keep AUTH_SIGNUP_DISABLED=true. Do not manually toggle the flag or reuse the closed-Worker deploy workflow. The public Better Auth signup handler, social signups and application frontend remain signup-disabled; only the one-time internal owner route may create the pinned account.
+Preconditions before provisioning can be enabled:
+- Complete Section 1 first: configure the Production SendPulse SMTP Free provider row through the one-time email bootstrap, verify the returned Free-plan/quota result, then remove `AUTH_EMAIL_BOOTSTRAP_TOKEN`. This does not send an email or enable signup/provisioning.
+- Install only the Production DB2 server-side provisioning API key as Worker secret `SUPABASE_PROVISIONING_API_KEY`. This key must never reach browser code, source control, build logs or chat. Do not copy a staging key and do not use the Supabase Management API PAT.
+- Keep `AUTH_SIGNUP_DISABLED=true`. General Better Auth email signup, Google/GitHub social signup and the frontend must remain closed; only the one-time internal owner endpoint is allowed to create the pinned first account.
+- Confirm the DB2 project URL, the dedicated Production Worker/D1/hostname and staging isolation. The Stage 3 identity root must still be empty, exactly 69 validated app FKs must target `private.app_users`, none may target `auth.users`, all three legacy Auth triggers must remain absent, and the eight provisioning/verification RPC ACLs must retain the verified service-role/private-helper boundary.
 
-Do not copy staging provisioning credentials. Stop on any mismatch, orphan UUID, catalog drift, unexpected FK action, permission regression or partial apply; never improvise a Production repair.
+Then run the dedicated owner-gated GitHub Actions workflow:
+
+`.github/workflows/auth-cloudflare-production-provisioning-enable.yml`
+
+- Open [GitHub Actions workflow](https://github.com/taufx98/sykabelajar4.0/actions/workflows/auth-cloudflare-production-provisioning-enable.yml) in the repository and select **Run workflow** on branch `security/auth-poc-stage-1`.
+- Enter the exact confirmation: `ENABLE-PRODUCTION-PROVISIONING-sykabelajar-auth-prod-DB2-IDENTITY-ROOT-SENDPULSE`.
+- The workflow requires the owner-only Cloudflare account/token and Production DB URL bindings plus `SUPABASE_PROVISIONING_API_KEY`; it rechecks the identity root, 69 FK state, legacy triggers, RPC ACLs, active SendPulse Free provider/quota, consumed email-bootstrap marker, required email verification, exact Worker/D1/hostname, and staging isolation.
+- It must change only `SUPABASE_PROVISIONING_ENABLED=true` while preserving `AUTH_SIGNUP_DISABLED=true`. Do not flip the flag manually and do not reuse the closed-Worker deploy workflow. If any gate fails, leave provisioning disabled and fix only the specific failed prerequisite.
+
+After the workflow reports success, verify the Worker runtime variables and DB2/D1 postflight without exposing secret values. Only then proceed to Section 3 for the single pinned owner account. Do not apply issuer guards until the real owner OIDC resource token has been accepted, and do not create any other Production account.
+
+**No account/application-data backup, checksum attestation, legacy-user preservation or data restore is required or permitted.** Do not copy old account UUIDs, `legacy_reference` tombstones, profiles, roles or user-linked rows. Do not copy staging provisioning credentials. Stop on any catalog drift, unexpected FK action, permission regression or partial provisioning workflow; never improvise a Production repair.
 
 ## 3. Create the one permitted owner account — public signup stays closed
 
@@ -155,12 +176,18 @@ Keep cookie jar and response files local with restrictive file permissions; neve
 
 From the same verified owner session, use the already-registered Production Custom OIDC and the approved PKCE/resource-token flow. Verify the token's exact issuer https://auth-prod.sykabelajar.my.id/api/auth, expected application audience, ES256 signature against the Production JWKS, and UUID sub matching Better Auth user.id, D1 projection and private.app_users.id. Use a safe authenticated read of only the owner's own DB2 profile to prove OIDC/Data API acceptance. Never fabricate a JWT or paste the token/cookie into chat.
 
-Only after that real token succeeds, apply these two drafts in the exact disposable-workflow order:
+Only after that real token succeeds, and after receiving a **separate explicit owner approval for the Production issuer/security DDL**, apply the reviewed guard sequence in the same order used by the schema-only baseline workflow. The workflow itself is disposable-only and does not authorize Production execution:
 
-1. docs/security/AUTH-STAGE-3-ISSUER-RESTRICTION-DRAFT.sql
-2. docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql
+1. `docs/security/AUTH-STAGE-3-ISSUER-RESTRICTION-DRAFT.sql` — creates the 61 restrictive Better Auth issuer policies and updates the shared role gate.
+2. `docs/security/AUTH-STAGE-3-SECURITY-DEFINER-ISSUER-GUARDS-DRAFT.sql` — hardens the Admin, organizer and collective Realtime SECURITY DEFINER paths.
+3. `docs/security/AUTH-STAGE-7-ORGANIZER-SERIAL-ISSUER-GUARDS-DRAFT.sql` — the six organizer competition/serial issuer-bound RPC changes.
+4. `docs/security/AUTH-STAGE-3-USER-RPC-ISSUER-GUARDS-DRAFT.sql` — the additional 65 user-bound SECURITY DEFINER RPCs.
+5. `docs/security/AUTH-STAGE-7-DAILY-REWARD-HELPER-ACL-DRAFT.sql` — tightens the direct helper EXECUTE boundary.
+6. `docs/security/AUTH-STAGE-7-OWNER-SCOPED-PAYMENT-ISSUER-GUARDS-DRAFT.sql` — two owner-scoped checkout RPC guards.
+7. `docs/security/AUTH-STAGE-7-POST-STAGE3-USER-RPC-ISSUER-GUARDS-DRAFT.sql` — ten post-Stage-3 payment/voucher/registration/teacher-monitor RPC guards.
+8. Apply the separately reviewed `supabase/migrations/20261125103000_fix_admin_create_organizer_pgcrypto_search_path.sql` only after its exact source/metadata/ACL preflight. The disposable workflow places it after the post-Stage-3 user-RPC draft.
 
-Then run scripts/auth-migration/stage3-issuer-guard-regression.sql and confirm all 61 restrictive policies plus the Admin, organizer and collective Realtime SECURITY DEFINER paths reject legacy/untrusted issuers. The Production first-admin grant must not run before this step.
+Run the matching regressions and postflight from `.github/workflows/auth-schema-baseline.yml` in its exact order, including `scripts/auth-migration/stage3-issuer-guard-regression.sql`, the Stage 7 post-Stage-3 user-RPC regression, the organizer/payment/profile/portal and daily-reward ACL checks, plus the full 61-policy and SECURITY DEFINER metadata/ACL comparisons. Confirm legacy/untrusted issuers are denied, the genuine Production Better Auth owner succeeds on the expected paths, all function owners/search_path/ACLs remain exact, and the protected app/portal paths still pass. The first-Admin grant must not run before every required regression passes. **Do not run any of these Production DDL drafts merely because the disposable baseline passed; the separate explicit issuer/security DDL approval is mandatory.**
 
 After verification, remove temporary AUTH_FIRST_ACCOUNT_BOOTSTRAP_TOKEN and AUTH_FIRST_ACCOUNT_EMAIL secrets from the Production Worker. Keep the one-time D1 marker. Do not open general public signup.
 
@@ -183,7 +210,7 @@ Only after the owner session is verified, DB2 projection is confirmed, the real 
 - No Production SendPulse API key has been entered or tested; no Production email-provider row exists.
 - No Production OTP/test email has been sent.
 - No Production provisioning credential has been installed or enabled.
-- No Stage 3 Production DB2 identity-root/FK/issuer DDL has been applied.
+- Stage 3 core Production DB2 identity-root/FK/trigger DDL **has been applied and verified**. The two base issuer-restriction/SECURITY DEFINER drafts, the 65-function user-RPC issuer draft and the post-Stage-3 Tranche 37/40 user-RPC guard draft remain unapplied until after the first owner's genuine Production OIDC resource token is accepted.
 - No Production Better Auth identity/account/session has been created.
 - No Production Admin role has been granted.
 - No account/application-data backup or checksum is a release prerequisite. The zero-start cleanup and schema-only disposable acceptance gates remain separate.

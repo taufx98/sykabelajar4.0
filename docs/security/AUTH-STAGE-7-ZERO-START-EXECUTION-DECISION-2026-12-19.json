@@ -3,8 +3,8 @@
   "decision_id": "SYKABELAJAR_STAGE7_ZERO_START_EXECUTION_SCOPE_2026_12_19",
   "project_ref": "mvdczyitbkxkldjughor",
   "decision_date": "2026-12-19",
-  "status": "PRODUCTION_ZERO_START_APPLICATION_AND_AUTH_CLEANUP_COMPLETE_CUTOVER_PENDING",
-  "source": "Owner's explicit instruction to retain no dummy or prior application data and to proceed with the already-approved Production zero-start operation.",
+  "status": "PRODUCTION_STAGE3_CORE_IDENTITY_ROOT_AND_FK_CUTOVER_COMPLETE_PROVISIONING_PENDING",
+  "source": "Owner's explicit instruction to retain no dummy or prior application data and to proceed with the already-approved Production zero-start operation. Separate explicit owner approval for Stage 3 Production DB2 DDL was received on 19 December 2026; the five migrations and read-only postflight are recorded in stage3_execution.",
   "owner_decision": {
     "clean_start": true,
     "old_or_dummy_accounts_migrated": false,
@@ -116,7 +116,13 @@
     "production_reset_executed_at": "2026-12-19",
     "auth_admin_deletion_pending": false,
     "auth_admin_deletion_executed": true,
-    "auth_admin_postflight_passed": true
+    "auth_admin_postflight_passed": true,
+    "stage3_create_organizer_prerequisite_applied": true,
+    "stage3_identity_root_applied": true,
+    "stage3_legacy_auth_triggers_retired": true,
+    "stage3_all_69_application_fks_moved": true,
+    "stage3_postflight_passed": true,
+    "production_provisioning_enablement_pending": true
   },
   "guardrails": {
     "drop_schema_allowed": false,
@@ -126,7 +132,11 @@
     "direct_sql_delete_from_auth_users_allowed": false,
     "read_or_log_secret_config_allowed": false,
     "production_worker_or_pages_release_included": false,
-    "old_account_backup_or_restore_allowed": false
+    "old_account_backup_or_restore_allowed": false,
+    "production_stage3_ddl_approval_received": true,
+    "production_stage3_ddl_applied": true,
+    "production_provisioning_enablement_allowed": false,
+    "production_first_owner_creation_allowed": false
   },
   "artifacts": {
     "reset_sql": "scripts/auth-migration/stage7-zero-start-reset.sql",
@@ -179,7 +189,8 @@
     "auth_admin_workflow_run_id": 50421068663,
     "auth_admin_baseline_run_id": 50369214407,
     "auth_admin_trigger_commit": "fb970c652aa31f5c7fe928e688e3498d457e21fd",
-    "auth_admin_postflight": "PASS: 19/19 user-scoped Auth tables empty"
+    "auth_admin_postflight": "PASS: 19/19 user-scoped Auth tables empty",
+    "snapshot_scope": "Historical zero-start/Auth Admin postflight before separately approved Stage 3 DDL; stage3_execution records current DB2 identity-root state."
   },
   "auth_admin_execution": {
     "status": "COMPLETED",
@@ -200,5 +211,107 @@
     "result": "Owner-gated cleanup completed successfully. All remaining legacy Auth users were deleted through the supported Auth Admin API; read-only SQL verified all 19 user-scoped Auth tables empty. No direct SQL DML was issued against managed auth.* tables.",
     "secret_handling": "The Production service_role key was saved directly in GitHub Actions repository secrets. Its value was not shared in chat, committed or logged."
   },
-  "updated_at": "2026-12-19"
+  "updated_at": "2026-12-19",
+  "stage3_execution": {
+    "executed_at": "2026-12-19",
+    "project_ref": "mvdczyitbkxkldjughor",
+    "owner_approval": "SETUJU DDL STAGE 3 PRODUCTION DB2",
+    "migrations": [
+      {
+        "version": "20261219071621",
+        "name": "fix_create_organizer_plpgsql_output_parameter_ambiguity",
+        "source_path": "supabase/migrations/20261107000100_fix_create_organizer_plpgsql_output_parameter_ambiguity.sql",
+        "source_sha": "fd83a62b82fd3386f063880b6235abd9a0aef164",
+        "result": "SUCCESS"
+      },
+      {
+        "version": "20261219071656",
+        "name": "stage3_better_auth_identity_root",
+        "source_path": "docs/security/AUTH-STAGE-3-IDENTITY-ROOT-DRAFT.sql",
+        "source_sha": "88f615d42b030ad4e740b9d12742af8f8c9a3f2c",
+        "result": "SUCCESS"
+      },
+      {
+        "version": "20261219071925",
+        "name": "stage3_expand_app_users_fk_zero_start_69",
+        "result": "SUCCESS"
+      },
+      {
+        "version": "20261219071950",
+        "name": "stage3_validate_app_users_fk_zero_start_69",
+        "result": "SUCCESS"
+      },
+      {
+        "version": "20261219072032",
+        "name": "stage3_cutover_app_users_fk_zero_start_69",
+        "result": "SUCCESS"
+      }
+    ],
+    "fk_cutover": {
+      "expected_application_fks": 69,
+      "actual_private_app_users_fks": 69,
+      "exact_metadata_matches": 69,
+      "missing": 0,
+      "unexpected": 0,
+      "metadata_mismatches": 0,
+      "validated_replacements": 69,
+      "application_fks_still_to_auth_users": 0,
+      "temporary_constraints_remaining": 0,
+      "source_columns_nonnull_before_cutover": 0,
+      "source_table_groups": 62,
+      "transaction_model": "Per-source-table bounded expansion/validation, then one atomic cutover transaction.",
+      "lock_timeout": "2s",
+      "statement_timeout": "30s",
+      "supabase_internal_auth_schema_fks_untouched": 10
+    },
+    "identity_root": {
+      "exists": true,
+      "rows": 0,
+      "rls_enabled": true,
+      "force_rls": false,
+      "policies": 0,
+      "direct_select": {
+        "anon": false,
+        "authenticated": false,
+        "service_role": false
+      },
+      "non_internal_auth_users_triggers_remaining": 0,
+      "legacy_auth_users": 0,
+      "legacy_auth_identities": 0,
+      "legacy_auth_sessions": 0,
+      "legacy_auth_refresh_tokens": 0
+    },
+    "rpc_security_postflight": {
+      "provisioning_and_verification_functions_checked": 8,
+      "passed": 8,
+      "owner": "postgres",
+      "security_definer": true,
+      "search_path": "empty",
+      "public_wrapper_execute": "service_role only",
+      "private_helper_execute": "postgres owner only; denied to anon/authenticated/service_role",
+      "public_execute_grant": false
+    },
+    "create_organizer_postflight": {
+      "reads_private_app_users": true,
+      "depends_on_auth_users": false,
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "service_role_execute": true,
+      "owner": "postgres",
+      "security_definer": true,
+      "search_path": "empty"
+    },
+    "database_activity_postflight": {
+      "other_active_queries": 0,
+      "waiting_locks": 0
+    },
+    "provisioning_enabled": false,
+    "public_signup_disabled": true,
+    "worker_secrets_changed": false,
+    "worker_deployed": false,
+    "pages_or_dns_changed": false,
+    "first_owner_created": false,
+    "production_oidc_owner_token_accepted": false,
+    "final_postflight": "PASS"
+  }
 }
