@@ -42,7 +42,7 @@ test("the pinned live Production application FK catalog matches the complete 102
 });
 
 test("the live catalog verifier rejects any changed FK metadata", () => {
-  const drifted = structuredClone(snapshot);
+  const drifted = structuredClone(postStage3Snapshot);
   drifted.foreign_keys[0].on_delete =
     drifted.foreign_keys[0].on_delete === "CASCADE" ? "NO ACTION" : "CASCADE";
   assert.throws(
