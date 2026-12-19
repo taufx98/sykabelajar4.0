@@ -37,7 +37,7 @@ assert.match(currentSnapshot, /must not reuse, copy, restore, import or attach a
 assert.match(currentSnapshot, /User-linked application state starts empty/i);
 assert.match(currentSnapshot, /owner-approved table-scoped zero-start reset supersedes the older row-by-row candidate template/i);
 assert.match(currentSnapshot, /Auth Admin cleanup \[#50421068663\]/i);
-assert.match(currentSnapshot, /19\/19 user-scoped Auth tables empty/i);
+assert.match(currentSnapshot, /all 19 user-scoped Auth tables empty/i);
 
 const checklistStart = runbook.indexOf("## 9. Final GO / NO-GO checklist");
 const checklistEnd = runbook.indexOf("\n## 9A.", checklistStart);
