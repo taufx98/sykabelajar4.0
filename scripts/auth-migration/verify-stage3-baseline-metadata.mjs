@@ -5,7 +5,6 @@ const EXPECTED_COUNTS = {
   auth_dependent_functions: 10,
   user_scoped_issuer_functions: 35,
   personal_rpc_issuer_functions: 16,
-  auth_and_profile_triggers: 7,
   uid_policies: 109,
   uid_policy_tables: 61,
   profile_columns: 36,
@@ -31,6 +30,20 @@ export function verifyStage3BaselineMetadata(production, restored) {
     "Production payment fulfillment function schema changed.");
   assert.equal(production.stage5_payment_fulfillment_function.function_name, "process_payment_gateway_success",
     "Production payment fulfillment function identity changed.");
+
+  assert.ok(
+    [4, 7].includes(production.auth_and_profile_triggers?.length),
+    "Production must match the reviewed pre-Stage-3 (7 triggers) or post-Stage-3 (4 triggers) shape.",
+  );
+  assert.ok(
+    Array.isArray(restored.auth_and_profile_triggers),
+    "Restored metadata section missing: auth_and_profile_triggers",
+  );
+  assert.equal(
+    restored.auth_and_profile_triggers.length,
+    production.auth_and_profile_triggers.length,
+    "Restored Auth/profile trigger count differs from the current Production lifecycle state.",
+  );
 
   for (const [section, expectedCount] of Object.entries(EXPECTED_COUNTS)) {
     assert.ok(Array.isArray(production[section]), "Production metadata section missing: " + section);
