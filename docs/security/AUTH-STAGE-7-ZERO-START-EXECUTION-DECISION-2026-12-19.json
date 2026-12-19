@@ -3,7 +3,7 @@
   "decision_id": "SYKABELAJAR_STAGE7_ZERO_START_EXECUTION_SCOPE_2026_12_19",
   "project_ref": "mvdczyitbkxkldjughor",
   "decision_date": "2026-12-19",
-  "status": "PRODUCTION_APPLICATION_DATA_RESET_COMPLETE_AUTH_ADMIN_USER_DELETION_PENDING",
+  "status": "PRODUCTION_ZERO_START_APPLICATION_AND_AUTH_CLEANUP_COMPLETE_CUTOVER_PENDING",
   "source": "Owner's explicit instruction to retain no dummy or prior application data and to proceed with the already-approved Production zero-start operation.",
   "owner_decision": {
     "clean_start": true,
@@ -84,15 +84,24 @@
     ]
   },
   "auth_and_storage": {
-    "auth_users_observed": 12,
-    "identities_observed": 12,
-    "sessions_observed": 46,
-    "refresh_tokens_observed": 76,
+    "auth_users_observed": 0,
+    "identities_observed": 0,
+    "sessions_observed": 0,
+    "refresh_tokens_observed": 0,
     "storage_objects_observed": 0,
     "storage_buckets_observed": 1,
     "auth_users_deletion_method": "Supabase Auth Admin API only. Do not DELETE/TRUNCATE managed auth.* tables directly.",
-    "auth_users_deletion_execution_required": true,
-    "storage_bucket_change": false
+    "auth_users_deletion_execution_required": false,
+    "storage_bucket_change": false,
+    "pre_auth_admin_delete": {
+      "auth_users": 12,
+      "identities": 12,
+      "sessions": 46,
+      "refresh_tokens": 76
+    },
+    "user_scoped_auth_tables_total": 19,
+    "user_scoped_auth_tables_empty": 19,
+    "auth_admin_postflight": "PASS"
   },
   "execution_gates": {
     "run_reset_on_schema_only_disposable_restore_first": true,
@@ -105,7 +114,9 @@
     "production_reset_executed": true,
     "production_reset_postflight_passed": true,
     "production_reset_executed_at": "2026-12-19",
-    "auth_admin_deletion_pending": true
+    "auth_admin_deletion_pending": false,
+    "auth_admin_deletion_executed": true,
+    "auth_admin_postflight_passed": true
   },
   "guardrails": {
     "drop_schema_allowed": false,
@@ -150,26 +161,44 @@
     ],
     "legacy_auth_fk_columns_empty": "69/69",
     "current_application_rows": 18,
-    "remaining_legacy_auth_users": 12,
-    "remaining_auth_identities": 12,
-    "remaining_auth_sessions": 46,
-    "remaining_auth_refresh_tokens": 76,
+    "remaining_legacy_auth_users": 0,
+    "remaining_auth_identities": 0,
+    "remaining_auth_sessions": 0,
+    "remaining_auth_refresh_tokens": 0,
     "private_app_users_exists": false,
     "legacy_auth_triggers_remaining": 3,
     "storage_objects": 0,
     "storage_buckets": 1,
-    "postflight": "PASS"
+    "postflight": "PASS",
+    "pre_auth_admin_delete_counts": {
+      "auth_users": 12,
+      "identities": 12,
+      "sessions": 46,
+      "refresh_tokens": 76
+    },
+    "auth_admin_workflow_run_id": 50421068663,
+    "auth_admin_baseline_run_id": 50369214407,
+    "auth_admin_trigger_commit": "fb970c652aa31f5c7fe928e688e3498d457e21fd",
+    "auth_admin_postflight": "PASS: 19/19 user-scoped Auth tables empty"
   },
   "auth_admin_execution": {
-    "status": "BLOCKED_MISSING_GITHUB_ACTIONS_SECRET",
-    "attempted_workflow_run_id": 50368382849,
-    "attempted_at": "2026-12-19",
-    "result": "Workflow verified 99/99 same-parent baseline and live Production zero-start postflight, then stopped before invoking Supabase Auth Admin API because SUPABASE_SERVICE_ROLE_KEY is not configured.",
-    "accounts_deleted": 0,
-    "users_remaining": 12,
-    "required_secret_name": "SUPABASE_SERVICE_ROLE_KEY",
-    "secret_value_handling": "Production DB2 service_role key must be saved directly in GitHub Actions repository secrets; never shared in chat.",
-    "secret_settings_url": "https://github.com/taufx98/sykabelajar4.0/settings/secrets/actions",
-    "retry_design": "Protected Auth Production Schema Baseline workflow now triggers when the one-time auth cleanup marker JSON changes; after secret setup, run a fresh baseline and update marker with that run ID, then merge an owner-authored execution commit."
-  }
+    "status": "COMPLETED",
+    "previous_blocked_attempt_workflow_run_id": 50368382849,
+    "successful_workflow_run_id": 50421068663,
+    "baseline_run_id": 50369214407,
+    "trigger_commit_sha": "fb970c652aa31f5c7fe928e688e3498d457e21fd",
+    "pre_cleanup_counts": {
+      "auth_users": 12,
+      "identities": 12,
+      "sessions": 46,
+      "refresh_tokens": 76
+    },
+    "users_remaining": 0,
+    "user_scoped_auth_tables_empty": 19,
+    "postflight": "PASS",
+    "deletion_method": "supabase.auth.admin.listUsers/deleteUser",
+    "result": "Owner-gated cleanup completed successfully. All remaining legacy Auth users were deleted through the supported Auth Admin API; read-only SQL verified all 19 user-scoped Auth tables empty. No direct SQL DML was issued against managed auth.* tables.",
+    "secret_handling": "The Production service_role key was saved directly in GitHub Actions repository secrets. Its value was not shared in chat, committed or logged."
+  },
+  "updated_at": "2026-12-19"
 }

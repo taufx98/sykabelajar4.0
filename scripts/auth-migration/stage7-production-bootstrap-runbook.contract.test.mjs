@@ -26,25 +26,25 @@ assert.match(currentSnapshot, new RegExp(deployedVersion.replaceAll("-", "\\-"))
 assert.match(currentSnapshot, new RegExp(deploymentRun));
 assert.match(currentSnapshot, /Production Worker source deployment is complete/i);
 assert.match(currentSnapshot, /Production SendPulse bootstrap is still a separate pending operation/i);
-assert.ok(currentSnapshot.includes("**19/27 (70.4%)**"), "The current snapshot must show 19/27 completion.");
+assert.ok(currentSnapshot.includes("**20/27 (74.1%)**"), "The current snapshot must show 20/27 completion after zero-start Auth cleanup.");
 assert.match(currentSnapshot, /Workflow #49705259379/);
 assert.match(currentSnapshot, /95\/95 job steps successful and zero failures/i);
 assert.match(currentSnapshot, /zero imported user rows/i);
-assert.match(currentSnapshot, /Production application-data portion of zero-start is now complete/i);
-assert.match(currentSnapshot, /no Production schema DDL, Worker\/Pages release/i);
+assert.match(currentSnapshot, /owner-approved table-scoped zero-start reset supersedes the older row-by-row candidate template/i);
+assert.match(currentSnapshot, /No Stage 3 Production schema DDL, provisioning enablement/i);
 assert.match(currentSnapshot, /Owner zero-start clarification — 19 December 2026/i);
 assert.match(currentSnapshot, /must not reuse, copy, restore, import or attach any old\/dummy\/test account/i);
 assert.match(currentSnapshot, /User-linked application state starts empty/i);
-assert.match(currentSnapshot, /Production application-data portion of zero-start is now complete/i);
-assert.match(currentSnapshot, /remaining 12 Supabase Auth accounts still require API deletion/i);
-assert.match(currentSnapshot, /99\/99 steps/i);
+assert.match(currentSnapshot, /owner-approved table-scoped zero-start reset supersedes the older row-by-row candidate template/i);
+assert.match(currentSnapshot, /Auth Admin cleanup \[#50421068663\]/i);
+assert.match(currentSnapshot, /all 19 user-scoped Auth tables empty/i);
 
 const checklistStart = runbook.indexOf("## 9. Final GO / NO-GO checklist");
 const checklistEnd = runbook.indexOf("\n## 9A.", checklistStart);
 assert.ok(checklistStart >= 0 && checklistEnd > checklistStart, "The official 27-item checklist must remain in the runbook.");
 const checklistItems = [...runbook.slice(checklistStart, checklistEnd).matchAll(/^- \[[ x]\] /gm)];
 assert.equal(checklistItems.length, 27, "The official Stage 7 checklist must contain exactly 27 items.");
-assert.equal(checklistItems.filter((match) => match[0].startsWith("- [x]")).length, 19, "Completed checklist count must match the 19/27 status.");
+assert.equal(checklistItems.filter((match) => match[0].startsWith("- [x]")).length, 20, "Completed checklist count must match the 20/27 status.");
 assert.doesNotMatch(currentSnapshot, /not yet deployed|deploy (?:the )?Worker again/i);
 
 assert.ok(bootstrapSnapshot.length > 0, "Production bootstrap guide must have the current verified snapshot.");
