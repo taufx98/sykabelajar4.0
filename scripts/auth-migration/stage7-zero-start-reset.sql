@@ -238,6 +238,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname IN ('public','private')
       AND c.relkind IN ('r','p')
+      AND NOT (n.nspname='private' AND c.relname='app_users')
       AND (n.nspname||'.'||c.relname) <> ALL(ARRAY[
     'private.collective_chat_realtime_sessions',
     'private.organizer_access_codes',
