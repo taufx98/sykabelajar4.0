@@ -782,7 +782,7 @@ jobs:
             --restored "$RUNNER_TEMP/restored-stage3-baseline-metadata.json"
 
       - name: Apply reviewed create_organizer ambiguity fix to disposable restore only
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && steps.production_state.outputs.stage3 == 'pre'
         run: |
           set -euo pipefail
           docker run --rm --network host \
@@ -798,7 +798,7 @@ jobs:
       # Rehearse its narrow reset on the pre-Stage-3 schema, then delete the synthetic
       # auth.users rows/workspace before applying the identity-root/FK rehome.
       - name: Run Stage 7 organizer membership runtime rehearsal on the pre-Stage-3 disposable schema
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && steps.production_state.outputs.stage3 == 'pre'
         run: |
           set -euo pipefail
           docker run --rm --network host \
@@ -818,7 +818,7 @@ jobs:
           echo "- Stage 7 legacy owner-delete guard, two-member reset, role-sync, three-trigger postconditions and synthetic Auth/workspace cleanup passed before Stage 3 on the disposable restore only" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Stage 7 comments direct-selector self-FK rehearsal on the pre-Stage-3 disposable schema
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && steps.production_state.outputs.stage3 == 'pre'
         run: |
           set -euo pipefail
           docker run --rm --network host \
@@ -831,7 +831,7 @@ jobs:
             '
           echo "- Stage 7 comments.user_id direct Auth predicate covers every row; comments.parent_id self-CASCADE rehearsal passed on a rollback-only TEMP fixture; no public.comments rows were mutated" >> "$GITHUB_STEP_SUMMARY"
       - name: Apply Better Auth Stage 3 identity-root draft to disposable restore only
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && steps.production_state.outputs.stage3 == 'pre'
         run: |
           set -euo pipefail
           docker run --rm --network host \
@@ -844,7 +844,7 @@ jobs:
           echo "- Applied Stage 3 identity-root draft; no legacy Auth accounts/backfill" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Simulate all 69 FK expansion, validation and atomic cutover on disposable restore only
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.credentials.outputs.available == 'true' && steps.production_state.outputs.stage3 == 'pre'
         run: |
           set -euo pipefail
           PLAN_DIR="$RUNNER_TEMP/stage3-app-users-fk-plan"
