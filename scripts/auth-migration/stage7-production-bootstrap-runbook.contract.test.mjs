@@ -19,7 +19,7 @@ const retentionReview = readJson("docs/security/AUTH-STAGE-7-AUDIT-RETENTION-SOU
 const deployedVersion = "32660129-11b2-4239-813c-415dca42ae0f";
 const deploymentRun = "48983076429";
 const currentSnapshot = runbook.split("## Superseding verified snapshot — 19 December 2026")[1]?.split("\n---\n")[0] ?? "";
-const bootstrapSnapshot = bootstrap.split("## Current superseding snapshot — 12 December 2026")[1]?.split("\n---\n")[0] ?? "";
+const bootstrapSnapshot = bootstrap.split("## Current superseding snapshot — 19 December 2026")[1]?.split("\n---\n")[0] ?? "";
 
 assert.ok(currentSnapshot.length > 0, "Stage 7 runbook must have the current verified snapshot.");
 assert.match(currentSnapshot, new RegExp(deployedVersion.replaceAll("-", "\\-")));
@@ -59,6 +59,16 @@ assert.match(bootstrapSnapshot, /Do not run another Worker deploy/i);
 assert.match(bootstrapSnapshot, /Do not repeat any staging setup or test/i);
 assert.ok(bootstrapSnapshot.includes("`AUTH_SIGNUP_DISABLED=true`"));
 assert.ok(bootstrapSnapshot.includes("`SUPABASE_PROVISIONING_ENABLED=false`"));
+assert.match(bootstrapSnapshot, /Stage 3 core identity-root\/FK cutover is complete on Production DB2/i);
+assert.match(bootstrapSnapshot, /69\/69 application FKs/i);
+assert.match(bootstrapSnapshot, /0 application FKs still reference auth\.users/i);
+assert.match(bootstrapSnapshot, /Production SendPulse SMTP Free sender bootstrap is still pending/i);
+assert.match(bootstrapSnapshot, /Production app\/auth cutover remains \*\*NO-GO\*\*/i);
+assert.doesNotMatch(bootstrapSnapshot, /Stage 3 DB2 identity root\/FK\/trigger DDL.*remain separate NO-GO gates/i);
+assert.doesNotMatch(bootstrapSnapshot, /DB2 Stage 3 identity\/FK\/issuer DDL is not applied/i);
+assert.match(bootstrap, /Enable Production provisioning after Stage 3 and SendPulse bootstrap/);
+assert.match(bootstrap, /ENABLE-PRODUCTION-PROVISIONING-sykabelajar-auth-prod-DB2-IDENTITY-ROOT-SENDPULSE/);
+assert.match(bootstrap, /Stage 3 core Production DB2 identity-root\/FK\/trigger DDL \*\*has been applied and verified\*\*/);
 
 assert.match(productionConfig, /^AUTH_SIGNUP_DISABLED = "true"$/m);
 assert.match(productionConfig, /^SUPABASE_PROVISIONING_ENABLED = "false"$/m);
