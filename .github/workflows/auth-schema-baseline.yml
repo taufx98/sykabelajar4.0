@@ -411,7 +411,9 @@ jobs:
           set +x
           bash scripts/auth-migration/export-schema-baseline.sh
           test -s "$SCHEMA_BASELINE_OUTPUT_DIR/schema.sql"
-          test -s "$SCHEMA_BASELINE_OUTPUT_DIR/auth-storage-custom.sql"
+          # An empty Auth/Storage diff is valid when the schema-only shadow
+          # baseline already matches Production; the exporter must create the file.
+          test -f "$SCHEMA_BASELINE_OUTPUT_DIR/auth-storage-custom.sql"
           test -s "$SCHEMA_BASELINE_OUTPUT_DIR/production-catalog-metadata.json"
 
           node --input-type=module <<'NODE'
