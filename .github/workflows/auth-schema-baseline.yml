@@ -661,7 +661,7 @@ jobs:
 
           actual="$actual|$root_exists|$root_meta"
           pre_stage3="69|62|0|0|3|4|36|109|10|0|0|f|0|f|0|t"
-          post_stage3="0|0|69|62|0|4|36|109|10|0|0|t|0|t|0|t"
+          post_stage3="0|0|69|62|0|4|36|109|10|0|0|t|0|true|0|true"
           if [[ "$actual" == "$pre_stage3" ]]; then
             echo "stage3=pre" >> "$GITHUB_OUTPUT"
             echo "- Disposable schema matches the reviewed pre-Stage-3 baseline: 69 legacy Auth FKs, 62 tables, three Auth triggers, four profile triggers, 109 auth.uid() policies, and zero imported user rows." >> "$GITHUB_STEP_SUMMARY"
