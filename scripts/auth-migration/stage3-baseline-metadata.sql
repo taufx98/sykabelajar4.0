@@ -44,7 +44,15 @@ WITH function_meta AS (
       'get_my_verified_referrals',
       'handle_new_auth_user',
       'register_for_competition',
-      'verify_pending_referrals'
+      'verify_pending_referrals',
+      'provision_better_auth_user',
+      'complete_better_auth_email_verification',
+      'complete_better_auth_phone_verification',
+      'get_better_auth_phone_verification_status',
+      'better_auth_provision_user',
+      'better_auth_complete_email_verification',
+      'better_auth_complete_phone_verification',
+      'better_auth_get_phone_verification_status'
     )
 ),
 user_scoped_issuer_function_meta AS (

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const EXPECTED_COUNTS = {
-  auth_dependent_functions: 10,
+  auth_dependent_functions: 18,
   user_scoped_issuer_functions: 35,
   personal_rpc_issuer_functions: 16,
   uid_policies: 109,

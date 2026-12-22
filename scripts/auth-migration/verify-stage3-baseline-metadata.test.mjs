@@ -11,10 +11,18 @@ for (const name of [
   "request_custom_organizer_plan",
   "review_registration",
   "start_linear_exam_attempt",
+  "provision_better_auth_user",
+  "complete_better_auth_email_verification",
+  "complete_better_auth_phone_verification",
+  "get_better_auth_phone_verification_status",
+  "better_auth_provision_user",
+  "better_auth_complete_email_verification",
+  "better_auth_complete_phone_verification",
+  "better_auth_get_phone_verification_status",
 ]) assert.ok(metadataSql.includes("'" + name + "'"), "missing reviewed user-scoped ACL metadata query entry: " + name);
 
 const makeMetadata = () => ({
-  auth_dependent_functions: Array.from({ length: 10 }, (_, i) => ({ name: "function_" + i, definition_md5: "f" + i })),
+  auth_dependent_functions: Array.from({ length: 18 }, (_, i) => ({ name: "function_" + i, definition_md5: "f" + i })),
   user_scoped_issuer_functions: Array.from({ length: 35 }, (_, i) => ({ name: "user_rpc_" + i, definition_md5: "r" + i })),
   personal_rpc_issuer_functions: Array.from({ length: 16 }, (_, i) => ({ name: "personal_rpc_" + i, definition_md5: "p" + i })),
   stage5_payment_fulfillment_function: {
@@ -42,7 +50,7 @@ const production = makeMetadata();
 const restored = structuredClone(production);
 const result = verifyStage3BaselineMetadata(production, restored);
 assert.deepEqual(result, {
-  functions: 10,
+  functions: 18,
   userScopedIssuerFunctions: 35,
   personalRpcIssuerFunctions: 16,
   triggers: 7,
