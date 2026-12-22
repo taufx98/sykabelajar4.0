@@ -63,6 +63,14 @@ const FUNCTIONS = new Map([
   ["public.list_organizer_registrations", "public.list_organizer_registrations(uuid)"],
   ["public.request_custom_organizer_plan", "public.request_custom_organizer_plan(uuid,jsonb,text,text)"],
   ["public.review_registration", "public.review_registration(uuid,text,text)"],
+  ["private.provision_better_auth_user", "private.provision_better_auth_user(uuid,text,text,text,text,boolean,date,text,text,text)"],
+  ["private.complete_better_auth_email_verification", "private.complete_better_auth_email_verification(uuid,timestamp with time zone)"],
+  ["private.complete_better_auth_phone_verification", "private.complete_better_auth_phone_verification(uuid,timestamp with time zone,text,text,text,integer)"],
+  ["private.get_better_auth_phone_verification_status", "private.get_better_auth_phone_verification_status(uuid)"],
+  ["public.better_auth_provision_user", "public.better_auth_provision_user(uuid,text,text,text,text,boolean,date,text,text,text)"],
+  ["public.better_auth_complete_email_verification", "public.better_auth_complete_email_verification(uuid,timestamp with time zone)"],
+  ["public.better_auth_complete_phone_verification", "public.better_auth_complete_phone_verification(uuid,timestamp with time zone,text,text,text,integer)"],
+  ["public.better_auth_get_phone_verification_status", "public.better_auth_get_phone_verification_status(uuid)"],
 ]);
 const ALLOWED_GRANTEES = new Set(["PUBLIC", "anon", "authenticated", "service_role", "postgres"]);
 
@@ -97,7 +105,7 @@ function renderFunctionAclRestore(metadata) {
   }
 
   if (records.size !== FUNCTIONS.size) {
-    throw new Error("Expected ACL metadata for all 61 reviewed auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions; found " + records.size + ".");
+    throw new Error("Expected ACL metadata for all 69 reviewed auth identity, result, entitlement, quota, exam-flow, organizer, Admin and Better Auth provisioning functions; found " + records.size + ".");
   }
 
   const statements = [
@@ -170,7 +178,7 @@ function main() {
   const sql = renderFunctionAclRestore(metadata);
   writeFileSync(args.out, sql, { encoding: "utf8", flag: "wx", mode: 0o600 });
   process.stdout.write(
-    "Generated local-only ACL restoration SQL for all 61 auth identity, result, entitlement, quota, exam-flow, organizer and Admin functions. No database connection was opened.\n"
+    "Generated local-only ACL restoration SQL for all 69 auth identity, result, entitlement, quota, exam-flow, organizer, Admin and Better Auth provisioning functions. No database connection was opened.\n"
   );
 }
 
