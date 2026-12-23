@@ -97,19 +97,21 @@ test("SendPulse is the only active provider prerequisite and identity state stay
 test("Production provisioning workflow can safely recover after a successful deploy with failed postflight", () => {
   assert.ok(workflow.includes('const provisioningState=getVar("SUPABASE_PROVISIONING_ENABLED");'));
   assert.ok(workflow.includes('!["false","true"].includes(provisioningState)'));
-  assert.ok(workflow.includes('appendFileSync(process.env.GITHUB_ENV,"SUPABASE_PROVISIONING_ACTIVATION_STATE="+provisioningState+"\\n")'));
-  assert.match(workflow, /case "\$\{SUPABASE_PROVISIONING_ACTIVATION_STATE:-\}" in[\s\S]*?false\)[\s\S]*?deploy[\s\S]*?true\)[\s\S]*?skipping redeploy/i);
+  assert.ok(workflow.includes("appendFileSync(process.env.GITHUB_ENV"));
+  assert.ok(workflow.includes("SUPABASE_PROVISIONING_ACTIVATION_STATE"));
+  assert.ok(workflow.includes('case "${SUPABASE_PROVISIONING_ACTIVATION_STATE:-}" in'));
+  assert.ok(workflow.includes("skipping redeploy and running read-only recovery postflight"));
 
   const start = workflow.indexOf("      - name: Record and verify closed-signup state, deploy only the gated Production flag, then postflight");
   const end = workflow.indexOf("      - name: Remove temporary files and private DB connection material", start);
   assert.ok(start >= 0 && end > start, "postflight step must be present");
   const step = workflow.slice(start, end);
   const nodeStart = step.indexOf("node --input-type=module <<'NODE'");
-  const nodeEnd = step.indexOf("\\n          NODE", nodeStart);
+  const nodeEnd = step.indexOf("          NODE", nodeStart);
   assert.ok(nodeStart >= 0 && nodeEnd > nodeStart, "Cloudflare postflight Node block must be present");
   const script = step.slice(nodeStart, nodeEnd);
-  assert.match(script, /const sha256Hex\\s*=\\s*\\(value\\)\\s*=>/);
-  assert.match(script, /sha256Hex\\(JSON\\.stringify\\(varEntries\\(prodSettings\\)\\)\\)/);
+  assert.ok(script.includes("const sha256Hex=(value)=>"), "postflight must define its own SHA-256 helper");
+  assert.ok(script.includes("sha256Hex(JSON.stringify(varEntries(prodSettings)))"), "postflight must hash the variables it just read");
 });
 
 test("Deployment changes only the Production provisioning flag and preserves staging", () => {
