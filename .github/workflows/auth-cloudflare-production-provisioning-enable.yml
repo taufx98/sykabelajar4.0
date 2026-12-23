@@ -427,7 +427,7 @@ jobs:
 
           node --input-type=module <<'NODE'
           import {createHash} from "node:crypto";
-          import {writeFileSync} from "node:fs";
+          import {appendFileSync,writeFileSync} from "node:fs";
           const sha256Hex=(value)=>{const digest=createHash("sha256").update(value).digest("hex");if(!/^[a-f0-9]{64}$/.test(digest))throw new Error("Invalid SHA-256 digest length or encoding.");return digest;};
           const token=process.env.CLOUDFLARE_API_TOKEN;
           const account=encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID);
@@ -463,13 +463,15 @@ jobs:
           const bindingMap=new Map((prodSettings.bindings??[]).filter(x=>x?.type==="plain_text").map(x=>[x.name,x.text]));
           const vars=prodSettings.vars??{};
           const getVar=(key)=>vars[key]??bindingMap.get(key);
-          if(getVar("AUTH_SIGNUP_DISABLED")!=="true"||getVar("SUPABASE_PROVISIONING_ENABLED")!=="false"||
+          const provisioningState=getVar("SUPABASE_PROVISIONING_ENABLED");
+          if(getVar("AUTH_SIGNUP_DISABLED")!=="true"||!["false","true"].includes(provisioningState)||
              getVar("SUPABASE_PROVISIONING_ENV")!=="production"||
              getVar("SUPABASE_PROVISIONING_URL")!=="https://mvdczyitbkxkldjughor.supabase.co") {
-            throw new Error("Live Production runtime flags do not match the closed baseline.");
+            throw new Error("Live Production runtime flags do not match the closed-signup provisioning contract.");
           }
+          appendFileSync(process.env.GITHUB_ENV,"SUPABASE_PROVISIONING_ACTIVATION_STATE="+provisioningState+"\n");
           for(const name of ["AUTH_FIRST_ACCOUNT_EMAIL"])if(getVar(name))throw new Error("First-owner allowlist must not be installed before provisioning activation.");
-          console.log("PASS: exact Worker/D1/domain pairing, server-only provisioning binding, no temporary bootstrap secrets, closed signup and disabled provisioning verified. Secret values were not read.");
+          console.log("PASS: exact Worker/D1/domain pairing, server-only provisioning binding, no temporary bootstrap secrets and closed signup verified. Current provisioning state: "+provisioningState+". Secret values were not read.");
           NODE
 
       - name: Build a temporary Production config with only provisioning enabled
@@ -497,12 +499,24 @@ jobs:
           set -euo pipefail
           temp_config=".wrangler.production.provisioning-enabled.toml"
           trap 'rm -f "$temp_config"' EXIT
-          npx wrangler --config "$temp_config" deploy --message "Enable gated Production identity provisioning; public signup remains closed ($GITHUB_SHA)"
+          case "${SUPABASE_PROVISIONING_ACTIVATION_STATE:-}" in
+            false)
+              npx wrangler --config "$temp_config" deploy --message "Enable gated Production identity provisioning; public signup remains closed ($GITHUB_SHA)"
+              ;;
+            true)
+              echo "PASS: Production provisioning is already enabled; skipping redeploy and running read-only recovery postflight."
+              ;;
+            *)
+              echo "Blocked: missing or invalid preflight activation-state marker." >&2
+              exit 1
+              ;;
+          esac
 
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import {createHash} from "node:crypto";
           import {readFileSync} from "node:fs";
+          const sha256Hex=(value)=>{const digest=createHash("sha256").update(value).digest("hex");if(!/^[a-f0-9]{64}$/.test(digest))throw new Error("Invalid SHA-256 digest length or encoding.");return digest;};
           const token=process.env.CLOUDFLARE_API_TOKEN;
           const account=encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID);
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
