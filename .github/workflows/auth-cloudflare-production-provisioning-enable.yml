@@ -190,7 +190,13 @@ jobs:
           NODE
           test -s "$RUNNER_TEMP/production-db2.pgpass"
           chmod 600 "$RUNNER_TEMP/production-db2.pgpass"
+
+      - name: Verify Production DB2 Session Pooler connection
+        run: |
+          set -euo pipefail
+          test -s "$PGPASSFILE"
           psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align --command "select 1" >/dev/null
+          echo "PASS: Production DB2 Session Pooler connection succeeded without printing credentials."
 
       - name: Capture live SECURITY DEFINER catalog and compare against the reviewed inventory snapshot
         run: |
