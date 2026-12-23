@@ -73,6 +73,9 @@ test("Stage 3 identity-root and 69-FK preconditions are read-only verified befor
   assert.match(workflow, /to_regprocedure/);
   assert.match(workflow, /auth\.users/);
   assert.match(workflow, /legacy_reference/);
+  assert.match(workflow, /array_position\(w\.proconfig, 'search_path=' \\|\\| chr\(34\) \\|\\| chr\(34\)\) IS NOT NULL/);
+  assert.match(workflow, /array_position\(p\.proconfig, 'search_path=' \\|\\| chr\(34\) \\|\\| chr\(34\)\) IS NOT NULL/);
+  assert.doesNotMatch(workflow, /proconfig @> ARRAY\['search_path=""'\]::text\[\]/);
 });
 
 test("SendPulse is the only active provider prerequisite and identity state stays empty", () => {
