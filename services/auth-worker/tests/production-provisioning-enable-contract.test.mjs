@@ -94,6 +94,24 @@ test("SendPulse is the only active provider prerequisite and identity state stay
   assert.match(workflow, /AS sessions/);
 });
 
+test("Production provisioning workflow can safely recover after a successful deploy with failed postflight", () => {
+  assert.ok(workflow.includes('const provisioningState=getVar("SUPABASE_PROVISIONING_ENABLED");'));
+  assert.ok(workflow.includes('!["false","true"].includes(provisioningState)'));
+  assert.ok(workflow.includes('appendFileSync(process.env.GITHUB_ENV,"SUPABASE_PROVISIONING_ACTIVATION_STATE="+provisioningState+"\\n")'));
+  assert.match(workflow, /case "\$\{SUPABASE_PROVISIONING_ACTIVATION_STATE:-\}" in[\s\S]*?false\)[\s\S]*?deploy[\s\S]*?true\)[\s\S]*?skipping redeploy/i);
+
+  const start = workflow.indexOf("      - name: Record and verify closed-signup state, deploy only the gated Production flag, then postflight");
+  const end = workflow.indexOf("      - name: Remove temporary files and private DB connection material", start);
+  assert.ok(start >= 0 && end > start, "postflight step must be present");
+  const step = workflow.slice(start, end);
+  const nodeStart = step.indexOf("node --input-type=module <<'NODE'");
+  const nodeEnd = step.indexOf("\\n          NODE", nodeStart);
+  assert.ok(nodeStart >= 0 && nodeEnd > nodeStart, "Cloudflare postflight Node block must be present");
+  const script = step.slice(nodeStart, nodeEnd);
+  assert.match(script, /const sha256Hex\\s*=\\s*\\(value\\)\\s*=>/);
+  assert.match(script, /sha256Hex\\(JSON\\.stringify\\(varEntries\\(prodSettings\\)\\)\\)/);
+});
+
 test("Deployment changes only the Production provisioning flag and preserves staging", () => {
   assert.match(workflow, /SUPABASE_PROVISIONING_ENABLED = "false"/);
   assert.match(workflow, /SUPABASE_PROVISIONING_ENABLED = "true"/);
