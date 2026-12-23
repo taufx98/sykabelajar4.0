@@ -318,7 +318,7 @@ jobs:
                 WHERE w.oid IS NOT NULL
                   AND w.prosecdef
                   AND pg_catalog.pg_get_userbyid(w.proowner)='postgres'
-                  AND w.proconfig @> ARRAY['search_path=""']::text[]
+                  AND array_position(w.proconfig, 'search_path=' || chr(34) || chr(34)) IS NOT NULL
                   AND pg_catalog.has_function_privilege('service_role',w.oid,'EXECUTE')
                   AND NOT pg_catalog.has_function_privilege('anon',w.oid,'EXECUTE')
                   AND NOT pg_catalog.has_function_privilege('authenticated',w.oid,'EXECUTE')
@@ -340,7 +340,7 @@ jobs:
                 )
                   AND p.prosecdef
                   AND pg_catalog.pg_get_userbyid(p.proowner)='postgres'
-                  AND p.proconfig @> ARRAY['search_path=""']::text[]
+                  AND array_position(p.proconfig, 'search_path=' || chr(34) || chr(34)) IS NOT NULL
                   AND NOT pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')
                   AND NOT pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')
                   AND NOT pg_catalog.has_function_privilege('service_role',p.oid,'EXECUTE')
