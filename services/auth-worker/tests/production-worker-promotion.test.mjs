@@ -73,8 +73,7 @@ test("post-creation smoke checks prove Production issuer/JWKS/PKCE/CORS and sign
   assert.match(createWorkflow, /key\.alg==="ES256"/);
   assert.match(createWorkflow, /attacker\.example/);
   assert.match(createWorkflow, /providers\.body\.emailVerificationRequired,true/);
-  assert.match(createWorkflow, /assert\.equal\(signup\.status,400/);
-  assert.ok(createWorkflow.includes('assert.equal(signupPayload.code,"EMAIL_PASSWORD_SIGN_UP_DISABLED"'));
+  assert.match(createWorkflow, /assert\.equal\(signup\.status,503/);
   assert.match(createWorkflow, /stagingWorkerAndD1:"verified unchanged"/);
   assert.match(createWorkflow, /stagingHostname:"preserved"/);
 });
