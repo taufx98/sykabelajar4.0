@@ -122,6 +122,7 @@ test("Deployment changes only the Production provisioning flag and preserves sta
   assert.match(workflow, /AUTH_SIGNUP_DISABLED.*true/);
   assert.match(workflow, /auth\.sykabelajar\.my\.id/);
   assert.match(workflow, /7a4f9008-a1c6-42b6-8a04-abde12699248/);
-  assert.match(workflow, /signup\.status,503/);
+  assert.match(workflow, /signup\.status,400/);
+  assert.ok(workflow.includes('assert.equal(signupPayload.code,"EMAIL_PASSWORD_SIGN_UP_DISABLED"'));
   assert.match(workflow, /no Better Auth identity\/session state or SendPulse provider configuration was altered/);
 });
