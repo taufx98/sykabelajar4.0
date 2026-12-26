@@ -44,58 +44,15 @@ Two narrowly scoped internal endpoints are deployed:
 
 ## 1. One-time SendPulse provider bootstrap — COMPLETED; DO NOT REPEAT
 
-**Completed and verified by owner-gated run #51584137714.** The active Production SendPulse provider passed the SMTP Free-plan and remaining-quota gate, encrypted D1 provider-state check, fixed quota limits and no-failover condition. Its bootstrap marker is consumed. This section is retained as an audit record only; do not install another `AUTH_EMAIL_BOOTSTRAP_TOKEN`, call the endpoint again, or re-enter the API key.
+Owner-gated run [#51584137714](https://github.com/taufx98/sykabelajar4.0/actions/runs/51584137714) verified the configured Production SendPulse SMTP Free route: one active provider, the exact 50/hour, 400/day and 12,000/month limits, email verification required, and automatic failover disabled. The one-time bootstrap marker is consumed and `AUTH_EMAIL_BOOTSTRAP_TOKEN` is absent.
 
-Add a random 32-byte-or-stronger value as Production Worker secret AUTH_EMAIL_BOOTSTRAP_TOKEN. Do not put the value in Git, Actions logs, source files, SQL or chat.
-
-The endpoint accepts one POST, with no Origin header and the bearer token. The JSON body contains only the verified sender address (expected info@sykabelajar.my.id), sender name SYKABELAJAR and SendPulse API key.
-
-Before writing D1, the Worker calls SendPulse's read-only SMTP statistics endpoint. It does not send a message. It then encrypts the API key with the Production-only AUTH_EMAIL_ENCRYPTION_KEY (AES-256-GCM), writes the first SendPulse provider row and consumes a one-time D1 marker. It requires zero Better Auth identities, accounts, sessions, verification rows, OAuth tokens and provider rows. It never opens public signup or provisioning.
-
-Run from a trusted local terminal after the endpoint is deployed and the token is installed:
-
-    umask 077
-    payload="$(jq -n \
-      --arg senderAddress 'info@sykabelajar.my.id' \
-      --arg senderName 'SYKABELAJAR' \
-      --arg apiKey "$SENDPULSE_API_KEY" \
-      '{senderAddress:$senderAddress,senderName:$senderName,credentials:{apiKey:$apiKey}}')"
-
-    curl --fail-with-body --silent --show-error \
-      --request POST \
-      --header "Authorization: Bearer $AUTH_EMAIL_BOOTSTRAP_TOKEN" \
-      --header 'Content-Type: application/json' \
-      --data-binary "$payload" \
-      'https://auth-prod.sykabelajar.my.id/_internal/bootstrap-production-email'
-
-    unset payload SENDPULSE_API_KEY AUTH_EMAIL_BOOTSTRAP_TOKEN
-
-Expected success confirms only that the API key passed the read-only check and the encrypted provider row was written. The response explicitly says verificationEmailSent=false, publicSignupStillDisabled=true and supabaseProvisioningStillDisabled=true. No OTP/test email is sent by this operation.
-
-After success, remove AUTH_EMAIL_BOOTSTRAP_TOKEN from the Production Worker secret store. Keep the consumed D1 marker. On any ambiguous failure/conflict, do not retry blindly; inspect D1 with SELECT-only queries.
+**Do not install a new email bootstrap token, call `/_internal/bootstrap-production-email`, or re-enter the SendPulse API key.** The original one-time command is intentionally omitted from the current runbook so it cannot be accidentally replayed.
 
 ## 2. Enable Production provisioning — COMPLETED; DO NOT REPEAT
 
-**Completed by owner-gated run #51584137714 on 24 December 2026.** The workflow verified the Stage 3 identity root, 69-FK state, retired triggers, eight provisioning/verification RPC permissions, exact Production Worker/D1 bindings, Production DB2 provisioning key, active SendPulse Free provider, quota and email-verification settings. It confirmed `SUPABASE_PROVISIONING_ENABLED=true` while `AUTH_SIGNUP_DISABLED=true`, skipped a repeat deployment, and completed read-only postflight. Do not rerun activation as a new operation or manually change either flag. Stage 3 DDL must not be reapplied.
+Owner-gated workflow [#51584137714](https://github.com/taufx98/sykabelajar4.0/actions/runs/51584137714) passed all 15 steps on 24 December 2026. It verified the Stage 3 identity root, 69-FK state, retired triggers, eight provisioning/verification RPC permissions, exact Production Worker/D1 bindings, the Production DB2 provisioning API-key binding, active SendPulse Free provider, quotas and mandatory email verification. It confirmed `SUPABASE_PROVISIONING_ENABLED=true` while preserving `AUTH_SIGNUP_DISABLED=true`. Since provisioning was already enabled, the workflow skipped redeployment and completed the read-only recovery postflight.
 
-Preconditions before provisioning can be enabled:
-- Complete Section 1 first: configure the Production SendPulse SMTP Free provider row through the one-time email bootstrap, verify the returned Free-plan/quota result, then remove `AUTH_EMAIL_BOOTSTRAP_TOKEN`. This does not send an email or enable signup/provisioning.
-- Install only the Production DB2 server-side provisioning API key as Worker secret `SUPABASE_PROVISIONING_API_KEY`. This key must never reach browser code, source control, build logs or chat. Do not copy a staging key and do not use the Supabase Management API PAT.
-- Keep `AUTH_SIGNUP_DISABLED=true`. General Better Auth email signup, Google/GitHub social signup and the frontend must remain closed; only the one-time internal owner endpoint is allowed to create the pinned first account.
-- Confirm the DB2 project URL, the dedicated Production Worker/D1/hostname and staging isolation. The Stage 3 identity root must still be empty, exactly 69 validated app FKs must target `private.app_users`, none may target `auth.users`, all three legacy Auth triggers must remain absent, and the eight provisioning/verification RPC ACLs must retain the verified service-role/private-helper boundary.
-
-Then run the dedicated owner-gated GitHub Actions workflow:
-
-`.github/workflows/auth-cloudflare-production-provisioning-enable.yml`
-
-- Open [GitHub Actions workflow](https://github.com/taufx98/sykabelajar4.0/actions/workflows/auth-cloudflare-production-provisioning-enable.yml) in the repository and select **Run workflow** on branch `security/auth-poc-stage-1`.
-- Enter the exact confirmation: `ENABLE-PRODUCTION-PROVISIONING-sykabelajar-auth-prod-DB2-IDENTITY-ROOT-SENDPULSE`.
-- The workflow requires the owner-only Cloudflare account/token and Production DB URL bindings plus `SUPABASE_PROVISIONING_API_KEY`; it rechecks the identity root, 69 FK state, legacy triggers, RPC ACLs, active SendPulse Free provider/quota, consumed email-bootstrap marker, required email verification, exact Worker/D1/hostname, and staging isolation.
-- It must change only `SUPABASE_PROVISIONING_ENABLED=true` while preserving `AUTH_SIGNUP_DISABLED=true`. Do not flip the flag manually and do not reuse the closed-Worker deploy workflow. If any gate fails, leave provisioning disabled and fix only the specific failed prerequisite.
-
-After the workflow reports success, verify the Worker runtime variables and DB2/D1 postflight without exposing secret values. Only then proceed to Section 3 for the single pinned owner account. Do not apply issuer guards until the real owner OIDC resource token has been accepted, and do not create any other Production account.
-
-**No account/application-data backup, checksum attestation, legacy-user preservation or data restore is required or permitted.** Do not copy old account UUIDs, `legacy_reference` tombstones, profiles, roles or user-linked rows. Do not copy staging provisioning credentials. Stop on any catalog drift, unexpected FK action, permission regression or partial provisioning workflow; never improvise a Production repair.
+**Do not rerun provisioning activation as a new operation, redeploy to change this flag, or manually change either flag.** Public signup remains closed. The previous activation command and preflight checklist are historical and have been removed from this current operational guide.
 
 ## 3. Create the one permitted owner account — public signup stays closed
 
